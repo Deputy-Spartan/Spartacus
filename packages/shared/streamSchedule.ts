@@ -2,20 +2,59 @@
 // start time and length), saved games, and the slots made from them.
 import { SCHEDULE_PLATFORMS, type SchedulePlatform, type SlotPlatform } from "./streamExtras";
 
-export const SOCIAL_TYPES = ["kick", "twitch", "youtube", "tiktok", "x", "instagram", "facebook", "discord", "website", "other"] as const;
+export const SOCIAL_TYPES = [
+  "kick", "twitch", "youtube", "tiktok", "facebook", "x", "instagram", "threads", "bluesky", "snapchat", "discord", "patreon", "kofi", "linktree", "website", "other",
+] as const;
 export type SocialType = (typeof SOCIAL_TYPES)[number];
-export const SOCIAL_INFO: Record<SocialType, { name: string; color: string; icon: string; base: string }> = {
-  kick: { name: "Kick", color: "#53FC18", icon: "K", base: "https://kick.com/" },
-  twitch: { name: "Twitch", color: "#9146FF", icon: "T", base: "https://twitch.tv/" },
-  youtube: { name: "YouTube", color: "#FF3B30", icon: "▶", base: "https://youtube.com/@" },
-  tiktok: { name: "TikTok", color: "#25F4EE", icon: "♪", base: "https://tiktok.com/@" },
-  x: { name: "X / Twitter", color: "#E6ECF8", icon: "X", base: "https://x.com/" },
-  instagram: { name: "Instagram", color: "#E1306C", icon: "◎", base: "https://instagram.com/" },
-  facebook: { name: "Facebook", color: "#1877F2", icon: "f", base: "https://facebook.com/" },
-  discord: { name: "Discord", color: "#5865F2", icon: "D", base: "https://discord.gg/" },
-  website: { name: "Website", color: "#FFB547", icon: "🌐", base: "https://" },
-  other: { name: "Other", color: "#8A96B2", icon: "🔗", base: "https://" },
+export interface SocialInfo {
+  name: string;
+  color: string;
+  icon: string;
+  prefix: string; // filled in for you, e.g. "kick.com/"; "https://" for a full address
+  ask: string; // what to type
+  placeholder: string;
+  ok: RegExp; // a valid username / handle / code
+  why: string; // shown when it isn't valid
+  host?: RegExp; // finds the username in a pasted link
+  full?: boolean; // the whole address is typed (Website, Other)
+  many?: boolean; // can be added more than once
+}
+const ADDRESS = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/\S*)?$/;
+export const SOCIAL_INFO: Record<SocialType, SocialInfo> = {
+  kick: { name: "Kick", color: "#53FC18", icon: "K", prefix: "kick.com/", ask: "Kick username", placeholder: "DeputySpartan", ok: /^[A-Za-z0-9_]{1,30}$/, why: "Letters, numbers and _ only.", host: /kick\.com\/([^/?#\s]+)/i },
+  twitch: { name: "Twitch", color: "#9146FF", icon: "T", prefix: "twitch.tv/", ask: "Twitch username", placeholder: "deputyspartan", ok: /^[A-Za-z0-9_]{3,25}$/, why: "3 to 25 letters, numbers or _.", host: /twitch\.tv\/([^/?#\s]+)/i },
+  youtube: { name: "YouTube", color: "#FF3B30", icon: "▶", prefix: "youtube.com/@", ask: "Channel handle (after the @)", placeholder: "DeputySpartan", ok: /^[A-Za-z0-9._-]{3,30}$/, why: "3 to 30 letters, numbers, dots, - or _.", host: /youtube\.com\/@([^/?#\s]+)/i },
+  tiktok: { name: "TikTok", color: "#25F4EE", icon: "♪", prefix: "tiktok.com/@", ask: "TikTok username", placeholder: "deputyspartan", ok: /^[A-Za-z0-9._]{2,24}$/, why: "Letters, numbers, dots or _ only.", host: /tiktok\.com\/@([^/?#\s]+)/i },
+  facebook: { name: "Facebook", color: "#1877F2", icon: "f", prefix: "facebook.com/", ask: "Page or profile name", placeholder: "DeputySpartanGaming", ok: /^[A-Za-z0-9.]{5,50}$/, why: "Letters, numbers and dots only (at least 5).", host: /facebook\.com\/([^/?#\s]+)/i },
+  x: { name: "X / Twitter", color: "#E6ECF8", icon: "X", prefix: "x.com/", ask: "X handle (without the @)", placeholder: "DeputySpartan", ok: /^[A-Za-z0-9_]{1,15}$/, why: "Up to 15 letters, numbers or _.", host: /(?:x|twitter)\.com\/([^/?#\s]+)/i },
+  instagram: { name: "Instagram", color: "#E1306C", icon: "◎", prefix: "instagram.com/", ask: "Instagram username", placeholder: "deputyspartan", ok: /^[A-Za-z0-9._]{1,30}$/, why: "Letters, numbers, dots or _ only.", host: /instagram\.com\/([^/?#\s]+)/i },
+  threads: { name: "Threads", color: "#C9C9C9", icon: "@", prefix: "threads.net/@", ask: "Threads username", placeholder: "deputyspartan", ok: /^[A-Za-z0-9._]{1,30}$/, why: "Same as their Instagram name.", host: /threads\.(?:net|com)\/@([^/?#\s]+)/i },
+  bluesky: { name: "Bluesky", color: "#1185FE", icon: "🦋", prefix: "bsky.app/profile/", ask: "Handle, like name.bsky.social", placeholder: "deputy.bsky.social", ok: /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/, why: "The full handle, like name.bsky.social.", host: /bsky\.app\/profile\/([^/?#\s]+)/i },
+  snapchat: { name: "Snapchat", color: "#FFFC00", icon: "👻", prefix: "snapchat.com/add/", ask: "Snapchat username", placeholder: "deputyspartan", ok: /^[A-Za-z0-9._-]{3,15}$/, why: "3 to 15 letters, numbers, dots, - or _.", host: /snapchat\.com\/add\/([^/?#\s]+)/i },
+  discord: { name: "Discord server", color: "#5865F2", icon: "D", prefix: "discord.gg/", ask: "Invite code (after discord.gg/)", placeholder: "outpost", ok: /^[A-Za-z0-9-]{2,30}$/, why: "Just the code, like abc123.", host: /discord(?:\.gg|(?:app)?\.com\/invite)\/([^/?#\s]+)/i },
+  patreon: { name: "Patreon", color: "#FF424D", icon: "P", prefix: "patreon.com/", ask: "Patreon name", placeholder: "deputyspartan", ok: /^[A-Za-z0-9_]{1,64}$/, why: "Letters, numbers and _ only.", host: /patreon\.com\/([^/?#\s]+)/i },
+  kofi: { name: "Ko-fi", color: "#29ABE0", icon: "☕", prefix: "ko-fi.com/", ask: "Ko-fi name", placeholder: "deputyspartan", ok: /^[A-Za-z0-9_]{1,40}$/, why: "Letters, numbers and _ only.", host: /ko-fi\.com\/([^/?#\s]+)/i },
+  linktree: { name: "Linktree", color: "#43E660", icon: "🌲", prefix: "linktr.ee/", ask: "Linktree name", placeholder: "deputyspartan", ok: /^[A-Za-z0-9._]{1,30}$/, why: "Letters, numbers, dots or _ only.", host: /linktr\.ee\/([^/?#\s]+)/i },
+  website: { name: "Website", color: "#FFB547", icon: "🌐", prefix: "https://", ask: "Web address", placeholder: "outpostgaming.gg", ok: ADDRESS, why: "A web address, like mysite.com.", full: true },
+  other: { name: "Other link", color: "#8A96B2", icon: "🔗", prefix: "https://", ask: "Any link", placeholder: "example.com/me", ok: ADDRESS, why: "A web address, like example.com/me.", full: true, many: true },
 };
+
+/** Just the part someone types (username, handle, code or address), from typed text or a pasted link. */
+export function socialHandle(type: SocialType, raw: string): string {
+  const info = SOCIAL_INFO[type];
+  let v = raw.trim();
+  if (info.full) return v.replace(/^https?:\/\//i, "");
+  const m = info.host ? v.match(info.host) : null;
+  if (m) {
+    try {
+      v = decodeURIComponent(m[1]);
+    } catch {
+      v = m[1];
+    }
+  }
+  return v.replace(/^@/, "").replace(/\/+$/, "");
+}
+export const socialHandleOk = (type: SocialType, handle: string) => SOCIAL_INFO[type].ok.test(handle);
 /** Socials that can be a stream's watch link on the schedule. */
 export const isLiveSocial = (t: string): t is SchedulePlatform => (SCHEDULE_PLATFORMS as readonly string[]).includes(t);
 
@@ -29,11 +68,14 @@ export const STREAMER_COLORS = ["#FF7A1A", "#4DA3FF", "#36D399", "#E1306C", "#FF
 
 /** A link from whatever was typed: a full link, a bare site, or just a username. */
 export function streamerSocialUrl(type: SocialType, raw: string): string | null {
+  const info = SOCIAL_INFO[type];
   const v = raw.trim();
   if (!v) return null;
-  if (/^https?:\/\//i.test(v)) return v.slice(0, 200);
-  if (/^[\w-]+(\.[\w-]+)+(\/.*)?$/i.test(v)) return `https://${v}`.slice(0, 200);
-  return `${SOCIAL_INFO[type].base}${v.replace(/^@/, "")}`.slice(0, 200);
+  if (info.full) return (/^https?:\/\//i.test(v) ? v : `https://${v}`).slice(0, 200);
+  // A link to some other page is kept as it is.
+  if (/^https?:\/\//i.test(v) && !(info.host && info.host.test(v))) return v.slice(0, 200);
+  const handle = socialHandle(type, v);
+  return handle ? `https://${info.prefix}${handle}`.slice(0, 200) : null;
 }
 
 export function cleanSocials(v: unknown): StreamerSocial[] {

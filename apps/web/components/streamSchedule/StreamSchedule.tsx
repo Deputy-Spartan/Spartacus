@@ -17,6 +17,8 @@ import {
   isLiveSocial,
   occursOn,
   scheduleWeekLabel,
+  socialHandle,
+  socialHandleOk,
   streamerSocialUrl,
   todayIn,
   type SocialType,
@@ -587,53 +589,7 @@ function StreamerDialog({
           ))}
         </div>
       </div>
-      <div className="space-y-2">
-        <span className={label}>Socials</span>
-        {d.socials.map((x, i) => (
-          <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[140px_1fr_auto_auto] gap-2 items-center">
-            <select
-              className={`${field} col-span-2 sm:col-span-1`}
-              value={x.type}
-              aria-label="Social"
-              onChange={(e) => {
-                const t = e.target.value as SocialType;
-                setSocial(i, { type: t, live: isLiveSocial(t) });
-              }}
-            >
-              {SOCIAL_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {SOCIAL_INFO[t].name}
-                </option>
-              ))}
-            </select>
-            <input className={field} value={x.url} maxLength={200} placeholder={`${SOCIAL_INFO[x.type].base}name`} onChange={(e) => setSocial(i, { url: e.target.value })} aria-label={`${SOCIAL_INFO[x.type].name} link`} />
-            {isLiveSocial(x.type) ? (
-              <label className="flex items-center gap-1.5 text-xs text-slate-400" title="Shows as a watch link on the schedule">
-                <ToggleSwitch size="sm" enabled={x.live} onChange={(v) => setSocial(i, { live: v })} />
-                Live
-              </label>
-            ) : (
-              <span className="hidden sm:block" />
-            )}
-            <button type="button" onClick={() => set({ socials: d.socials.filter((_, j) => j !== i) })} aria-label="Remove" className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-white/5">
-              ✕
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className={ghost}
-          disabled={d.socials.length >= 15}
-          onClick={() => {
-            const used = d.socials.map((x) => x.type);
-            const t = SOCIAL_TYPES.find((k) => !used.includes(k)) ?? "other";
-            set({ socials: [...d.socials, { type: t, url: "", live: isLiveSocial(t) }] });
-          }}
-        >
-          ＋ Add a social
-        </button>
-        <p className={hint}>Paste a link or just the username. Turn on Live where they stream: those show as watch links on the schedule.</p>
-      </div>
+      <SocialsEditor socials={d.socials} onChange={(socials) => set({ socials })} setSocial={setSocial} />
       <div>
         <span className={label}>Usual game or category</span>
         <GameField id="ss-game" value={d.game ?? ""} games={games} onChange={(v) => set({ game: v })} />
@@ -665,6 +621,143 @@ function StreamerDialog({
         </button>
       </div>
     </Dialog>
+  );
+}
+
+// Socials: tap an icon, the link's start is filled in, type just the name.
+// Each row keeps what was typed (the username part); it becomes a link on save.
+function SocialsEditor({
+  socials,
+  onChange,
+  setSocial,
+}: {
+  socials: StreamerSocial[];
+  onChange: (s: StreamerSocial[]) => void;
+  setSocial: (i: number, p: Partial<StreamerSocial>) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [pulled, setPulled] = useState<number | null>(null);
+  const used = new Set(socials.map((x) => x.type));
+  useEffect(() => {
+    if (focus === null) return;
+    document.getElementById(`soc-${focus}`)?.focus();
+    setFocus(null);
+  }, [focus]);
+  useEffect(() => {
+    if (pulled === null) return;
+    const t = setTimeout(() => setPulled(null), 3000);
+    return () => clearTimeout(t);
+  }, [pulled]);
+
+  return (
+    <div className="space-y-2">
+      <span className={label}>Socials</span>
+      {socials.map((x, i) => {
+        const info = SOCIAL_INFO[x.type];
+        const handle = socialHandle(x.type, x.url);
+        const good = !!handle && socialHandleOk(x.type, handle);
+        const link = streamerSocialUrl(x.type, handle);
+        return (
+          <div key={i} className="rounded-xl border border-white/10 bg-base-950/50 p-3 space-y-2 min-w-0">
+            <div className="flex items-center gap-2">
+              <SocialIcon type={x.type} />
+              <b className="flex-1 min-w-0 truncate text-sm">{info.name}</b>
+              <button type="button" onClick={() => onChange(socials.filter((_, j) => j !== i))} aria-label={`Remove ${info.name}`} className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-white/5">
+                ✕
+              </button>
+            </div>
+            <label className={label} htmlFor={`soc-${i}`} style={{ marginBottom: 0 }}>
+              {info.ask}
+            </label>
+            <div className="flex items-stretch min-w-0 rounded-lg border border-white/10 bg-base-950 focus-within:border-neon-blue/60 overflow-hidden">
+              <span className="self-center pl-3 text-sm text-slate-500 whitespace-nowrap">{info.prefix}</span>
+              <input
+                id={`soc-${i}`}
+                className="flex-1 min-w-0 bg-transparent py-2.5 pr-3 pl-px text-sm outline-none"
+                value={handle}
+                maxLength={200}
+                placeholder={info.placeholder}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                inputMode={info.full ? "url" : "text"}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const next = socialHandle(x.type, raw);
+                  if (!info.full && raw.includes("/") && next !== raw.trim()) setPulled(i);
+                  setSocial(i, { url: next });
+                }}
+              />
+            </div>
+            {pulled === i ? (
+              <p className="text-xs text-emerald-400">✓ Pulled the username out of your link.</p>
+            ) : !handle ? (
+              <p className={hint}>Type the {info.full ? "address" : "name"}, or paste their whole link.</p>
+            ) : good && link ? (
+              <p className="flex flex-wrap items-center gap-x-2 text-xs text-emerald-400 min-w-0">
+                <span className="truncate min-w-0">✓ {link.replace(/^https:\/\//, "")}</span>
+                <a href={link} target="_blank" rel="noopener noreferrer" className="text-neon-blue font-semibold whitespace-nowrap hover:underline">
+                  Open to check ↗
+                </a>
+              </p>
+            ) : (
+              <p className="text-xs text-rose-300">{info.why}</p>
+            )}
+            {isLiveSocial(x.type) && (
+              <label className="flex items-center gap-2 text-xs text-slate-400">
+                <ToggleSwitch size="sm" enabled={x.live} onChange={(v) => setSocial(i, { live: v })} />
+                <span>
+                  <b className="text-slate-200">Streams here</b> · shows as a watch link on the schedule
+                </span>
+              </label>
+            )}
+          </div>
+        );
+      })}
+
+      {picking ? (
+        <div className="rounded-xl border border-neon-blue/30 bg-base-950/70 p-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <b className="flex-1 text-sm">Pick a social</b>
+            <button type="button" onClick={() => setPicking(false)} aria-label="Close" className="w-8 h-8 rounded-lg text-slate-500 hover:bg-white/5">
+              ✕
+            </button>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+            {SOCIAL_TYPES.map((t) => {
+              const taken = used.has(t) && !SOCIAL_INFO[t].many;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  disabled={taken}
+                  onClick={() => {
+                    onChange([...socials, { type: t, url: "", live: isLiveSocial(t) }]);
+                    setPicking(false);
+                    setFocus(socials.length);
+                  }}
+                  className="grid justify-items-center gap-1 rounded-lg border border-white/10 bg-base-900 px-1 py-2 text-[11.5px] font-semibold text-center hover:border-white/30 disabled:opacity-35"
+                >
+                  <SocialIcon type={t} />
+                  {SOCIAL_INFO[t].name}
+                  {taken && <span className="text-[9.5px] text-emerald-400">✓ added</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          disabled={socials.length >= 15}
+          className="w-full rounded-lg border-[1.5px] border-dashed border-neon-blue/40 py-2.5 text-sm font-bold text-neon-blue disabled:opacity-40"
+        >
+          ＋ Add a social
+        </button>
+      )}
+    </div>
   );
 }
 

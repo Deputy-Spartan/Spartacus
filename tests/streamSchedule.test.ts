@@ -1,7 +1,7 @@
 // Stream Schedule module: repeats and skipped days, socials, saved games.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDaysIso, cleanGames, cleanSocials, nextOccurrence, occursOn, rememberGame, slotPlatformsFor, streamerSocialUrl } from "../packages/shared";
+import { addDaysIso, cleanGames, cleanSocials, nextOccurrence, occursOn, rememberGame, slotPlatformsFor, socialHandle, socialHandleOk, streamerSocialUrl } from "../packages/shared";
 
 test("stream schedule: weekly from a start date, with a skipped day", () => {
   // 2026-12-01 is a Tuesday (dayOfWeek 2).
@@ -43,6 +43,27 @@ test("stream schedule: socials from a link, a site or a username", () => {
   ]);
   // Only live stream platforms become watch links, with the game as the category.
   assert.deepEqual(slotPlatformsFor(socials, "GTA V"), [{ platform: "kick", link: "https://kick.com/deputy", category: "GTA V" }]);
+});
+
+test("stream schedule: just the username, from typing or a pasted link", () => {
+  assert.equal(socialHandle("tiktok", "https://www.tiktok.com/@deputyspartan?lang=en"), "deputyspartan");
+  assert.equal(socialHandle("youtube", "youtube.com/@DeputySpartan/videos"), "DeputySpartan");
+  assert.equal(socialHandle("discord", "https://discord.com/invite/abc123"), "abc123");
+  assert.equal(socialHandle("x", "https://twitter.com/Deputy"), "Deputy");
+  assert.equal(socialHandle("bluesky", "https://bsky.app/profile/deputy.bsky.social"), "deputy.bsky.social");
+  assert.equal(socialHandle("kick", "@DeputySpartan"), "DeputySpartan");
+  assert.equal(socialHandle("website", "https://outpost.gg/store"), "outpost.gg/store");
+  // Typed names stay as they are, and are checked against each site's rules.
+  assert.equal(socialHandle("twitch", "deputyspartan"), "deputyspartan");
+  assert.ok(socialHandleOk("twitch", "deputyspartan"));
+  assert.ok(!socialHandleOk("twitch", "no spaces"));
+  assert.ok(!socialHandleOk("x", "waytoolonghandle123"));
+  assert.ok(socialHandleOk("bluesky", "deputy.bsky.social"));
+  // New socials build their links too.
+  assert.equal(streamerSocialUrl("bluesky", "deputy.bsky.social"), "https://bsky.app/profile/deputy.bsky.social");
+  assert.equal(streamerSocialUrl("snapchat", "deputy"), "https://snapchat.com/add/deputy");
+  assert.equal(streamerSocialUrl("kofi", "https://ko-fi.com/deputy"), "https://ko-fi.com/deputy");
+  assert.equal(streamerSocialUrl("website", "outpost.gg"), "https://outpost.gg");
 });
 
 test("stream schedule: saved games, newest first, no repeats", () => {

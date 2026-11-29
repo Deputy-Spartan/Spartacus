@@ -468,6 +468,8 @@ export function buildWeekBoard(slots: BoardSlot[], timeZone: string, weekAhead: 
 function weekSection(slots: BoardSlot[], tz: string, start0: { y: number; m: number; d: number }, days: number, from: Date, includesToday: boolean) {
   const mon = start0;
   const fields: Array<{ name: string; value: string }> = [];
+  const all: Array<{ s: BoardSlot; at: Date; day: string }> = [];
+  const dayLabels: string[] = [];
   let total = 0;
   let empty: Array<{ y: number; m: number; d: number }> = [];
   const flush = () => {
@@ -487,16 +489,85 @@ function weekSection(slots: BoardSlot[], tz: string, start0: { y: number; m: num
     const items = slots
       .flatMap((s) => occurrencesBetween(tz, s, isToday ? new Date(Math.max(start.getTime(), from.getTime() - s.durationMin * 60_000)) : start, end).map((at) => ({ s, at })))
       .sort((p, q) => p.at.getTime() - q.at.getTime());
+    const label = `${DAY_NAMES[day.getUTCDay()]}, ${fmtDay(y, m, d, false)}`;
+    dayLabels.push(label);
     if (!items.length) {
       empty.push({ y, m, d });
       continue;
     }
     flush();
     total += items.length;
+    for (const it of items) all.push({ ...it, day: label });
     fields.push({ name: `📆 ${isToday ? "Today · " : ""}${DAY_NAMES[day.getUTCDay()]} · ${fmtDay(y, m, d, false)}`, value: fitField(items.map(({ s, at }) => weekLine(s, at))) + DAY_GAP });
   }
   flush();
-  return { fields, total };
+  return { fields, total, all, dayLabels };
+}
+
+// ---- The clean post style ----
+// Next up on top (on the active week) with a countdown, then the rest:
+//   ## Monday, Nov 30 · 10:00 PM      ← big and bold
+//   New server wipe                    ← the title, normal text
+//   -# 🎮 Rob Run                      ← the game, small and grey
+// Watch links once at the bottom (per streamer when there are several).
+export const SCHEDULE_POST_STYLES = ["clean", "classic"] as const;
+export type SchedulePostStyle = (typeof SCHEDULE_POST_STYLES)[number];
+const oneLine = (v: string, max: number) => v.replace(/\s*\n\s*/g, " ").trim().slice(0, max);
+function watchLinks(s: BoardSlot): string {
+  const platforms = cleanSlotPlatforms(s.platforms);
+  const links = platforms.filter((p) => p.link).map((p) => `[${SCHEDULE_PLATFORM_NAMES[p.platform]}](${p.link})`);
+  if (!links.length && s.link) links.push(`[Watch](${s.link})`);
+  return links.join(" · ");
+}
+function cleanBlock(s: BoardSlot, at: Date, day: string, big: boolean, showWho: boolean): string {
+  const unix = Math.floor(at.getTime() / 1000);
+  const game = s.title?.trim() || cleanSlotPlatforms(s.platforms).find((p) => p.category)?.category || "";
+  const headline = s.streamTitle?.trim() || game || s.streamer;
+  const lines = [`${big ? "##" : "###"} ${day} · <t:${unix}:t>`, `${oneLine(headline, 120)}${showWho ? ` · **${s.streamer}**` : ""}`];
+  if (game && game !== headline) lines.push(`-# 🎮 ${oneLine(game, 80)}`);
+  if (s.message) lines.push(`-# 💬 ${oneLine(s.message, 120)}`);
+  return lines.join("\n");
+}
+// days: every day the post covers, in order, so days with no stream show too.
+export function cleanWeekText(all: Array<{ s: BoardSlot; at: Date; day: string }>, active: boolean, from = new Date(), days?: string[]): string {
+  const dayList = days?.length ? days : [...new Set(all.map((x) => x.day))];
+  if (!dayList.length) return "-# Nothing planned yet.";
+  const showWho = new Set(all.map((x) => x.s.streamer.toLowerCase())).size > 1;
+  const parts: string[] = [];
+  let next: (typeof all)[number] | null = null;
+  if (active && all.length) {
+    next = all[0];
+    const unix = Math.floor(next.at.getTime() / 1000);
+    const live = next.at.getTime() <= from.getTime();
+    const watch = watchLinks(next.s);
+    parts.push([`-# 🔴 **${live ? "LIVE NOW" : "NEXT UP"}**${live ? "" : ` · <t:${unix}:R>`}`, cleanBlock(next.s, next.at, next.day, true, showWho), watch ? `-# ${watch}` : ""].filter(Boolean).join("\n"));
+    parts.push("-# **THIS WEEK**");
+  }
+  // Every day, in order. The next-up stream isn't repeated; its day points up to it.
+  // Discord's limit for the post's text is 4,096 characters; leave room for the header and links.
+  let used = parts.join("\n\n").length;
+  let cut = 0;
+  for (const day of dayList) {
+    const items = all.filter((x) => x.day === day && x !== next);
+    let block: string;
+    if (items.length) block = items.map((x) => cleanBlock(x.s, x.at, x.day, false, showWho)).join("\n");
+    else if (next && next.day === day) block = `### ${day}\n-# ↑ Next up`;
+    else block = `### ${day}\n-# No stream`;
+    if (used + block.length > 3300) {
+      cut += items.length || 1;
+      continue;
+    }
+    parts.push(block);
+    used += block.length + 2;
+  }
+  if (cut) parts.push("-# …more in the dashboard");
+  if (!all.length) parts.push("-# Nothing planned yet.");
+  // Watch links once, at the bottom.
+  const byStreamer = new Map<string, string>();
+  for (const x of all) if (!byStreamer.has(x.s.streamer)) byStreamer.set(x.s.streamer, watchLinks(x.s));
+  const linkLines = [...byStreamer.entries()].filter(([, l]) => l).map(([name, l]) => (showWho ? `-# **${name}** ${l}` : `-# Watch: ${l}`));
+  if (linkLines.length && !(active && all.length === 1)) parts.push(linkLines.join("\n"));
+  return parts.join("\n\n").slice(0, 3900);
 }
 
 // ---- One post per week ----
@@ -513,7 +584,8 @@ export interface ScheduleWeek {
   index: number; // 0 = the active week
   when: string; // "This week", "Next week", "In 2 weeks"
   label: string; // "Fri, Nov 20 – Sun, Nov 22"
-  fields: Array<{ name: string; value: string }>;
+  fields: Array<{ name: string; value: string }>; // the classic style: a box per day
+  text: string; // the clean style: the week as text under the post's description
   total: number;
 }
 
@@ -535,6 +607,7 @@ export function buildScheduleWeeks(slots: BoardSlot[], timeZone: string, weeksAh
       when: i === 0 ? "This week" : i === 1 ? "Next week" : `In ${i} weeks`,
       label: `${fmtDay(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate())} – ${fmtDay(sunday.getUTCFullYear(), sunday.getUTCMonth(), sunday.getUTCDate())}`,
       fields: s.fields.length ? s.fields.slice(0, 25) : [{ name: "No streams", value: "-# Nothing scheduled this week yet" }],
+      text: cleanWeekText(s.all, i === 0, from, s.dayLabels),
       total: s.total,
     });
   }

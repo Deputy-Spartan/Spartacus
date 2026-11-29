@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import {
+  SCHEDULE_REPEATS,
   STREAMER_COLORS,
   STREAM_EXTRAS_DEFAULTS,
+  type ScheduleRepeat,
   addDaysIso,
   cleanGames,
   cleanScheduleDate,
@@ -17,6 +19,7 @@ import {
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
+import { lastScheduleNote, refreshScheduleSoon } from "../lib/scheduleRefresh";
 
 // Stream Schedule module: streamers set up once, a planner up to a month
 // ahead, recent streams and saved games. Streams are still StreamSlot rows, so
@@ -26,13 +29,16 @@ const MAX_SLOTS = 250;
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 const int = (v: unknown, min: number, max: number, fallback: number) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Math.round(Number(v)))) : fallback);
 const discordId = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v) ? v : null);
+// How often a stream repeats. Older dashboards sent weekly: true/false.
+const repeatOf = (b: Record<string, unknown>): ScheduleRepeat | null =>
+  (SCHEDULE_REPEATS as readonly unknown[]).includes(b.repeat) ? (b.repeat as ScheduleRepeat) : b.weekly === true ? "WEEKLY" : b.weekly === false ? "ONCE" : null;
+const MANY_DAYS = new Set<string>(["DAILY", "WEEKDAYS", "WEEKENDS"]);
 
+// The Discord posts and events update in the background (they can be slow),
+// so saves answer right away with the last known problem, if any.
 async function refresh(guildId: string) {
-  const client = getBotClient();
-  if (!client) return null;
-  const { updateSchedule } = await import("@spartacus/bot");
-  const r = await updateSchedule(client, guildId, true);
-  return r.message.ok ? r.eventProblem : (r.message.error ?? null);
+  refreshScheduleSoon(guildId);
+  return lastScheduleNote(guildId);
 }
 
 async function saveGames(guildId: string, add: Array<string | null | undefined>) {
@@ -116,10 +122,12 @@ router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermissi
       scheduleCreateEvents: config?.scheduleCreateEvents ?? STREAM_EXTRAS_DEFAULTS.scheduleCreateEvents,
       scheduleWeeksAhead: config?.scheduleWeeksAhead ?? 1,
       scheduleEmbedId: config?.scheduleEmbedId ?? null,
+      schedulePostStyle: config?.schedulePostStyle ?? "clean",
     },
     streamers: streamers.map((s) => ({ ...s, socials: cleanSocials(s.socials) })),
     slots: slots.map((s) => ({ ...s, platforms: cleanSlotPlatforms(s.platforms), skipDates: Array.isArray(s.skipDates) ? s.skipDates : [] })),
     games: cleanGames(config?.scheduleGames),
+    note: lastScheduleNote(guildId),
     recent: recent.filter((r) => streamers.some((s) => s.id === r.streamerId)),
     // Going Live streamers, to add in one tap.
     goingLive: subs.map((s) => ({ platform: s.platform, name: s.displayName || s.channelName.replace(/^@/, ""), url: platformInfo(s.platform).url(s.channelName), userId: s.discordUserId ?? null })),
@@ -180,9 +188,11 @@ router.post("/guilds/:guildId/stream-schedule/streams", requireAuth, requireGuil
   const b = (req.body ?? {}) as Record<string, unknown>;
   const streamer = typeof b.streamerId === "string" ? await prisma.scheduleStreamer.findUnique({ where: { id: b.streamerId } }) : null;
   if (!streamer || streamer.guildId !== guildId) return res.status(400).json({ error: "Pick a streamer first." });
-  const dates = [...new Set((Array.isArray(b.dates) ? b.dates : []).map(cleanScheduleDate).filter((d): d is string => !!d))].slice(0, 62);
+  let dates = [...new Set((Array.isArray(b.dates) ? b.dates : []).map(cleanScheduleDate).filter((d): d is string => !!d))].sort().slice(0, 62);
   if (!dates.length) return res.status(400).json({ error: "Pick at least one day." });
-  const weekly = b.weekly === true;
+  const repeat = repeatOf(b) ?? "ONCE";
+  // Every day / weekdays / weekends already cover the other days: one is enough.
+  if (MANY_DAYS.has(repeat)) dates = dates.slice(0, 1);
   const game = text(b.game, 80) ?? streamer.game;
   const title = text(b.title, 100) ?? streamer.title;
   const startMinutes = int(b.startMinutes, 0, 1439, streamer.startMinutes);
@@ -212,7 +222,7 @@ router.post("/guilds/:guildId/stream-schedule/streams", requireAuth, requireGuil
         streamTitle: title,
         link: platforms[0]?.link ?? null,
         platforms: platforms as unknown as Prisma.InputJsonValue,
-        repeat: weekly ? "WEEKLY" : "ONCE",
+        repeat,
         startDate: date,
         dayOfWeek: dayOfDate(date),
         startMinutes,
@@ -236,17 +246,20 @@ router.put("/guilds/:guildId/stream-schedule/streams/:id", requireAuth, requireG
   const title = text(b.title, 100);
   const startMinutes = int(b.startMinutes, 0, 1439, slot.startMinutes);
   const durationMin = int(b.durationMin, 15, 1440, slot.durationMin);
-  // Weekly on/off. Turning it off keeps just the day that was tapped.
+  // A new repeat. "Just once" keeps only the day that was tapped; a repeat
+  // starts from its first day (or the tapped day for one that had none).
   const date = cleanScheduleDate(b.date) ?? slot.startDate;
   let repeat = slot.repeat;
   let startDate = slot.startDate;
-  if (b.weekly === true && repeat !== "WEEKLY") {
-    repeat = "WEEKLY";
-    startDate = startDate ?? date;
-  } else if (b.weekly === false && repeat !== "ONCE") {
-    if (!date) return res.status(400).json({ error: "Pick the day to keep." });
-    repeat = "ONCE";
-    startDate = date;
+  const wanted = repeatOf(b);
+  if (wanted && wanted !== repeat) {
+    if (wanted === "ONCE") {
+      if (!date) return res.status(400).json({ error: "Pick the day to keep." });
+      startDate = date;
+    } else if (repeat === "ONCE" || !startDate) {
+      startDate = date;
+    }
+    repeat = wanted;
   }
   const platforms = streamer ? slotPlatformsFor(cleanSocials(streamer.socials), game) : cleanSlotPlatforms(slot.platforms).map((p) => ({ ...p, category: game }));
   await prisma.streamSlot.update({
@@ -279,10 +292,6 @@ router.post("/guilds/:guildId/stream-schedule/streams/:id/skip", requireAuth, re
     const client = getBotClient();
     if (client) await (await import("@spartacus/bot")).removeStreamSlot(client, slot.id);
     else await prisma.streamSlot.delete({ where: { id: slot.id } });
-  } else if (slot.repeat === "WEEKLY" && slot.startDate === date) {
-    // The first one: start a week later instead.
-    const next = addDaysIso(date, 7);
-    await prisma.streamSlot.update({ where: { id: slot.id }, data: { startDate: next, dayOfWeek: dayOfDate(next) } });
   } else {
     const skip = Array.isArray(slot.skipDates) ? (slot.skipDates as string[]).filter((d) => typeof d === "string" && d >= addDaysIso(date, -90)) : [];
     if (!skip.includes(date)) skip.push(date);

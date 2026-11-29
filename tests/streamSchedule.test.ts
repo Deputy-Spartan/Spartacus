@@ -1,7 +1,7 @@
 // Stream Schedule module: repeats and skipped days, socials, saved games.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDaysIso, cleanGames, cleanSocials, nextOccurrence, occursOn, rememberGame, slotPlatformsFor, socialHandle, socialHandleOk, streamerSocialUrl } from "../packages/shared";
+import { addDaysIso, cleanWeekText, cleanGames, cleanSocials, nextOccurrence, occursOn, rememberGame, slotPlatformsFor, socialHandle, socialHandleOk, streamerSocialUrl } from "../packages/shared";
 
 test("stream schedule: weekly from a start date, with a skipped day", () => {
   // 2026-12-01 is a Tuesday (dayOfWeek 2).
@@ -14,6 +14,16 @@ test("stream schedule: weekly from a start date, with a skipped day", () => {
   // The bot's next stream after Dec 2 jumps over the skipped day.
   const next = nextOccurrence("UTC", slot, new Date("2026-12-02T00:00:00Z"));
   assert.equal(next?.toISOString(), "2026-12-15T20:00:00.000Z");
+});
+
+test("stream schedule: every other week, monthly and weekdays from a start day", () => {
+  const biweekly = { repeat: "BIWEEKLY", dayOfWeek: 1, startMinutes: 1320, startDate: "2026-11-30", skipDates: ["2026-12-28"] };
+  assert.deepEqual(["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-28", "2027-01-11"].map((d) => occursOn(biweekly, d)), [true, false, true, false, true]);
+  const monthly = { repeat: "MONTHLY", dayOfWeek: 1, startMinutes: 1320, startDate: "2026-11-30" };
+  assert.ok(occursOn(monthly, "2026-12-30"));
+  assert.ok(occursOn(monthly, "2027-02-28"), "the last day when the month is shorter");
+  const weekdays = { repeat: "WEEKDAYS", dayOfWeek: 1, startMinutes: 1320, startDate: "2026-11-30" };
+  assert.deepEqual(["2026-11-27", "2026-12-04", "2026-12-05"].map((d) => occursOn(weekdays, d)), [false, true, false]);
 });
 
 test("stream schedule: a one-time stream is only on its day", () => {
@@ -64,6 +74,28 @@ test("stream schedule: just the username, from typing or a pasted link", () => {
   assert.equal(streamerSocialUrl("snapchat", "deputy"), "https://snapchat.com/add/deputy");
   assert.equal(streamerSocialUrl("kofi", "https://ko-fi.com/deputy"), "https://ko-fi.com/deputy");
   assert.equal(streamerSocialUrl("website", "outpost.gg"), "https://outpost.gg");
+});
+
+test("stream schedule: the clean post (next up, big days, game small, links once)", () => {
+  const kick = [{ platform: "kick", link: "https://kick.com/deputy", category: "Rob Run" }];
+  const base = { id: "a", streamer: "Deputy_Spartan", title: "Rob Run", streamTitle: "New server wipe", platforms: kick, dayOfWeek: 1, startMinutes: 22 * 60, durationMin: 180, link: null };
+  const all = [
+    { s: { ...base, message: "The grind for a Lamborghini!" }, at: new Date("2026-12-01T03:00:00Z"), day: "Monday, Nov 30" },
+    { s: { ...base, id: "b" }, at: new Date("2026-12-02T03:00:00Z"), day: "Tuesday, Dec 1" },
+  ];
+  const text = cleanWeekText(all, true, new Date("2026-11-29T12:00:00Z"), ["Monday, Nov 30", "Tuesday, Dec 1", "Wednesday, Dec 2"]);
+  assert.match(text, /^### Wednesday, Dec 2\n-# No stream$/m, "a day with no stream still shows");
+  assert.match(text, /^### Monday, Nov 30\n-# ↑ Next up$/m, "next up's day points up to it");
+  assert.match(text, /🔴 \*\*NEXT UP\*\* · <t:1796094000:R>/);
+  assert.match(text, /^## Monday, Nov 30 · <t:1796094000:t>$/m, "the next stream's day is a big heading");
+  assert.match(text, /^### Tuesday, Dec 1 · <t:1796180400:t>$/m, "later days are a heading too");
+  assert.match(text, /^New server wipe$/m, "the title is plain text under the day");
+  assert.match(text, /^-# 🎮 Rob Run$/m, "the game is small text");
+  assert.match(text, /^-# 💬 The grind for a Lamborghini!$/m);
+  assert.equal(text.match(/\[Kick\]/g)?.length, 2, "links: once under next up, once at the bottom");
+  assert.equal(cleanWeekText([], true), "-# Nothing planned yet.");
+  // A later week has no next up.
+  assert.ok(!cleanWeekText(all, false).includes("NEXT UP"));
 });
 
 test("stream schedule: saved games, newest first, no repeats", () => {

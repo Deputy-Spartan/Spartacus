@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { REPEAT_NEEDS_DATE, STREAM_EXTRAS_DEFAULTS, cleanRepeat, cleanScheduleDate, cleanSlotPlatforms, dayOfDate, isValidTimezone } from "@spartacus/shared";
+import { REPEAT_NEEDS_DATE, SCHEDULE_POST_STYLES, STREAM_EXTRAS_DEFAULTS, cleanRepeat, cleanScheduleDate, cleanSlotPlatforms, dayOfDate, isValidTimezone } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
+import { lastScheduleNote, refreshScheduleSoon } from "../lib/scheduleRefresh";
 
 const router = Router();
 const id = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v) ? v : null);
@@ -44,6 +45,7 @@ router.put("/guilds/:guildId/stream-extras", requireAuth, requireGuildPermission
   if ("rewardIntervalMin" in b) data.rewardIntervalMin = int(b.rewardIntervalMin, 5, 120, 10);
   if ("rewardDailyCoinCap" in b) data.rewardDailyCoinCap = int(b.rewardDailyCoinCap, 0, 10_000_000, 200);
   if ("scheduleEmbedId" in b) data.scheduleEmbedId = typeof b.scheduleEmbedId === "string" && b.scheduleEmbedId ? b.scheduleEmbedId.slice(0, 40) : null;
+  if ("schedulePostStyle" in b) data.schedulePostStyle = (SCHEDULE_POST_STYLES as readonly unknown[]).includes(b.schedulePostStyle) ? b.schedulePostStyle : "clean";
   if ("scheduleTimezone" in b) data.scheduleTimezone = typeof b.scheduleTimezone === "string" && isValidTimezone(b.scheduleTimezone) ? b.scheduleTimezone : "UTC";
   // A new schedule channel gets a fresh message there.
   const before = await prisma.streamExtrasConfig.findUnique({ where: { guildId } });
@@ -52,14 +54,9 @@ router.put("/guilds/:guildId/stream-extras", requireAuth, requireGuildPermission
     data.scheduleHash = null;
   }
   const config = await prisma.streamExtrasConfig.upsert({ where: { guildId }, create: { guildId, ...data }, update: data });
-  const touchedSchedule = ["scheduleChannelId", "scheduleTimezone", "scheduleCreateEvents", "scheduleEmbedId", "scheduleWeekAhead", "scheduleWeeksAhead"].some((k) => k in data && (data as Record<string, unknown>)[k] !== (before as Record<string, unknown> | null)?.[k]);
-  const client = getBotClient();
-  let scheduleNote: string | null = null;
-  if (touchedSchedule && client) {
-    const { updateSchedule } = await import("@spartacus/bot");
-    const r = await updateSchedule(client, guildId, true);
-    scheduleNote = r.message.ok ? r.eventProblem : (r.message.error ?? null);
-  }
+  const touchedSchedule = ["scheduleChannelId", "scheduleTimezone", "scheduleCreateEvents", "scheduleEmbedId", "scheduleWeekAhead", "scheduleWeeksAhead", "schedulePostStyle"].some((k) => k in data && (data as Record<string, unknown>)[k] !== (before as Record<string, unknown> | null)?.[k]);
+  // The posts update in the background, so this answers right away.
+  const scheduleNote = touchedSchedule ? await refresh(guildId) : null;
   res.json({ config, scheduleNote });
 });
 
@@ -89,12 +86,10 @@ function slotProblem(d: ReturnType<typeof slotData>): string | null {
   return null;
 }
 
+// The Discord posts and events update in the background (they can be slow).
 async function refresh(guildId: string) {
-  const client = getBotClient();
-  if (!client) return null;
-  const { updateSchedule } = await import("@spartacus/bot");
-  const r = await updateSchedule(client, guildId, true);
-  return r.message.ok ? r.eventProblem : (r.message.error ?? null);
+  refreshScheduleSoon(guildId);
+  return lastScheduleNote(guildId);
 }
 
 router.post("/guilds/:guildId/stream-extras/slots", requireAuth, requireGuildPermission, async (req, res) => {

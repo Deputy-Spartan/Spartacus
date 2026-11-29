@@ -3293,6 +3293,7 @@ model StreamExtrasConfig {
   scheduleWeeksAhead   Int       @default(1) // one post per week: 0 = this week only ... 4 = a month out
   scheduleMessageIds   Json      @default("[]") // the week posts, top to bottom; the last (bottom) one is the active week
   scheduleGames        Json      @default("[]") // saved games and categories, newest first (Stream Schedule)
+  schedulePostStyle    String    @default("clean") // clean (next up, big days) | classic (a box per day)
   // Viewer rewards (Twitch chat)
   rewardsEnabled       Boolean   @default(false)
   rewardCoins          Int       @default(10)

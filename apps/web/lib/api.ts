@@ -326,11 +326,12 @@ export interface ScheduleRecentRow {
   lastDate: string;
 }
 export interface StreamScheduleData {
-  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null };
+  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null; schedulePostStyle: "clean" | "classic" };
   streamers: ScheduleStreamerRow[];
   slots: StreamSlotRow[];
   games: string[];
   recent: ScheduleRecentRow[];
+  note?: string | null; // a problem from the last Discord update, if any
   goingLive: Array<{ platform: string; name: string; url: string; userId: string | null }>;
 }
 export type ScheduleStreamerInput = Omit<ScheduleStreamerRow, "id">;
@@ -341,7 +342,7 @@ export interface PlanStreamsInput {
   durationMin: number;
   game: string | null;
   title: string | null;
-  weekly: boolean;
+  repeat: import("@spartacus/shared").ScheduleRepeat;
 }
 export interface StreamClipRow {
   id: string;

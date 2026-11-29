@@ -12,7 +12,7 @@ import { isModuleEnabled } from "../../lib/moduleGate";
 // weeks stacked above it), kept up to date in place, and (if switched on) a
 // Discord event for each streamer's next slot so members can tap "Interested".
 
-type ScheduleConfig = Pick<StreamExtrasConfig, "guildId" | "scheduleTimezone" | "scheduleEmbedId"> & { scheduleWeeksAhead?: number };
+type ScheduleConfig = Pick<StreamExtrasConfig, "guildId" | "scheduleTimezone" | "scheduleEmbedId"> & { scheduleWeeksAhead?: number; schedulePostStyle?: string };
 
 // One week's post: the look built in the dashboard (or a library embed, or the
 // default), with that week's days added under its first embed.
@@ -38,8 +38,15 @@ async function weekPayload(config: ScheduleConfig, week: ScheduleWeek, tz: strin
     first = new EmbedBuilder().setColor((week.index === 0 ? "#5865F2" : "#7B99BC") as `#${string}`).setTitle(fill(d.title)).setDescription(fill(d.description));
     if (d.footer) first.setFooter({ text: fill(d.footer) });
   }
-  const room = 25 - (first.data.fields?.length ?? 0);
-  if (room > 0) first.addFields(week.fields.slice(0, room));
+  if (config.schedulePostStyle === "classic") {
+    // A box per day under the post.
+    const room = 25 - (first.data.fields?.length ?? 0);
+    if (room > 0) first.addFields(week.fields.slice(0, room));
+  } else {
+    // Clean: the week as text under the post's own description.
+    const top = first.data.description?.trim() ?? "";
+    first.setDescription(`${top ? `${top}\n\n` : ""}${week.text}`.slice(0, 4096));
+  }
   return { content: built?.content || undefined, embeds: [first, ...rest].slice(0, 10), components: built?.components ?? [], allowedMentions: { parse: [] as never[] } };
 }
 
@@ -68,7 +75,7 @@ export async function refreshSchedule(client: Client, guildId: string, force = f
   const ids = idList(config.scheduleMessageIds);
   const hash = createHash("sha1")
     // The hour is in it so "Today" and the weeks move along by themselves.
-    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.streamTitle, s.message, s.platforms])]))
+    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
     .digest("hex");
   if (!force && hash === config.scheduleHash && ids.length) return { ok: true };
   const channel = await client.channels.fetch(config.scheduleChannelId).catch(() => null);

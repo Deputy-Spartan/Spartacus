@@ -43,7 +43,8 @@ export interface ModuleMessageProps {
   // Example values for the preview, e.g. {"{user}": "@NewMember"}.
   tokenValues?: Record<string, string>;
   // Buttons the module adds under the message itself (Verify, I Agree…).
-  moduleButtons?: string[];
+  // Objects show the emoji as a real emoji and go 5 to a row, like Discord.
+  moduleButtons?: Array<string | ModuleButton>;
   // How many rows of its own buttons the module adds (defaults to 1 when moduleButtons is set).
   reservedRows?: number;
   note?: string;
@@ -93,6 +94,12 @@ export function designFrom(opts: {
     ? [{ id: id("r"), type: "buttons", items: links.slice(0, 5).map((b) => ({ id: id("b"), kind: "link", label: b.label || "Link", url: b.url })) }]
     : [];
   return { content: opts.content ?? "", embeds: hasEmbed ? [embed] : [], components };
+}
+
+export interface ModuleButton {
+  label?: string;
+  emoji?: string | null;
+  style?: "primary" | "secondary" | "success" | "danger" | "link";
 }
 
 export function ModuleMessage(props: ModuleMessageProps) {
@@ -203,13 +210,18 @@ export function ModuleMessage(props: ModuleMessageProps) {
     setTimeout(() => setFlash(null), 5000);
   }
 
-  const extra = moduleButtons?.length ? (
-    <div className="mt-2">
-      <DiscordButtonRow>
-        {moduleButtons.map((label, i) => (
-          <DiscordButton key={label + i} label={label} style={i === 0 ? "primary" : "secondary"} />
-        ))}
-      </DiscordButtonRow>
+  // A plain string is the old way: the first button blue, the rest grey, all in one row.
+  const buttons: ModuleButton[] = (moduleButtons ?? []).map((b, i) => (typeof b === "string" ? { label: b, style: i === 0 ? "primary" : "secondary" } : b));
+  const rows = Array.from({ length: Math.ceil(buttons.length / 5) }, (_, r) => buttons.slice(r * 5, r * 5 + 5));
+  const extra = buttons.length ? (
+    <div className="mt-2 grid gap-2">
+      {(typeof moduleButtons?.[0] === "string" ? [buttons] : rows).map((row, r) => (
+        <DiscordButtonRow key={r}>
+          {row.map((b, i) => (
+            <DiscordButton key={`${r}-${i}`} label={b.label} emoji={b.emoji} style={b.style ?? "secondary"} />
+          ))}
+        </DiscordButtonRow>
+      ))}
     </div>
   ) : undefined;
 

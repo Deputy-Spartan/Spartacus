@@ -75,7 +75,7 @@ async function linkOptionsToMessage(panelId: string, messageId: string) {
 // there's no live message to edit — the caller then clears messageId and
 // the poster below sends a fresh one.
 export async function refreshReactionRolePanel(client: Client, panelId: string): Promise<boolean> {
-  const panel = await prisma.reactionRolePanel.findUnique({ where: { id: panelId }, include: { options: true } });
+  const panel = await prisma.reactionRolePanel.findUnique({ where: { id: panelId }, include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } } });
   if (!panel?.messageId) return false;
   const channel = await client.channels.fetch(panel.channelId).catch(() => null);
   if (!isSendableChannel(channel)) return false;
@@ -105,7 +105,7 @@ export function startReactionRolePosterJob(client: Client) {
     let loggedThisTick = 0;
     const pending = await prisma.reactionRolePanel.findMany({
       where: { messageId: null },
-      include: { options: true },
+      include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
       take: 20,
     });
 

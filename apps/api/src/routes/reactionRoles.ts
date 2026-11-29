@@ -58,7 +58,7 @@ function toRow(o: CleanOption) {
 router.get("/guilds/:guildId/reaction-role-panels", requireAuth, requireGuildPermission, async (req, res) => {
   const rows = await prisma.reactionRolePanel.findMany({
     where: { guildId: req.params.guildId },
-    include: { options: true },
+    include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
     orderBy: { createdAt: "asc" },
   });
   res.json(rows);
@@ -103,10 +103,10 @@ router.post("/guilds/:guildId/reaction-role-panels", requireAuth, requireGuildPe
       notifyMode: cleanNotify(notifyMode) ?? "PRIVATE",
       messageId: adoptMessageId || null,
       options: {
-        create: clean.map((o) => ({ guildId, channelId, messageId: adoptMessageId || null, ...toRow(o) })),
+        create: clean.map((o, position) => ({ guildId, channelId, messageId: adoptMessageId || null, ...toRow(o), position })),
       },
     },
-    include: { options: true },
+    include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
   });
   if (adoptMessageId) await refreshPanelOrRepost("reaction", panel.id, channelId, adoptMessageId);
   res.status(201).json(panel);
@@ -167,10 +167,10 @@ router.put("/guilds/:guildId/reaction-role-panels/:id", requireAuth, requireGuil
         notifyMode: cleanNotify(notifyMode),
         messageId: keepMessageId,
         options: clean
-          ? { create: clean.map((o) => ({ guildId, channelId: nextChannelId, messageId: keepMessageId, ...toRow(o) })) }
+          ? { create: clean.map((o, position) => ({ guildId, channelId: nextChannelId, messageId: keepMessageId, ...toRow(o), position })) }
           : undefined,
       },
-      include: { options: true },
+      include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
     });
   });
   if (keepMessageId) await refreshPanelOrRepost("reaction", id, nextChannelId, keepMessageId);

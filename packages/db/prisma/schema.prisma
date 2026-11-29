@@ -625,6 +625,7 @@ model ReactionRole {
   extraRoleIds Json              @default("[]")
   channelIds   Json              @default("[]")
   note         String? // small text under this option in the panel
+  position     Int     @default(0) // the order in the panel, set on the dashboard
 
   @@unique([messageId, emoji])
   @@index([guildId])

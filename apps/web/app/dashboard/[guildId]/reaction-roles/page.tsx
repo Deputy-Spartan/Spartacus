@@ -227,6 +227,16 @@ function PanelFields({
   onChange: (patch: Partial<PanelDraft>) => void;
 }) {
   const [pick, setPick] = useState<PanelOption>(EMPTY_OPTION);
+  // Changing the order: ▲ ▼ buttons, or drag on a computer.
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  function move(from: number, to: number) {
+    if (to < 0 || to >= draft.options.length || from === to) return;
+    const options = [...draft.options];
+    const [moved] = options.splice(from, 1);
+    options.splice(to, 0, moved);
+    onChange({ options });
+  }
   const [roles, setRoles] = useState<DiscordRoleOption[]>([]);
   const [channels, setChannels] = useState<DiscordChannelOption[]>([]);
 
@@ -329,11 +339,42 @@ function PanelFields({
         {reactions ? "Emoji → Access" : "Options"}
         <Required />
       </label>
+      {draft.options.length > 1 && <p className="text-[11px] text-slate-500 mb-1.5">Use ▲ ▼ (or drag ⠿) to change the order. The panel shows them in this order.</p>}
       <div className="space-y-1.5 mb-3">
         {draft.options.map((o, i) => (
-          <div key={i} className="px-3 py-2 rounded-lg bg-base-800 border border-white/10 text-sm">
+          <div
+            key={`${o.emoji}|${o.roleIds.join(",")}|${o.channelIds.join(",")}|${o.label}`}
+            className={`px-3 py-2 rounded-lg bg-base-800 border text-sm transition-colors ${dragOver === i && dragFrom !== null && dragFrom !== i ? "border-neon-blue/60" : "border-white/10"}`}
+            onDragOver={(e) => {
+              if (dragFrom === null) return;
+              e.preventDefault();
+              if (dragOver !== i) setDragOver(i);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragFrom !== null) move(dragFrom, i);
+              setDragFrom(null);
+              setDragOver(null);
+            }}
+          >
           <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate">
+            <span
+              draggable
+              onDragStart={(e) => {
+                setDragFrom(i);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragEnd={() => {
+                setDragFrom(null);
+                setDragOver(null);
+              }}
+              className="hidden sm:inline text-slate-600 hover:text-slate-300 cursor-grab active:cursor-grabbing select-none shrink-0"
+              title="Drag to move"
+              aria-hidden
+            >
+              ⠿
+            </span>
+            <span className="min-w-0 truncate flex-1">
               {o.emoji && (
                 <span className="mr-1.5">
                   <DiscordEmoji value={o.emoji} size={18} />
@@ -342,9 +383,17 @@ function PanelFields({
               {!reactions && <span className="mr-1.5">{o.label}</span>}
               <span className="text-neon-blue text-xs">{summary(o)}</span>
             </span>
-            <button onClick={() => onChange({ options: draft.options.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-400 shrink-0">
-              ×
-            </button>
+            <span className="flex items-center gap-0.5 shrink-0">
+              <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${summary(o)} up`} className="w-7 h-7 rounded text-xs text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-20">
+                ▲
+              </button>
+              <button type="button" onClick={() => move(i, i + 1)} disabled={i === draft.options.length - 1} aria-label={`Move ${summary(o)} down`} className="w-7 h-7 rounded text-xs text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-20">
+                ▼
+              </button>
+              <button type="button" onClick={() => onChange({ options: draft.options.filter((_, j) => j !== i) })} aria-label={`Remove ${summary(o)}`} className="w-7 h-7 rounded text-slate-500 hover:text-rose-400">
+                ×
+              </button>
+            </span>
           </div>
             <input
               className="mt-1.5 w-full bg-transparent border-0 border-t border-white/5 pt-1.5 text-xs text-slate-300 placeholder:text-slate-600 focus:outline-none"
@@ -430,8 +479,12 @@ function PanelMessage({
   const listing = reactions
     ? draft.options.map((o) => `${o.emoji || "❓"} — ${gives(o)}${o.note.trim() ? `\n-# ${o.note.trim()}` : ""}`).join("\n")
     : draft.options.map((o) => `${[o.emoji, o.label && `**${o.label}**`].filter(Boolean).join(" ") || "•"} — ${gives(o)}${o.note.trim() ? `\n-# ${o.note.trim()}` : ""}`).join("\n");
+  // The button's words, like the bot (rolePanelPoster.ts): the label, else the
+  // first role or channel's name without any emoji it starts with.
   const name = (o: PanelOption) =>
-    o.label || ((o.roleIds[0] && roles.find((r) => r.id === o.roleIds[0])?.name) || (o.channelIds[0] && channels.find((c) => c.id === o.channelIds[0])?.name) || "Option");
+    o.label ||
+    ((o.roleIds[0] && roles.find((r) => r.id === o.roleIds[0])?.name) || (o.channelIds[0] && channels.find((c) => c.id === o.channelIds[0])?.name) || "").replace(/^[^\p{L}\p{N}]+/u, "").trim() ||
+    (o.emoji ? "" : "Option");
   // What the panel looked like before anything was built here.
   const seed = () => {
     const text = `${draft.description || (reactions ? "React below to get a role." : "Click below to pick your roles.")}\n\n{options}`;
@@ -458,10 +511,10 @@ function PanelMessage({
         tokenValues={{ "{options}": listing || "(add options above)" }}
         moduleButtons={
           reactions
-            ? draft.options.map((o) => `${o.emoji || "❓"} 1`)
+            ? draft.options.map((o) => ({ emoji: o.emoji || "❓", label: "1", style: "secondary" as const }))
             : draft.layout === "DROPDOWN"
             ? ["Select your roles… ▾"]
-            : draft.options.slice(0, 5).map((o) => `${o.emoji ? `${o.emoji} ` : ""}${name(o)}`)
+            : draft.options.slice(0, 25).map((o) => ({ emoji: o.emoji || null, label: name(o), style: "secondary" as const }))
         }
         reservedRows={reactions ? 0 : draft.layout === "DROPDOWN" ? 1 : Math.max(1, Math.ceil(Math.min(draft.options.length, 25) / 5))}
         embedsOnly={!reactions}

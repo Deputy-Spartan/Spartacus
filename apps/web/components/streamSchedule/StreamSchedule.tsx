@@ -29,6 +29,7 @@ import { ChannelSelect } from "../ui/ChannelSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { ModuleMessage, designFrom } from "../embedCreator/ModuleMessage";
+import { SOCIAL_LOGO_PATHS } from "../../lib/socialLogos";
 import { api, type ScheduleRecentRow, type ScheduleStreamerInput, type ScheduleStreamerRow, type StreamScheduleData, type StreamSlotRow } from "../../lib/api";
 
 // Stream Schedule module: Streamers (set up once), Weekly Planner (up to a
@@ -342,11 +343,34 @@ function Avatar({ s, small = false }: { s: { name: string; color: string }; smal
     </span>
   );
 }
-function SocialIcon({ type }: { type: SocialType }) {
+// The platform's real logo on its brand color, like an app icon.
+const LIGHT_BRANDS = new Set(["kick", "snapchat"]); // these get a dark logo
+const INSTAGRAM_BG = "radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)";
+function SocialIcon({ type, size = 20 }: { type: SocialType; size?: number }) {
   const i = SOCIAL_INFO[type];
+  const path = SOCIAL_LOGO_PATHS[type];
+  const fill = LIGHT_BRANDS.has(type) ? "#000" : "#fff";
   return (
-    <span className="w-5 h-5 rounded-md inline-grid place-items-center text-[11px] font-extrabold text-slate-950 shrink-0" style={{ background: i.color }}>
-      {i.icon}
+    <span
+      className="inline-grid place-items-center shrink-0 rounded-md ring-1 ring-white/10"
+      style={{ width: size, height: size, background: type === "instagram" ? INSTAGRAM_BG : i.color }}
+      title={i.name}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill={path ? fill : "none"} stroke={path ? undefined : "#1b1300"} strokeWidth={path ? undefined : 2.2} strokeLinecap="round" strokeLinejoin="round">
+        {path ? (
+          <path d={path} />
+        ) : type === "website" ? (
+          // A globe
+          <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+          </>
+        ) : (
+          // A chain link
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        )}
+      </svg>
     </span>
   );
 }
@@ -661,7 +685,7 @@ function SocialsEditor({
         return (
           <div key={i} className="rounded-xl border border-white/10 bg-base-950/50 p-3 space-y-2 min-w-0">
             <div className="flex items-center gap-2">
-              <SocialIcon type={x.type} />
+              <SocialIcon type={x.type} size={26} />
               <b className="flex-1 min-w-0 truncate text-sm">{info.name}</b>
               <button type="button" onClick={() => onChange(socials.filter((_, j) => j !== i))} aria-label={`Remove ${info.name}`} className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-white/5">
                 ✕
@@ -739,7 +763,7 @@ function SocialsEditor({
                   }}
                   className="grid justify-items-center gap-1 rounded-lg border border-white/10 bg-base-900 px-1 py-2 text-[11.5px] font-semibold text-center hover:border-white/30 disabled:opacity-35"
                 >
-                  <SocialIcon type={t} />
+                  <SocialIcon type={t} size={32} />
                   {SOCIAL_INFO[t].name}
                   {taken && <span className="text-[9.5px] text-emerald-400">✓ added</span>}
                 </button>

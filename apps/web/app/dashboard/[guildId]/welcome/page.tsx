@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
@@ -291,6 +292,7 @@ function GreetingsTab({ guildId }: { guildId: string }) {
           <NeonCard key={row.id}>
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0 space-y-2">
+                <DiscordEnhance kind="message" placeholders>
                 <textarea
                   className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
                   rows={2}
@@ -298,6 +300,7 @@ function GreetingsTab({ guildId }: { guildId: string }) {
                   onChange={(e) => setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, text: e.target.value } : r)))}
                   onBlur={() => update(row, { text: row.text })}
                 />
+                </DiscordEnhance>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-500 shrink-0">Button:</span>
                   <input

@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../ui/DiscordTextBox";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   TOURNAMENT_BEST_OF,
@@ -138,7 +139,9 @@ function TournamentForm({ guildId, view, start, onSave, onCancel }: { guildId: s
             <RoleSelect guildId={guildId} value={d.pingRoleId} onChange={(id) => set({ pingRoleId: id || null })} placeholder="No ping" />
           </Field>
           <Field label="Rules (optional)" hint="Shown on the post while registration and check-in are open.">
+            <DiscordEnhance kind="description">
             <textarea className={`${inputClass} min-h-20`} maxLength={1000} value={d.rules} onChange={(e) => set({ rules: e.target.value })} placeholder="10 min late = forfeit. Captains report scores. Disputes go to staff." />
+            </DiscordEnhance>
           </Field>
           <div className="rounded-lg border border-white/10 p-3 space-y-3">
             <p className="text-sm font-medium">Rewards</p>

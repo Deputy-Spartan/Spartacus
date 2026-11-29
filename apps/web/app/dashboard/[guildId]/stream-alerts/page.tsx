@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useRef, useState } from "react";
 import { GO_LIVE_DEFAULTS, GO_LIVE_ENDED_PLACEHOLDERS, GO_LIVE_PLACEHOLDERS, LIVE_PLATFORMS, buildGoLiveMessage, fillGoLiveExtra, platformInfo, withStreamerOverrides, type LiveInfo, type LivePlatform } from "@spartacus/shared";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -508,7 +509,9 @@ function SettingsTab({ guildId, settings, update }:{ guildId: string; settings: 
               <>
                 <label className={label}>Message Text</label>
                 <MarkdownToolbar guildId={guildId} textareaRef={contentRef} value={settings.contentTemplate ?? ""} onChange={(v) => update({ contentTemplate: v })} />
+                <DiscordEnhance kind="message" placeholders toolbar={false}>
                 <textarea ref={contentRef} className={`${field} min-h-20`} value={settings.contentTemplate ?? ""} placeholder={GO_LIVE_DEFAULTS.content} onChange={(e) => update({ contentTemplate: e.target.value })} />
+                </DiscordEnhance>
                 <PlaceholderExamples items={GO_LIVE_PLACEHOLDERS} inputRef={contentRef} value={settings.contentTemplate ?? ""} onChange={(v) => update({ contentTemplate: v })} />
                 <p className={hint}>Shown above the embed. Leave it empty to use the default. The 😀 button adds emojis.</p>
               </>
@@ -516,11 +519,15 @@ function SettingsTab({ guildId, settings, update }:{ guildId: string; settings: 
             {step === 2 && !hidden && (
               <>
                 <label className={label}>Embed Title</label>
+                <DiscordEnhance kind="title" placeholders>
                 <input ref={titleRef} className={field} value={settings.embedTitle ?? ""} placeholder={GO_LIVE_DEFAULTS.title} onChange={(e) => update({ embedTitle: e.target.value })} maxLength={256} />
+                </DiscordEnhance>
                 <PlaceholderExamples items={GO_LIVE_PLACEHOLDERS} inputRef={titleRef} value={settings.embedTitle ?? ""} onChange={(v) => update({ embedTitle: v })} />
                 <label className={label}>Embed Text</label>
                 <MarkdownToolbar guildId={guildId} textareaRef={descRef} value={settings.embedDescription ?? ""} onChange={(v) => update({ embedDescription: v })} />
+                <DiscordEnhance kind="description" placeholders toolbar={false}>
                 <textarea ref={descRef} className={`${field} min-h-24`} value={settings.embedDescription ?? ""} placeholder={GO_LIVE_DEFAULTS.description} onChange={(e) => update({ embedDescription: e.target.value })} />
+                </DiscordEnhance>
                 <PlaceholderExamples items={GO_LIVE_PLACEHOLDERS} inputRef={descRef} value={settings.embedDescription ?? ""} onChange={(v) => update({ embedDescription: v })} />
                 <label className={label}>Embed Color</label>
                 <div className="flex items-center gap-2 mb-2">
@@ -596,11 +603,15 @@ function SettingsTab({ guildId, settings, update }:{ guildId: string; settings: 
                     <p className="text-sm font-medium mb-1">The Summary</p>
                     <p className={`${hint} mb-3`}>Leave any part empty to use the default. The preview shows it.</p>
                     <label className={label}>Summary Title</label>
+                    <DiscordEnhance kind="title" placeholders>
                     <input ref={endedTitleRef} className={field} value={settings.endedTitle ?? ""} placeholder={GO_LIVE_DEFAULTS.endedTitle} onChange={(e) => update({ endedTitle: e.target.value })} maxLength={256} />
+                    </DiscordEnhance>
                     <PlaceholderExamples items={[...GO_LIVE_ENDED_PLACEHOLDERS, ...GO_LIVE_PLACEHOLDERS.filter((p) => p.token !== "{role}" && p.token !== "{viewers}")]} inputRef={endedTitleRef} value={settings.endedTitle ?? ""} onChange={(v) => update({ endedTitle: v })} />
                     <label className={label}>Summary Text</label>
                     <MarkdownToolbar guildId={guildId} textareaRef={endedDescRef} value={settings.endedDescription ?? ""} onChange={(v) => update({ endedDescription: v })} />
+                    <DiscordEnhance kind="description" placeholders toolbar={false}>
                     <textarea ref={endedDescRef} className={`${field} min-h-20`} value={settings.endedDescription ?? ""} placeholder={GO_LIVE_DEFAULTS.endedDescription} onChange={(e) => update({ endedDescription: e.target.value })} />
+                    </DiscordEnhance>
                     <PlaceholderExamples items={[...GO_LIVE_ENDED_PLACEHOLDERS, ...GO_LIVE_PLACEHOLDERS.filter((p) => p.token !== "{role}" && p.token !== "{viewers}")]} inputRef={endedDescRef} value={settings.endedDescription ?? ""} onChange={(v) => update({ endedDescription: v })} />
                     <label className={label}>Summary Color</label>
                     <div className="flex items-center gap-2">
@@ -816,13 +827,19 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
           {custom && (
             <>
               <label className={sub2}>Message Text</label>
+              <DiscordEnhance kind="message" placeholders>
               <textarea ref={contentRef} className={`${field} min-h-16`} value={o.contentTemplate ?? ""} placeholder={settings.contentTemplate || GO_LIVE_DEFAULTS.content} onChange={(e) => set("contentTemplate", e.target.value)} />
+              </DiscordEnhance>
               <PlaceholderExamples items={GO_LIVE_PLACEHOLDERS} inputRef={contentRef} value={o.contentTemplate ?? ""} onChange={(v) => set("contentTemplate", v)} />
               <label className={sub2}>Embed Title</label>
+              <DiscordEnhance kind="title" placeholders>
               <input ref={titleRef} className={field} value={o.embedTitle ?? ""} placeholder={settings.embedTitle || GO_LIVE_DEFAULTS.title} onChange={(e) => set("embedTitle", e.target.value)} maxLength={256} />
+              </DiscordEnhance>
               <PlaceholderExamples items={GO_LIVE_PLACEHOLDERS} inputRef={titleRef} value={o.embedTitle ?? ""} onChange={(v) => set("embedTitle", v)} />
               <label className={sub2}>Embed Text</label>
+              <DiscordEnhance kind="description" placeholders>
               <textarea ref={descRef} className={`${field} min-h-20`} value={o.embedDescription ?? ""} placeholder={settings.embedDescription ?? GO_LIVE_DEFAULTS.description} onChange={(e) => set("embedDescription", e.target.value)} />
+              </DiscordEnhance>
               <PlaceholderExamples items={GO_LIVE_PLACEHOLDERS} inputRef={descRef} value={o.embedDescription ?? ""} onChange={(v) => set("embedDescription", v)} />
               <label className={sub2}>Embed Color</label>
               <div className="flex items-center gap-2 flex-wrap">
@@ -849,7 +866,9 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
               <label className={sub2}>Small Corner Image Link</label>
               <input className={field} value={o.thumbnailUrl ?? ""} placeholder="https://… (their logo; empty = their avatar)" onChange={(e) => set("thumbnailUrl", e.target.value)} />
               <label className={sub2}>Footer</label>
+              <DiscordEnhance kind="footer" placeholders>
               <input className={field} value={o.footerText ?? ""} placeholder={p.id === "other" ? site || "Stream" : p.name} onChange={(e) => set("footerText", e.target.value)} maxLength={2000} />
+              </DiscordEnhance>
               <p className={`${hint} mt-2`}>Empty boxes use the server's alert. Placeholders like {"{name}"} and {"{game}"} work in every box.</p>
             </>
           )}

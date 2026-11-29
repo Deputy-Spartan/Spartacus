@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../ui/DiscordTextBox";
 import { useEffect, useMemo, useState } from "react";
 import {
   ACTIONS,
@@ -428,7 +429,9 @@ function Editor({ guildId, start, onDone, onCancel }: { guildId: string; start: 
         </Section>
 
         <Section n={5} title="Reply and log">
+          <DiscordEnhance kind="message" placeholders>
           <textarea className={`${field} min-h-14`} value={d.reply} onChange={(e) => set({ reply: e.target.value })} placeholder="What Spartacus says when it's done. Use {inputs}." />
+          </DiscordEnhance>
           <label className="flex items-center justify-between gap-3 text-sm">
             <span>Everyone in the channel sees the reply (off: only the person who ran it)</span>
             <ToggleSwitch enabled={d.replyPublic} onChange={(replyPublic) => set({ replyPublic })} />

@@ -34,3 +34,4 @@ export * from "./chatCommands";
 export * from "./plans";
 
 export * from "./streamSchedule";
+export * from "./discordText";

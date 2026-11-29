@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useMemo, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
@@ -258,7 +259,9 @@ function Post({ guildId, data }: { guildId: string; data: OgSummary }) {
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-xs font-semibold text-slate-400">Message</span>
+            <DiscordEnhance kind="description">
             <textarea className={field} rows={6} maxLength={4000} value={text.description} onChange={(e) => setText((t) => ({ ...t, description: e.target.value }))} />
+            </DiscordEnhance>
           </label>
           <div className="text-sm">
             <span className="mb-1 block text-xs font-semibold text-slate-400">Channels (up to 5)</span>

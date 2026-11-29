@@ -13,6 +13,8 @@ import { EmbedCard } from "../../../../components/embedCreator/EmbedCard";
 import { ComponentRowEditor } from "../../../../components/embedCreator/ComponentRowEditor";
 import { EmbedCreatorPreview } from "../../../../components/embedCreator/EmbedCreatorPreview";
 import { DiscordLimitsCard } from "../../../../components/embedCreator/DiscordLimitsCard";
+import { GuidedEmbed } from "../../../../components/embedCreator/GuidedEmbed";
+import { PreviewSheet } from "../../../../components/ui/StepFlow";
 import { checkDiscordLimits } from "../../../../lib/discordLimits";
 import {
   api,
@@ -62,7 +64,9 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const contentRef = useRef<HTMLTextAreaElement>(null);
+  // Step by step (new embeds) or every option on one page (default when editing a saved one).
+  const [guided, setGuided] = useState(true);
+  const [sheet, setSheet] = useState(false);
 
   useEffect(() => {
     api.getEmbedCreatorPresets(guildId).then(setPresets);
@@ -274,6 +278,7 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
   function openPresetForEdit(preset: EmbedCreatorPresetRow) {
     setState(preset.data);
     setEditingPreset(preset);
+    setGuided(false);
     setError(null);
     // A preset that's already been sent somewhere carries its own
     // destination forward — hitting Send again edits that same live
@@ -309,6 +314,7 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
     setEditingPreset(null);
     setEditingMessage(null);
     setState(emptyState());
+    setGuided(true);
     setError(null);
   }
 
@@ -415,8 +421,37 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
             </div>
           )}
 
+          <div className="flex gap-1 rounded-xl bg-base-950 p-1 mb-4 max-w-md" role="group" aria-label="How to build it">
+            {(
+              [
+                [true, "🪜 Step by step"],
+                [false, "🧰 All options"],
+              ] as const
+            ).map(([g, name]) => (
+              <button key={name} type="button" aria-pressed={guided === g} onClick={() => setGuided(g)} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${guided === g ? "bg-base-800 text-white" : "text-slate-500 hover:text-slate-300"}`}>
+                {name}
+              </button>
+            ))}
+          </div>
+          {guided && state.embeds.length > 1 && <p className="mb-3 text-xs text-amber-300">This message has {state.embeds.length} embeds. Step by step edits the first one. Use All options for the others.</p>}
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-            <div>
+            <div className="min-w-0">
+              {guided ? (
+                <GuidedEmbed
+                  guildId={guildId}
+                  state={state}
+                  setState={(fn) => setState(fn)}
+                  limits={limits}
+                  onSend={handleSend}
+                  onSaveNew={editingPreset ? handleUpdatePreset : handleSaveAsNew}
+                  saveLabel={editingPreset ? "Save now" : "Save to library"}
+                  sending={sending}
+                  sendLabel={editingMessage ? "Update message" : "Post it"}
+                  onPreview={() => setSheet(true)}
+                />
+              ) : (
+              <>
               <NeonCard className="mb-4">
                 <p className="font-medium mb-3">Send Settings</p>
                 <div className="flex gap-2 mb-4">
@@ -580,6 +615,8 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
               <p className="text-[11px] text-slate-600 mt-4 leading-relaxed">
                 Link buttons work immediately. Plain buttons and select menus aren't wired to an action yet — clicking one in Discord replies with a clear "not connected" message instead of failing silently.
               </p>
+              </>
+              )}
             </div>
 
             <div className="lg:sticky lg:top-4 space-y-4">
@@ -600,7 +637,9 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
 
               <DiscordLimitsCard report={limits} />
 
-              {pageTab === "saved" && editingPreset ? (
+              {guided ? (
+                editingPreset ? <SaveStatus status={autoSave} /> : null
+              ) : pageTab === "saved" && editingPreset ? (
                 <div className="flex gap-2 flex-wrap">
                   <button onClick={handleUpdatePreset} className="neon-button flex-1">
                     Save &amp; Update
@@ -630,6 +669,11 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
               {toast && <p className="text-xs text-emerald-400">{toast}</p>}
             </div>
           </div>
+          <PreviewSheet open={sheet} onClose={() => setSheet(false)}>
+            <EmbedCreatorPreview guildId={guildId} state={state} />
+            <FormError message={error} />
+            {toast && <p className="mt-2 text-xs text-emerald-400">{toast}</p>}
+          </PreviewSheet>
         </>
       )}
     </div>

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { ModuleMessage, designFrom } from "./ModuleMessage";
 import { api } from "../../lib/api";
+import { DiscordEnhance } from "../ui/DiscordTextBox";
 
 // Short replies and DMs (Verify and Rules button replies, Reports,
 // Applications and Support DMs). Each one picks:
@@ -73,7 +74,13 @@ export function ReplyMessage(props: {
   // The plain text box.
   children: React.ReactNode;
 }) {
-  const { replyKey, title, description, text, fallback, color, tokens, tokenValues, children } = props;
+  const { replyKey, title, description, text, fallback, color, tokens, tokenValues } = props;
+  // The plain text box gets the formatting buttons and the will-it-post line.
+  const children = (
+    <DiscordEnhance kind="message" placeholders={!!tokens?.length}>
+      {props.children}
+    </DiscordEnhance>
+  );
   const fromPage = useContext(Ctx);
   const replies = props.replies ?? fromPage;
   if (!replies) return <>{children}</>;

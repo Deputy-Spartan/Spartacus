@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -319,6 +320,7 @@ export default function BotCustomizationPage({ params }: { params: { guildId: st
                 </Link>
                 .
               </p>
+              <DiscordEnhance kind="message">
               <textarea
                 className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-1"
                 rows={2}
@@ -326,6 +328,7 @@ export default function BotCustomizationPage({ params }: { params: { guildId: st
                 onChange={(e) => setServerPickerMessage(e.target.value)}
                 placeholder="👋 You're in a few servers I can help with — which one is this about?"
               />
+              </DiscordEnhance>
               <p className="text-xs text-slate-600">Leave blank to use the default wording shown above.</p>
             </NeonCard>
           )}

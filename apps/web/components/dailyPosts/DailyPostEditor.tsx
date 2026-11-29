@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../ui/DiscordTextBox";
 import { useEffect, useMemo, useState } from "react";
 import {
   DAILY_POST_LABELS,
@@ -332,7 +333,9 @@ export function DailyPostEditor({ guildId, kind }: { guildId: string; kind: Dail
             </>
           ) : (
             <div className={`grid grid-cols-1 ${isQuote ? "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""} gap-2 mb-3`}>
+              <DiscordEnhance kind="message">
               <textarea className={inputClass} rows={2} value={newText} onChange={(e) => setNewText(e.target.value)} placeholder={isQuote ? "The quote" : "The question"} maxLength={1500} />
+              </DiscordEnhance>
               {isQuote && <input className={`${inputClass} self-start`} value={newAuthor} onChange={(e) => setNewAuthor(e.target.value)} placeholder="Who said it (optional)" maxLength={150} />}
             </div>
           )}
@@ -351,7 +354,9 @@ export function DailyPostEditor({ guildId, kind }: { guildId: string; kind: Dail
             {entries.map((e) =>
               editingId === e.id ? (
                 <div key={e.id} className="py-2.5 space-y-2">
+                  <DiscordEnhance kind="message">
                   <textarea className={inputClass} rows={2} value={editText} onChange={(ev) => setEditText(ev.target.value)} maxLength={1500} />
+                  </DiscordEnhance>
                   {isQuote && <input className={inputClass} value={editAuthor} onChange={(ev) => setEditAuthor(ev.target.value)} placeholder="Who said it (optional)" maxLength={150} />}
                   <div className="flex gap-3">
                     <button type="button" onClick={() => saveEdit(e.id)} className="text-neon-blue hover:underline text-xs">

@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { MAX_PROFILE_STATS, PROFILE_PANEL_DEFAULTS, PROFILE_STATS, PROFILE_THEMES, type ProfileStatKey } from "@spartacus/shared";
 import { NeonCard } from "../ui/NeonCard";
@@ -116,6 +117,7 @@ export default function ProfileCardsPage({ params }: { params: { guildId: string
                 </div>
                 <div>
                   <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Message</label>
+                  <DiscordEnhance kind="description">
                   <textarea
                     className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-28"
                     value={settings.panelText}
@@ -123,6 +125,7 @@ export default function ProfileCardsPage({ params }: { params: { guildId: string
                     onChange={(e) => setSettings({ ...settings, panelText: e.target.value })}
                     onBlur={() => persist(settings)}
                   />
+                  </DiscordEnhance>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="text-xs uppercase tracking-wide text-slate-500">Color</label>

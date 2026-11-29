@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { EmojiPicker } from "../../../../components/ui/EmojiPicker";
@@ -972,12 +973,14 @@ function AssistTab({ guildId }: { guildId: string }) {
             Content
             <Required />
           </label>
+          <DiscordEnhance kind="message" placeholders>
           <textarea
             className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
             rows={6}
             value={editing.content ?? ""}
             onChange={(e) => setEditing({ ...editing, content: e.target.value })}
           />
+          </DiscordEnhance>
           <div className="flex gap-2">
             <button onClick={save} disabled={!editing.name || !editing.content} className="neon-button disabled:opacity-50">
               Save
@@ -1124,6 +1127,7 @@ function ResourcesTab({ guildId }: { guildId: string }) {
                 value={newResponse.title}
                 onChange={(e) => setNewResponse({ ...newResponse, title: e.target.value })}
               />
+              <DiscordEnhance kind="message" placeholders>
               <textarea
                 className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
                 rows={3}
@@ -1131,6 +1135,7 @@ function ResourcesTab({ guildId }: { guildId: string }) {
                 value={newResponse.content}
                 onChange={(e) => setNewResponse({ ...newResponse, content: e.target.value })}
               />
+              </DiscordEnhance>
               <div className="flex gap-2">
                 <button onClick={addResponse} className="neon-button-sm">
                   Save

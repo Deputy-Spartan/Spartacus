@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { RoleSelect } from "../ui/RoleSelect";
 import { api, type EmbedActionConfig, type EmbedActionType, type EmbedCreatorPresetRow } from "../../lib/api";
@@ -76,12 +77,14 @@ export function ActionConfigEditor({ guildId, action, onChange, allowedTypes }: 
       )}
 
       {type === "send_message" && (
+        <DiscordEnhance kind="message">
         <textarea
           className="w-full bg-base-950 border border-white/10 rounded-lg p-2 text-xs min-h-16"
           placeholder="Message to reply with"
           value={action?.messageText ?? ""}
           onChange={(e) => set({ messageText: e.target.value })}
         />
+        </DiscordEnhance>
       )}
 
       {(type === "post_embed" || type === "send_embed_to_channel") && (

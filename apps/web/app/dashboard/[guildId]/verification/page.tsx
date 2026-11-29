@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { RoleSelect } from "../../../../components/ui/RoleSelect";
@@ -417,7 +418,9 @@ function RepliesStep({ config, update, replies }: { config: VerificationConfig; 
             // The captcha question carries the code buttons, so it stays plain text.
             <>
               <label className={label}>{title}</label>
+              <DiscordEnhance kind="message" placeholders>
               <textarea className={`${field} min-h-14`} value={(config[key] as string | null) ?? ""} placeholder={def} onChange={(e) => update({ [key]: e.target.value } as Partial<VerificationConfig>)} />
+              </DiscordEnhance>
             </>
           ) : (
             <ReplyMessage replies={replies} replyKey={key} title={title} text={config[key] as string | null} fallback={def} color={D.color} tokens={SERVER} tokenValues={SERVER_EXAMPLE}>

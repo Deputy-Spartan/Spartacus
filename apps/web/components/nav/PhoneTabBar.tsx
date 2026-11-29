@@ -30,13 +30,32 @@ export function PhoneTabBar({ guildId }: { guildId: string }) {
     activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [rel]);
 
+  // Tells the page how tall this bar is (0 when hidden on bigger screens), so
+  // save bars can sit just above it instead of under it.
+  const navRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--tabbar-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    window.addEventListener("resize", set);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", set);
+      root.style.removeProperty("--tabbar-h");
+    };
+  }, []);
+
   const tab = (active: boolean) => `flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${active ? "text-neon-blue" : "text-slate-500"}`;
   const onAccount = pathname.startsWith(`${base}/account`);
   const onHome = pathname === base;
   const showDock = pins.length > 0 || !!here;
 
   return (
-    <nav className="sp-tabbar md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-base-900/95 backdrop-blur pb-[calc(0.5rem+env(safe-area-inset-bottom))]" aria-label="Main">
+    <nav ref={navRef} className="sp-tabbar md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-base-900/95 backdrop-blur pb-[calc(0.5rem+env(safe-area-inset-bottom))]" aria-label="Main">
       {showDock && (
         <div className="flex items-center gap-1.5 overflow-x-auto px-3 pt-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Pinned pages">
           {pins.map((item) => {

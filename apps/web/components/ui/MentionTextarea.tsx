@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DiscordEmojiOption, type DiscordRoleOption } from "../../lib/api";
+import type { DiscordTextKind } from "@spartacus/shared";
 import { MarkdownToolbar } from "./MarkdownToolbar";
+import { DiscordTextCheck } from "./DiscordTextCheck";
 
 // The textarea shows friendly ":champ:" and "@Champ" while the stored value
 // keeps Discord's real "<:champ:123>" / "<@&456>" codes, converting both ways
@@ -52,11 +54,17 @@ interface MentionTextareaProps {
   // wraps onto 2-3 rows at that width — tucked below it instead of pushing
   // the box itself down. Defaults to "top" everywhere else.
   toolbarPosition?: "top" | "bottom";
+  // Which Discord spot this text goes in, for the ✓ / ⚠ / ✕ line under it.
+  // Picked from the length limit when not given (2000 message, 1024 field, else embed text).
+  kind?: DiscordTextKind;
+  placeholders?: boolean;
 }
 
-export function MentionTextarea({ guildId, value, onChange, maxLength, placeholder, className, toolbarPosition = "top" }: MentionTextareaProps) {
+export function MentionTextarea({ guildId, value, onChange, maxLength, placeholder, className, toolbarPosition = "top", kind, placeholders }: MentionTextareaProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const { toDisplay, fromDisplay } = useMentionAliases(guildId);
+  const spot: DiscordTextKind = kind ?? (maxLength === 2000 ? "message" : maxLength === 1024 ? "fieldValue" : "description");
+  const check = <DiscordTextCheck kind={spot} value={value} max={maxLength} placeholders={placeholders} />;
 
   const toolbar = <MarkdownToolbar guildId={guildId} textareaRef={ref} value={toDisplay(value)} onChange={(d) => onChange(fromDisplay(d))} aliased />;
   const textarea = (
@@ -73,12 +81,14 @@ export function MentionTextarea({ guildId, value, onChange, maxLength, placehold
   return toolbarPosition === "bottom" ? (
     <>
       {textarea}
+      {check}
       <div className="mt-1.5">{toolbar}</div>
     </>
   ) : (
     <>
       {toolbar}
       {textarea}
+      {check}
     </>
   );
 }

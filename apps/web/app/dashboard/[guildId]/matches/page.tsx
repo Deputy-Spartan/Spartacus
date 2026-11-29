@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { DiscordMarkdown } from "../../../../components/ui/DiscordMarkdown";
 import { useEffect, useRef, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -1153,17 +1154,23 @@ function MessagesTab({ guildId, startKey }: { guildId: string; startKey?: MatchT
               <>
                 <div>
                   <Label>Title</Label>
+                  <DiscordEnhance kind="title" placeholders>
                   <input className={inputClass} maxLength={256} value={value("title")} onChange={(e) => change("title", e.target.value)} />
+                  </DiscordEnhance>
                 </div>
                 <div>
                   <Label>Description</Label>
                   <MarkdownToolbar guildId={guildId} textareaRef={descriptionRef} value={value("description")} onChange={(next) => change("description", next)} />
+                  <DiscordEnhance kind="description" placeholders toolbar={false}>
                   <textarea ref={descriptionRef} className={`${inputClass} min-h-24`} maxLength={4000} value={value("description")} onChange={(e) => change("description", e.target.value)} />
+                  </DiscordEnhance>
                   <Hint>Use the bar above to add a channel, role or emoji where your cursor is, or to make text bold or big. Channels show as clickable links in Discord. Leave a box empty to hide that part.</Hint>
                 </div>
                 <div>
                   <Label>Footer</Label>
+                  <DiscordEnhance kind="footer" placeholders>
                   <input className={inputClass} maxLength={2000} value={value("footer")} onChange={(e) => change("footer", e.target.value)} />
+                  </DiscordEnhance>
                 </div>
                 <div>
                   <Label>Color</Label>
@@ -1212,8 +1219,12 @@ function MessagesTab({ guildId, startKey }: { guildId: string; startKey?: MatchT
                       <div className="space-y-2">
                         {fields.map((f, i) => (
                           <div key={i} className="rounded-lg border border-white/10 p-2 space-y-2">
+                            <DiscordEnhance kind="fieldName" placeholders>
                             <input className={inputClass} aria-label={`Field ${i + 1} heading`} placeholder="Heading" maxLength={256} value={f.name} onChange={(e) => setField(i, { name: e.target.value })} />
+                            </DiscordEnhance>
+                            <DiscordEnhance kind="fieldValue" placeholders>
                             <textarea className={`${inputClass} min-h-14`} aria-label={`Field ${i + 1} text`} placeholder="Text" maxLength={1024} value={f.value} onChange={(e) => setField(i, { value: e.target.value })} />
+                            </DiscordEnhance>
                             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                               <label className="flex items-center gap-1.5">
                                 <ToggleSwitch size="sm" enabled={f.inline} onChange={(v) => setField(i, { inline: v })} />
@@ -1247,7 +1258,9 @@ function MessagesTab({ guildId, startKey }: { guildId: string; startKey?: MatchT
               <div>
                 <Label>{entry.group === "Buttons" ? "Button wording" : "Wording"}</Label>
                 {entry.group !== "Buttons" && <MarkdownToolbar guildId={guildId} textareaRef={wordingRef} value={value("text")} onChange={(next) => change("text", next)} />}
+                <DiscordEnhance kind={entry.group === "Buttons" ? "button" : "message"} placeholders toolbar={false}>
                 <textarea ref={wordingRef} className={`${inputClass} min-h-16`} maxLength={entry.group === "Buttons" ? 60 : 1500} value={value("text")} onChange={(e) => change("text", e.target.value)} />
+                </DiscordEnhance>
                 {entry.group === "Buttons" && <Hint>Buttons show plain text only, so channels and roles can't go on a button.</Hint>}
               </div>
             )}

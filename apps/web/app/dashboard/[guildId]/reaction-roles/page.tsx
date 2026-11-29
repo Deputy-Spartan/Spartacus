@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { ModuleMessage, designFrom } from "../../../../components/embedCreator/ModuleMessage";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -276,6 +277,7 @@ function PanelFields({
       />
 
       <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Description</label>
+      <DiscordEnhance kind="description">
       <textarea
         className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
         rows={2}
@@ -283,6 +285,7 @@ function PanelFields({
         value={draft.description}
         onChange={(e) => onChange({ description: e.target.value })}
       />
+      </DiscordEnhance>
 
       <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
         Post In Channel

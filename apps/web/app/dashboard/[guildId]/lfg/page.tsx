@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { ModuleMessage, designFrom } from "../../../../components/embedCreator/ModuleMessage";
 import { useEffect, useRef, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -128,23 +129,27 @@ function LfgFields({
         <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
           "Not in a voice channel" message (hidden — only the sender sees it)
         </label>
+        <DiscordEnhance kind="message" placeholders>
         <textarea
           className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-16"
           value={value.errorMessage ?? ""}
           onChange={(e) => onChange({ errorMessage: e.target.value })}
         />
+        </DiscordEnhance>
       </div>
 
       <div className="mb-4">
         <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
           Wrong-channel message (hidden — shown if used outside the locked channel)
         </label>
+        <DiscordEnhance kind="message" placeholders>
         <textarea
           ref={wrongChannelRef}
           className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-16"
           value={value.wrongChannelMessage ?? ""}
           onChange={(e) => onChange({ wrongChannelMessage: e.target.value })}
         />
+        </DiscordEnhance>
         <PlaceholderExamples
           items={WRONG_CHANNEL_TOKENS}
           inputRef={wrongChannelRef}
@@ -252,12 +257,14 @@ function CategoriesEditor({ guildId, commandId, categories, onChange }: { guildI
                   onChange={(e) => setEditing({ ...editing, value: { ...editing.value, name: e.target.value } })}
                 />
                 <RoleSelect guildId={guildId} value={editing.value.roleId ?? null} onChange={(id) => setEditing({ ...editing, value: { ...editing.value, roleId: id } })} placeholder="No role ping (use command's)" />
+                <DiscordEnhance kind="message" placeholders>
                 <textarea
                   className="w-full bg-base-900 border border-white/10 rounded-lg p-2 text-sm min-h-16 font-mono"
                   placeholder="Leave blank to use the command's own announcement message"
                   value={editing.value.message ?? ""}
                   onChange={(e) => setEditing({ ...editing, value: { ...editing.value, message: e.target.value } })}
                 />
+                </DiscordEnhance>
                 <div className="flex gap-2">
                   <button onClick={saveEdit} disabled={busy} className="neon-button-sm disabled:opacity-50">
                     Save
@@ -297,12 +304,14 @@ function CategoriesEditor({ guildId, commandId, categories, onChange }: { guildI
             onChange={(e) => setAdding({ ...adding, name: e.target.value })}
           />
           <RoleSelect guildId={guildId} value={adding.roleId ?? null} onChange={(id) => setAdding({ ...adding, roleId: id })} placeholder="No role ping (use command's)" />
+          <DiscordEnhance kind="message" placeholders>
           <textarea
             className="w-full bg-base-900 border border-white/10 rounded-lg p-2 text-sm min-h-16 font-mono"
             placeholder="Leave blank to use the command's own announcement message"
             value={adding.message ?? ""}
             onChange={(e) => setAdding({ ...adding, message: e.target.value })}
           />
+          </DiscordEnhance>
           <div className="flex gap-2">
             <button onClick={add} disabled={busy} className="neon-button-sm disabled:opacity-50">
               Add Category

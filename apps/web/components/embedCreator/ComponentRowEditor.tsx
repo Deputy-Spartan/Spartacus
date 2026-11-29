@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordTextCheck } from "../ui/DiscordTextCheck";
 import { useState } from "react";
 import { RoleSelect } from "../ui/RoleSelect";
 import { ChannelSelect } from "../ui/ChannelSelect";
@@ -226,6 +227,8 @@ export function ComponentRowEditor({ guildId, row, index, onChange, onRemove }: 
                   ✕
                 </button>
               </div>
+              <DiscordTextCheck kind="button" value={it.label} />
+              {it.kind === "link" && <DiscordTextCheck kind="url" value={it.url} />}
               {it.kind === "button" && openActionId === it.id && (
                 <ActionConfigEditor guildId={guildId} action={it.action} onChange={(next) => updateItem(it.id, { action: next })} allowedTypes={BUTTON_ACTION_TYPES} />
               )}
@@ -278,6 +281,7 @@ export function ComponentRowEditor({ guildId, row, index, onChange, onRemove }: 
                     ✕
                   </button>
                 </div>
+                <DiscordTextCheck kind="plain" max={100} required value={opt.label} />
                 {openActionId === opt.id && (
                   <ActionConfigEditor guildId={guildId} action={opt.action} onChange={(next) => updateOption(opt.id, { action: next })} allowedTypes={BUTTON_ACTION_TYPES} />
                 )}

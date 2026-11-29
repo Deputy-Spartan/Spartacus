@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
@@ -222,11 +223,13 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
               />
 
               <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Description</label>
+              <DiscordEnhance kind="description">
               <textarea
                 className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4 min-h-16"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
+              </DiscordEnhance>
 
               <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
                 Channel
@@ -731,11 +734,13 @@ function TemplatesView({
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
             <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Description</label>
+            <DiscordEnhance kind="description">
             <textarea
               className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4 min-h-16"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
+            </DiscordEnhance>
             <EmbedExtraFields
               guildId={guildId}
               value={form.embedExtra ?? {}}
@@ -903,11 +908,13 @@ function CreateEmbedView({
           <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
             {embedEnabled ? "Fallback / Embed Description" : "Message"}
           </label>
+          <DiscordEnhance kind="message" placeholders>
           <textarea
             className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4 min-h-20"
             value={content}
             onChange={(e) => setContent(e.target.value)}
           />
+          </DiscordEnhance>
 
           <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/5">
             <span className="text-sm text-slate-300">Use an embed</span>
@@ -927,12 +934,14 @@ function CreateEmbedView({
               </div>
               <div>
                 <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Embed Description</label>
+                <DiscordEnhance kind="description" placeholders>
                 <textarea
                   className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-16"
                   value={embedDescription}
                   onChange={(e) => setEmbedDescription(e.target.value)}
                   placeholder="Defaults to the message above if left blank"
                 />
+                </DiscordEnhance>
               </div>
               <div>
                 <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Embed Color</label>

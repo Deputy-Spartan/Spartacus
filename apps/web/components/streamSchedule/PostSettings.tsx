@@ -28,7 +28,11 @@ import {
   todayIn,
   type ScheduleLook,
 } from "@spartacus/shared";
+import { checkDiscordText } from "@spartacus/shared";
 import { ChannelSelect } from "../ui/ChannelSelect";
+import { DiscordMarkdown } from "../ui/DiscordMarkdown";
+import { DiscordInput, DiscordTextarea } from "../ui/DiscordTextBox";
+import { PreviewSheet, StepFlow, type FlowStep, type StepTone } from "../ui/StepFlow";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { ModuleMessage, designFrom } from "../embedCreator/ModuleMessage";
 import { api, type StreamScheduleData } from "../../lib/api";
@@ -120,28 +124,10 @@ function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean
   );
 }
 
-// Discord-style formatting for the preview: **bold** and "-# " small lines.
-function DiscordText({ text }: { text: string }) {
-  return (
-    <div className="whitespace-pre-wrap break-words text-[14px] leading-snug">
-      {text.split("\n").map((line, i) => {
-        const small = line.startsWith("-# ");
-        const parts = (small ? line.slice(3) : line).split(/(\*\*[^*]+\*\*)/g);
-        return (
-          <div key={i} className={small ? "text-xs text-[#949ba4]" : ""}>
-            {parts.map((p, j) => (p.startsWith("**") && p.endsWith("**") ? <b key={j} className="text-white">{p.slice(2, -2)}</b> : <span key={j}>{p}</span>))}
-            {!line && " "}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 export function PostSettings({ guildId, data, onSaved, setNote }: { guildId: string; data: StreamScheduleData; onSaved: () => Promise<unknown>; setNote: (n: string | null) => void }) {
   const saved = useMemo(() => draftOf(data.config), [data.config]);
   const [d, setD] = useState<Draft>(saved);
-  const [open, setOpen] = useState<string | null>("words");
+  const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -181,6 +167,34 @@ export function PostSettings({ guildId, data, onSaved, setNote }: { guildId: str
 
   const sections: Array<{ id: string; icon: string; name: string; summary: string; body: React.ReactNode }> = [
     {
+      id: "where",
+      icon: "📍",
+      name: "Where it posts",
+      summary: `${d.scheduleChannelId ? "Channel picked" : "No channel yet"} · ${d.scheduleTimezone}`,
+      body: (
+        <>
+          <div className="min-w-0">
+            <span className={label}>Channel</span>
+            <ChannelSelect guildId={guildId} value={d.scheduleChannelId} onChange={(id) => set({ scheduleChannelId: id || null })} kind="text" />
+            <p className={`${hint} mt-1.5`}>Spartacus keeps one post here and edits it whenever the schedule changes. It never spams new posts.</p>
+          </div>
+          <div className="min-w-0">
+            <label className={label} htmlFor="ps-tz">
+              Your time zone
+            </label>
+            <select id="ps-tz" className={field} value={d.scheduleTimezone} onChange={(e) => set({ scheduleTimezone: e.target.value })}>
+              {[...new Set([d.scheduleTimezone, ...COMMON_TIMEZONES])].map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+            <p className={`${hint} mt-1.5`}>The times you type in the planner are in this zone. Members always see times in their own zone.</p>
+          </div>
+        </>
+      ),
+    },
+    {
       id: "words",
       icon: "✏️",
       name: "Post words",
@@ -191,32 +205,39 @@ export function PostSettings({ guildId, data, onSaved, setNote }: { guildId: str
             <label className={label} htmlFor="ps-title">
               Title
             </label>
-            <input id="ps-title" className={field} value={look.title} placeholder={SCHEDULE_DEFAULT_TITLE} maxLength={100} onChange={(e) => setLook({ title: e.target.value })} />
+            <DiscordInput guildId={guildId} kind="title" id="ps-title" className={field} value={look.title} placeholder={SCHEDULE_DEFAULT_TITLE} maxLength={100} onChange={(v) => setLook({ title: v })} />
+            <p className={`${hint} mt-1.5`}>Shown in bold at the top of the post. Empty uses &quot;{SCHEDULE_DEFAULT_TITLE}&quot;.</p>
           </div>
           <div>
             <label className={label} htmlFor="ps-text">
               Text above the calendar
             </label>
-            <textarea
+            <DiscordTextarea
+              guildId={guildId}
+              kind="description"
               id="ps-text"
-              ref={textarea}
+              textareaRef={textarea}
               className={`${field} min-h-44 leading-snug`}
               value={look.text || defaultText}
               maxLength={2000}
-              onChange={(e) => setLook({ text: e.target.value === defaultText ? "" : e.target.value })}
+              placeholders
+              onChange={(v) => setLook({ text: v === defaultText ? "" : v })}
+              below={
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  <span className={hint}>Fill in for you:</span>
+                  {[
+                    ["{timezone}", "your time zone"],
+                    ["{range}", "the dates shown"],
+                    ["{count}", "how many streams"],
+                  ].map(([t, what]) => (
+                    <button key={t} type="button" title={`Adds ${what}`} onClick={() => insert(t)} className="rounded-md border border-white/10 bg-base-950 px-2 py-0.5 font-mono text-xs text-slate-300 hover:border-white/30">
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              }
             />
-            <div className="flex flex-wrap items-center gap-1.5 mt-2">
-              <span className={hint}>Insert:</span>
-              {["{timezone}", "{range}", "{count}"].map((t) => (
-                <button key={t} type="button" onClick={() => insert(t)} className="rounded-md border border-white/10 bg-base-950 px-2 py-0.5 font-mono text-xs text-slate-300 hover:border-white/30">
-                  {t}
-                </button>
-              ))}
-            </div>
-            <p className={`${hint} mt-1.5`}>
-              **bold** · start a line with <code>-# </code> for small grey text.{" "}
-              {look.text ? "" : "The default text changes by itself to match your buttons."}
-            </p>
+            <p className={`${hint} mt-1.5`}>Tap a button above the box to add bold, headings, links, times and more where your cursor is. {look.text ? "" : "The default text changes by itself to match your buttons."}</p>
           </div>
           <div>
             <span className={label}>Side color</span>
@@ -349,30 +370,12 @@ export function PostSettings({ guildId, data, onSaved, setNote }: { guildId: str
       ),
     },
     {
-      id: "where",
-      icon: "📍",
-      name: "Where & reminders",
-      summary: `${d.scheduleChannelId ? "Channel picked" : "No channel yet"} · events: ${d.scheduleCreateEvents ? SCHEDULE_EVENT_MODE_LABELS[d.scheduleEventsMode].toLowerCase() : "off"} · ${d.schedulePin ? "pinned" : "not pinned"}`,
+      id: "reminders",
+      icon: "🔔",
+      name: "Reminders",
+      summary: `Events: ${d.scheduleCreateEvents ? SCHEDULE_EVENT_MODE_LABELS[d.scheduleEventsMode].toLowerCase() : "off"} · ${d.schedulePin ? "pinned" : "not pinned"}`,
       body: (
         <>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="min-w-0">
-              <span className={label}>Channel</span>
-              <ChannelSelect guildId={guildId} value={d.scheduleChannelId} onChange={(id) => set({ scheduleChannelId: id || null })} kind="text" />
-            </div>
-            <div className="min-w-0">
-              <label className={label} htmlFor="ps-tz">
-                Time zone
-              </label>
-              <select id="ps-tz" className={field} value={d.scheduleTimezone} onChange={(e) => set({ scheduleTimezone: e.target.value })}>
-                {[...new Set([d.scheduleTimezone, ...COMMON_TIMEZONES])].map((z) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
           <Switch on={d.scheduleCreateEvents} onChange={(v) => set({ scheduleCreateEvents: v })}>
             Make Discord events (members tap Interested for a reminder)
           </Switch>
@@ -445,57 +448,165 @@ export function PostSettings({ guildId, data, onSaved, setNote }: { guildId: str
     },
   ];
 
-  return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,480px)] gap-4 items-start pb-4">
-      <div className="space-y-2.5 min-w-0">
-        <p className={hint}>Open a section to change it. Nothing posts until you press Save &amp; update post.</p>
-        {sections.map((s) => {
-          const isOpen = open === s.id;
-          return (
-            <section key={s.id} className="rounded-xl border border-white/10 bg-base-900/60 overflow-hidden">
-              <button type="button" onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen} className={`w-full flex items-center gap-3 px-4 py-3 text-left ${isOpen ? "border-b border-white/10" : ""}`}>
-                <span className="w-9 h-9 rounded-lg bg-base-950 grid place-items-center text-lg shrink-0">{s.icon}</span>
+  // What's wrong, per step: the post's words are checked like Discord would.
+  const titleCheck = checkDiscordText("title", look.title, { max: 100 });
+  const textCheck = checkDiscordText("description", look.text || defaultText, { max: 2000, placeholders: true });
+  const problems: Array<{ step: string; level: "warn" | "bad"; text: string }> = [];
+  if (!d.scheduleChannelId) problems.push({ step: "where", level: "bad", text: "Pick a channel for the post." });
+  for (const [c, name] of [
+    [titleCheck, "Title"],
+    [textCheck, "Text"],
+  ] as const) {
+    if (c.level !== "ok") problems.push({ step: "words", level: c.level, text: `${name}: ${c.notes[0] ?? c.head}` });
+  }
+  const bad = problems.filter((p) => p.level === "bad").length;
+  const toneOf = (id: string): StepTone | undefined => (problems.some((p) => p.step === id && p.level === "bad") ? "bad" : problems.some((p) => p.step === id) ? "warn" : undefined);
+
+  const main = sections.filter((s) => s.id !== "advanced");
+  const advanced = sections.find((s) => s.id === "advanced")!;
+  const steps: FlowStep[] = [
+    ...main.map((s) => ({ id: s.id, icon: s.icon, name: s.name, what: WHAT[s.id], body: s.body, tone: toneOf(s.id) })),
+    {
+      id: "review",
+      icon: "✅",
+      name: "Review & save",
+      what: WHAT.review,
+      body: (
+        <>
+          {bad ? (
+            <Verdict tone="bad" title="✕ This won't post yet." items={problems} onFix={(id) => setStep(main.findIndex((s) => s.id === id))} />
+          ) : problems.length ? (
+            <Verdict tone="warn" title={`⚠ This will post, but ${problems.length} thing${problems.length > 1 ? "s" : ""} will look off.`} items={problems} onFix={(id) => setStep(main.findIndex((s) => s.id === id))} />
+          ) : (
+            <Verdict tone="ok" title="✓ Everything will post to Discord correctly." items={[]} onFix={() => {}} />
+          )}
+          <div className="grid gap-1.5">
+            {main.map((s, i) => (
+              <button key={s.id} type="button" onClick={() => setStep(i)} className="flex items-center gap-3 rounded-lg border border-white/10 bg-base-950 px-3 py-2.5 text-left hover:border-white/25">
+                <span className="text-lg">{s.icon}</span>
                 <span className="flex-1 min-w-0">
-                  <b className="block text-sm">{s.name}</b>
+                  <b className="block text-sm">
+                    {i + 1}. {s.name}
+                  </b>
                   <span className="block truncate text-xs text-slate-500">{s.summary}</span>
                 </span>
-                <span className={`text-slate-500 transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                <span className="text-xs text-slate-500">Edit ›</span>
               </button>
-              {isOpen && <div className="p-4 grid gap-4">{s.body}</div>}
-            </section>
-          );
-        })}
+            ))}
+          </div>
+          {dirty && (
+            <button type="button" disabled={busy} onClick={() => setD(saved)} className="justify-self-start text-xs font-semibold text-slate-400 hover:text-rose-300">
+              ↺ Discard my changes
+            </button>
+          )}
+          <details className="rounded-lg border border-white/10 bg-base-950/60 px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold">⚙️ Advanced · {advanced.summary}</summary>
+            <div className="grid gap-4 pt-3">{advanced.body}</div>
+          </details>
+        </>
+      ),
+    },
+  ];
 
-        {/* Save bar: stays at the bottom of the screen while you scroll. */}
-        <div className="sticky bottom-20 md:bottom-4 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-base-950/95 backdrop-blur px-3 py-2.5 shadow-xl">
-          <span className={`mr-auto text-sm ${dirty ? "text-amber-300" : "text-slate-500"}`}>{dirty ? "● Unsaved changes" : msg || "✓ Everything is saved"}</span>
-          <button type="button" className="xl:hidden rounded-lg border border-white/10 px-3 py-1.5 text-sm font-semibold" onClick={() => setSheet(true)}>
-            👁 Preview
-          </button>
-          <button type="button" disabled={!dirty || busy} onClick={() => setD(saved)} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">
-            Discard
-          </button>
-          <button type="button" disabled={!dirty || busy} onClick={save} className="rounded-lg bg-neon-blue px-3.5 py-1.5 text-sm font-bold text-slate-950 disabled:opacity-40">
-            {busy ? "Saving…" : "Save & update post"}
-          </button>
-        </div>
-      </div>
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,480px)] gap-4 items-start pb-4">
+      <StepFlow
+        steps={steps}
+        step={step}
+        setStep={setStep}
+        status={
+          bad
+            ? { tone: "bad", text: `✕ Won't post: ${bad} to fix` }
+            : busy
+              ? { tone: "idle", text: "Saving…" }
+              : dirty
+                ? { tone: "dirty", text: problems.length ? `● Not saved · ⚠ ${problems.length}` : "● Not saved yet" }
+                : { tone: problems.length ? "warn" : "idle", text: msg || (problems.length ? `⚠ ${problems.length} heads-up` : "✓ Everything is saved") }
+        }
+        finish={{ label: busy ? "Saving…" : "Save & update post", onClick: save, disabled: !dirty || busy || bad > 0, title: bad ? "Fix the red items first" : undefined }}
+        onPreview={() => setSheet(true)}
+      />
 
       <aside className="hidden xl:block sticky top-4">
         <Preview guildId={guildId} data={data} d={d} dirty={dirty} />
       </aside>
 
-      {sheet && (
-        <div className="fixed inset-0 z-50 bg-base-950 overflow-auto p-4 pb-24" role="dialog" aria-label="Preview">
-          <div className="flex items-center gap-2 mb-3">
-            <b className="flex-1 text-lg">👁 Preview</b>
-            <button type="button" className="rounded-lg border border-white/10 px-3 py-1.5 text-sm font-semibold" onClick={() => setSheet(false)}>
-              Close
-            </button>
-          </div>
-          <Preview guildId={guildId} data={data} d={d} dirty={dirty} />
+      <PreviewSheet open={sheet} onClose={() => setSheet(false)}>
+        <Preview guildId={guildId} data={data} d={d} dirty={dirty} />
+      </PreviewSheet>
+    </div>
+  );
+}
+
+const WHAT: Record<string, React.ReactNode> = {
+  where: (
+    <>
+      <span>
+        <b>What this does:</b> picks the Discord channel your schedule post lives in, and the time zone you plan your streams in.
+      </span>
+    </>
+  ),
+  words: (
+    <>
+      <span>
+        <b>What this does:</b> the title and the short text at the top of the post, above the calendar picture.
+      </span>
+      <span>Use the buttons above each box for bold, headings, links, times and more. The line under each box turns green, yellow or red so you know it will post right.</span>
+    </>
+  ),
+  look: (
+    <span>
+      <b>What this does:</b> how the calendar looks, both in the Discord picture and on the website, so they always match.
+    </span>
+  ),
+  picture: (
+    <span>
+      <b>What this does:</b> the calendar picture in the Discord post. Spartacus draws it and redraws it every time the schedule changes.
+    </span>
+  ),
+  buttons: (
+    <>
+      <span>
+        <b>What this does:</b> the buttons members tap under the post.
+      </span>
+      <span>
+        <b>Day buttons</b> show one button per stream day. <b>Dropdown</b> is a single &quot;Pick a day&quot; menu, tidier for busy months. Either one shows that day&apos;s streams privately, with <b>Remind me</b> and <b>Add to Google Calendar</b>.
+      </span>
+    </>
+  ),
+  web: (
+    <span>
+      <b>What this does:</b> the public calendar page the 🌐 button opens. Anyone can view it without logging in. It shows the whole month and lets people add your streams to Google, Apple or Outlook.
+    </span>
+  ),
+  reminders: (
+    <>
+      <span>
+        <b>What this does:</b> optional Discord events. Members tap <b>Interested</b> on an event and Discord reminds them when it starts.
+      </span>
+      <span>Only a few events are made at a time, so your Events list doesn&apos;t get crowded.</span>
+    </>
+  ),
+  review: (
+    <span>
+      <b>Last step:</b> check everything. Tap any line to jump back and change it, then press <b>Save &amp; update post</b>. Nothing in Discord changes until you do.
+    </span>
+  ),
+};
+
+function Verdict({ tone, title, items, onFix }: { tone: "ok" | "warn" | "bad"; title: string; items: Array<{ step: string; text: string }>; onFix: (step: string) => void }) {
+  const box = tone === "bad" ? "border-rose-500/40 bg-rose-500/10 text-rose-300" : tone === "warn" ? "border-amber-400/30 bg-amber-400/10 text-amber-300" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+  return (
+    <div className={`rounded-xl border p-3 grid gap-1.5 text-sm ${box}`}>
+      <b>{title}</b>
+      {items.map((x) => (
+        <div key={x.text} className="flex items-center gap-2 text-xs">
+          <span className="flex-1">{x.text}</span>
+          <button type="button" onClick={() => onFix(x.step)} className="font-bold underline">
+            Fix ›
+          </button>
         </div>
-      )}
+      ))}
     </div>
   );
 }
@@ -593,8 +704,8 @@ function Preview({ guildId, data, d, dirty }: { guildId: string; data: StreamSch
               </p>
               {d.scheduleCalendarPlace === "attached" && calendarPost && <div className="mt-1.5">{picture}</div>}
               <div className="mt-1.5 rounded border-l-4 bg-[#2b2d31] p-3 grid gap-2" style={{ borderLeftColor: look.side }}>
-                <b className="text-white">{calendarPost ? look.title || SCHEDULE_DEFAULT_TITLE : "📅 Coming up"}</b>
-                {calendarPost ? <DiscordText text={text} /> : <p className="text-xs text-[#949ba4]">The day list post shows each day&apos;s streams here.</p>}
+                <DiscordMarkdown inline as="p" guildId={guildId} className="font-bold text-white" text={calendarPost ? look.title || SCHEDULE_DEFAULT_TITLE : "📅 Coming up"} />
+                {calendarPost ? <DiscordMarkdown text={text} guildId={guildId} className="text-[14px] leading-snug" /> : <p className="text-xs text-[#949ba4]">The day list post shows each day&apos;s streams here.</p>}
                 {d.scheduleCalendarPlace !== "attached" && d.scheduleCalendar && picture}
               </div>
               {d.scheduleDayPicker === "buttons" && streamDays.length > 0 && (

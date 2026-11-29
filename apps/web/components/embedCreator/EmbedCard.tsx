@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { MentionTextarea } from "../ui/MentionTextarea";
 import { StyleToggleInput } from "../ui/StyleToggleInput";
+import { DiscordTextCheck } from "../ui/DiscordTextCheck";
 import type { EmbedCreatorEmbed, EmbedCreatorField } from "../../lib/api";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 
@@ -126,6 +127,7 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
                   placeholder="e.g. Spartacus Updates"
                 />
                 <p className="text-[10px] text-slate-600 mt-1">Discord shows this as plain text — markdown doesn't render here.</p>
+                {embed.authorName ? <DiscordTextCheck kind="author" value={embed.authorName} /> : null}
               </div>
               <div>
                 <label className="text-[11px] text-slate-500 block mb-1.5">Icon URL</label>
@@ -143,18 +145,14 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Content</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
-                <label className="text-[11px] text-slate-500 block mb-1.5">
-                  Title{" "}
-                  <span className={`font-mono ${(embed.title ?? "").length > 256 ? "text-rose-400" : "text-slate-600"}`}>
-                    {(embed.title ?? "").length}/256
-                  </span>
-                </label>
+                <label className="text-[11px] text-slate-500 block mb-1.5">Title</label>
                 <StyleToggleInput
                   className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
                   value={embed.title ?? ""}
                   onChange={(v) => set("title", v)}
                   placeholder="Embed title"
                 />
+                <DiscordTextCheck kind="title" value={embed.title} />
               </div>
               <div>
                 <label className="text-[11px] text-slate-500 block mb-1.5">Title URL</label>
@@ -164,22 +162,22 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
                   onChange={(e) => set("titleUrl", e.target.value)}
                   placeholder="Optional link"
                 />
+                {embed.titleUrl ? <DiscordTextCheck kind="url" value={embed.titleUrl} /> : null}
               </div>
             </div>
 
-            <label className="text-[11px] text-slate-500 block mb-1.5">
-              Description <span className="text-slate-600 font-mono">{(embed.description ?? "").length}/4096</span>
-            </label>
+            <label className="text-[11px] text-slate-500 block mb-1.5">Description</label>
             <MentionTextarea
               guildId={guildId}
+              kind="description"
               value={embed.description ?? ""}
               onChange={(v) => set("description", v)}
-              className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-20 mb-3"
+              className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-20"
               maxLength={4096}
               placeholder="Embed body text — supports markdown"
             />
 
-            <label className="text-[11px] text-slate-500 block mb-1.5">Color</label>
+            <label className="text-[11px] text-slate-500 block mb-1.5 mt-3">Color</label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -258,22 +256,20 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
                 <div key={i} className="bg-base-950 border border-white/10 rounded-lg p-2.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
                     <div>
-                      <label className="text-[10px] text-slate-600 block mb-1">
-                        Field name <span className={f.name.length > 256 ? "text-rose-400" : ""}>{f.name.length}/256</span>
-                      </label>
+                      <label className="text-[10px] text-slate-600 block mb-1">Field name</label>
                       <StyleToggleInput
                         className="w-full bg-base-900 border border-white/10 rounded p-1.5 text-xs"
                         value={f.name}
                         onChange={(v) => updateField(i, { name: v })}
                         placeholder="Field name"
                       />
+                      <DiscordTextCheck kind="fieldName" value={f.name} />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-600 block mb-1">
-                        Field value <span className={f.value.length > 1024 ? "text-rose-400" : ""}>{f.value.length}/1024</span>
-                      </label>
+                      <label className="text-[10px] text-slate-600 block mb-1">Field value</label>
                       <MentionTextarea
                         guildId={guildId}
+                        kind="fieldValue"
                         className="w-full bg-base-900 border border-white/10 rounded p-1.5 text-xs min-h-[38px]"
                         value={f.value}
                         maxLength={1024}
@@ -303,9 +299,7 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Footer</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
               <div>
-                <label className="text-[11px] text-slate-500 block mb-1.5">
-                  Footer Text <span className="text-slate-600 font-mono">{(embed.footerText ?? "").length}/2048</span>
-                </label>
+                <label className="text-[11px] text-slate-500 block mb-1.5">Footer Text</label>
                 <input
                   className="w-full bg-base-950 border border-white/10 rounded-lg p-2 text-xs"
                   value={embed.footerText ?? ""}
@@ -314,6 +308,7 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
                   placeholder="Optional"
                 />
                 <p className="text-[10px] text-slate-600 mt-1">Discord shows this as plain text — markdown doesn't render here.</p>
+                {embed.footerText ? <DiscordTextCheck kind="footer" value={embed.footerText} /> : null}
               </div>
               <div>
                 <label className="text-[11px] text-slate-500 block mb-1.5">Footer Icon URL</label>

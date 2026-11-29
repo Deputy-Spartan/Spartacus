@@ -558,7 +558,7 @@ export function cleanWeekText(all: Array<{ s: BoardSlot; at: Date; day: string }
     const live = next.at.getTime() <= from.getTime();
     const watch = watchLinks(next.s);
     parts.push([`-# 🔴 **${live ? "LIVE NOW" : "NEXT UP"}**${live ? "" : ` · <t:${unix}:R>`}`, cleanBlock(next.s, next.at, next.day, true, showWho), watch ? `-# ${watch}` : ""].filter(Boolean).join("\n"));
-    parts.push("-# **THIS WEEK**");
+    parts.push("-# **COMING UP**");
   }
   // Every day, in order. The next-up stream isn't repeated; its day points up to it.
   // Discord's limit for the post's text is 4,096 characters; leave room for the header and links.
@@ -613,14 +613,16 @@ export function buildScheduleWeeks(slots: BoardSlot[], timeZone: string, weeksAh
   const mon = scheduleWeekStart(tz, false, from);
   const daysLeft = 7 - ((new Date(Date.UTC(today.y, today.m, today.d)).getUTCDay() + 6) % 7);
   const out: ScheduleWeek[] = [];
+  // One post (weeksAhead 0): the next 7 days from today, so it's never down to a day or two.
+  const single = Math.round(weeksAhead) <= 0;
   for (let i = 0; i <= Math.max(0, Math.min(4, Math.round(weeksAhead))); i++) {
     const start = i === 0 ? today : { y: mon.y, m: mon.m, d: mon.d + 7 * i };
-    const s = weekSection(slots, tz, start, i === 0 ? daysLeft : 7, from, i === 0);
+    const s = weekSection(slots, tz, start, i === 0 ? (single ? 7 : daysLeft) : 7, from, i === 0);
     const first = new Date(Date.UTC(start.y, start.m, start.d));
-    const sunday = new Date(Date.UTC(mon.y, mon.m, mon.d + 7 * i + 6));
+    const sunday = single ? new Date(Date.UTC(today.y, today.m, today.d + 6)) : new Date(Date.UTC(mon.y, mon.m, mon.d + 7 * i + 6));
     out.push({
       index: i,
-      when: i === 0 ? "This week" : i === 1 ? "Next week" : `In ${i} weeks`,
+      when: single ? "Coming up" : i === 0 ? "This week" : i === 1 ? "Next week" : `In ${i} weeks`,
       label: `${fmtDay(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate())} – ${fmtDay(sunday.getUTCFullYear(), sunday.getUTCMonth(), sunday.getUTCDate())}`,
       fields: s.fields.length ? s.fields.slice(0, 25) : [{ name: "No streams", value: "-# Nothing scheduled this week yet" }],
       text: cleanWeekText(s.all, i === 0, from, s.dayLabels),

@@ -94,12 +94,9 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
     room--;
   }
   if (links) {
-    // One button: the calendar page, where members can also add it to their own calendar.
+    // One button at the very bottom: the calendar page, where members can also add it to their own calendar.
     const open = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Open full calendar").setEmoji("🌐").setURL(schedulePageUrl(apiBase(), config.guildId));
-    const last = rows[rows.length - 1];
-    // It sits beside the day buttons when there's space, otherwise on its own row.
-    if (picker === "buttons" && last && last.components.length < 5) (last as ActionRowBuilder<ButtonBuilder>).addComponents(open);
-    else rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(open));
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(open));
   }
   return rows;
 }
@@ -191,7 +188,7 @@ export async function refreshSchedule(client: Client, guildId: string, force = f
   const ids = idList(config.scheduleMessageIds);
   const hash = createHash("sha1")
     // The hour is in it so "Today" and the weeks move along by themselves.
-    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, config.scheduleCalendar, config.scheduleCalendarLayout, config.scheduleCalendarLook, config.scheduleDayPicker, config.scheduleAddButton, config.scheduleCalendarPlace, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
+    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, config.scheduleCalendar, config.scheduleCalendarLayout, config.scheduleCalendarLook, config.scheduleDayPicker, config.scheduleAddButton, config.scheduleCalendarPlace, config.schedulePin, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
     .digest("hex");
   if (!force && hash === config.scheduleHash && ids.length) return { ok: true };
   const channel = await client.channels.fetch(config.scheduleChannelId).catch(() => null);
@@ -207,6 +204,8 @@ export async function refreshSchedule(client: Client, guildId: string, force = f
       const msg = await channel.messages.fetch(ids[i]).catch(() => null);
       // attachments: [] swaps the old calendar picture for the new one.
       if (!msg || !(await msg.edit({ ...ordered[i], attachments: [] }).then(() => true).catch(() => false))) kept = false;
+      // Pinned only when the switch is on.
+      else if (msg.pinned !== config.schedulePin) await (config.schedulePin ? msg.pin() : msg.unpin()).catch(() => null);
     }
   }
   let newIds = ids;
@@ -225,9 +224,11 @@ export async function refreshSchedule(client: Client, guildId: string, force = f
       if (!msg) return { ok: false, error: "Discord wouldn't take the post." };
       newIds.push(msg.id);
     }
-    // Pin the active week (the bottom post).
-    const bottom = await channel.messages.fetch(newIds[newIds.length - 1]).catch(() => null);
-    await bottom?.pin().catch(() => null);
+    // Pin this week's post (the bottom one), only if that's switched on.
+    if (config.schedulePin) {
+      const bottom = await channel.messages.fetch(newIds[newIds.length - 1]).catch(() => null);
+      await bottom?.pin().catch(() => null);
+    }
   }
   await prisma.streamExtrasConfig.update({
     where: { id: config.id },
@@ -242,8 +243,10 @@ async function dropEvent(guild: Guild, slot: StreamSlot) {
   await prisma.streamSlot.update({ where: { id: slot.id }, data: { discordEventId: null, eventAt: null } }).catch(() => null);
 }
 
-// One Discord event per slot, always for its next start. Once that start has
-// passed, the next week's is made. Turning it off removes them all.
+// Discord events for the coming streams, each for its next start, so the
+// Events list stays short: just the next stream (the default), the next for
+// each streamer, the next 7 days, or every planned stream. When one passes,
+// the next is made. Turning it off removes them all.
 export async function syncScheduleEvents(client: Client, guildId: string): Promise<string | null> {
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return null;
@@ -254,9 +257,28 @@ export async function syncScheduleEvents(client: Client, guildId: string): Promi
     return null;
   }
   const tz = isValidTimezone(config.scheduleTimezone) ? config.scheduleTimezone : "UTC";
+  const upcoming = slots
+    .map((slot) => ({ slot, next: nextOccurrence(tz, slot) }))
+    .filter((x): x is { slot: StreamSlot; next: Date } => !!x.next)
+    .sort((a, b) => a.next.getTime() - b.next.getTime());
+  const mode = config.scheduleEventsMode;
+  let chosen = upcoming;
+  if (mode === "week") chosen = upcoming.filter((x) => x.next.getTime() - Date.now() <= 7 * 86_400_000);
+  else if (mode === "each") {
+    const seen = new Set<string>();
+    chosen = upcoming.filter((x) => {
+      const who = x.slot.streamerId ?? x.slot.streamer.toLowerCase();
+      if (seen.has(who)) return false;
+      seen.add(who);
+      return true;
+    });
+  } else if (mode !== "all") chosen = upcoming.slice(0, 1);
+  // Discord allows 100 events per server; stay well under it.
+  chosen = chosen.slice(0, 50);
+  const keep = new Map(chosen.map((x) => [x.slot.id, x.next]));
   let problem: string | null = null;
   for (const slot of slots) {
-    const next = nextOccurrence(tz, slot);
+    const next = keep.get(slot.id);
     if (!next) {
       await dropEvent(guild, slot);
       continue;

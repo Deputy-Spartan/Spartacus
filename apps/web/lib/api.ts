@@ -333,6 +333,8 @@ export interface StreamScheduleData {
     scheduleDayPicker: import("@spartacus/shared").DayPicker;
     scheduleAddButton: boolean;
     scheduleCalendarPlace: import("@spartacus/shared").CalendarPlace;
+    schedulePin: boolean;
+    scheduleEventsMode: import("@spartacus/shared").ScheduleEventMode;
     pageUrl: string;
   };
   streamers: ScheduleStreamerRow[];

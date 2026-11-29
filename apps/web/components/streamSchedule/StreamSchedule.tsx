@@ -16,7 +16,8 @@ import {
   SCHEDULE_POST_DEFAULTS,
   SCHEDULE_QUICK_TIMES,
   SCHEDULE_TIPS,
-  SCHEDULE_WEEKS_AHEAD,
+  SCHEDULE_EVENT_MODES,
+  SCHEDULE_EVENT_MODE_LABELS,
   SOCIAL_INFO,
   SOCIAL_TYPES,
   STREAMER_COLORS,
@@ -1121,7 +1122,7 @@ function CleanPreview({ data, days }: { data: StreamScheduleData; days: string[]
                   <p className="text-xs font-extrabold tracking-wide text-[#ed4245]">🔴 NEXT UP</p>
                   {block(first, true)}
                 </div>
-                <p className="text-xs font-extrabold tracking-wide text-[#949ba4]">THIS WEEK</p>
+                <p className="text-xs font-extrabold tracking-wide text-[#949ba4]">COMING UP</p>
               </>
             )}
             {/* Every day, even with no stream. */}
@@ -1419,7 +1420,7 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
     <div className="space-y-4 max-w-3xl">
       <NeonCard>
         <p className="font-medium mb-1">Where the schedule posts</p>
-        <p className={`${hint} mb-3`}>One post per week that keeps itself up to date. Every time shows in each viewer&apos;s own time zone.</p>
+        <p className={`${hint} mb-3`}>One post that keeps itself up to date: the next 7 days, the calendar picture and the buttons. Every time shows in each viewer&apos;s own time zone.</p>
         <label className={label}>Schedule channel</label>
         <ChannelSelect guildId={guildId} value={c.scheduleChannelId} onChange={(id) => save({ scheduleChannelId: id || null })} kind="text" />
         <div className="grid sm:grid-cols-2 gap-4 mt-4">
@@ -1438,7 +1439,7 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
             <label className={label}>Discord events</label>
             <label className="flex items-center gap-3 min-h-[42px] text-sm text-slate-300">
               <ToggleSwitch enabled={c.scheduleCreateEvents} onChange={(v) => save({ scheduleCreateEvents: v })} />
-              Make a Discord event for each stream
+              Make Discord events (members tap Interested for a reminder)
             </label>
           </div>
         </div>
@@ -1533,15 +1534,30 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
             </p>
           )}
         </div>
-        <div className="mt-4 pt-4 border-t border-white/5">
-          <p className="text-sm font-medium mb-2">Weeks shown in the channel</p>
-          <div className="flex flex-wrap gap-2">
-            {SCHEDULE_WEEKS_AHEAD.map((o) => (
-              <button key={o.value} type="button" className={chip(c.scheduleWeeksAhead === o.value)} aria-pressed={c.scheduleWeeksAhead === o.value} onClick={() => save({ scheduleWeeksAhead: o.value })}>
-                {o.label}
-              </button>
-            ))}
-          </div>
+        <div className="mt-4 pt-4 border-t border-white/5 space-y-3">
+          <label className="flex items-center gap-3 text-sm text-slate-300">
+            <ToggleSwitch enabled={c.schedulePin} onChange={(v) => save({ schedulePin: v })} />
+            <span>
+              <b className="text-slate-100">Pin the post</b> <span className={hint}>(off: it&apos;s never pinned)</span>
+            </span>
+          </label>
+          {c.scheduleCreateEvents && (
+            <div>
+              <span className={label}>Discord events at a time</span>
+              <div className="flex flex-wrap gap-2">
+                {SCHEDULE_EVENT_MODES.map((k) => (
+                  <button key={k} type="button" className={chip(c.scheduleEventsMode === k)} aria-pressed={c.scheduleEventsMode === k} onClick={() => save({ scheduleEventsMode: k })}>
+                    {SCHEDULE_EVENT_MODE_LABELS[k]}
+                  </button>
+                ))}
+              </div>
+              <p className={`${hint} mt-1.5`}>
+                {c.scheduleEventsMode === "all"
+                  ? "Every planned stream gets an event. With a month planned that's a lot in the Events list."
+                  : "When a stream finishes, the next one's event is made automatically, so the Events list stays short."}
+              </p>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-3 mt-4">
           <button

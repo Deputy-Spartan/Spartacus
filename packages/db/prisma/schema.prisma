@@ -3290,7 +3290,7 @@ model StreamExtrasConfig {
   scheduleHash         String?
   scheduleEmbedId      String? // the schedule post's look, built in the dashboard (or a library embed); the days are added under it
   scheduleWeekAhead    Boolean   @default(true) // the post shows next week (Mon-Sun), switching every Monday; false = this week
-  scheduleWeeksAhead   Int       @default(1) // one post per week: 0 = this week only ... 4 = a month out
+  scheduleWeeksAhead   Int       @default(0) // 0 = one post (the next 7 days, with the calendar picture); 1-4 = a post per week (older setup)
   scheduleMessageIds   Json      @default("[]") // the week posts, top to bottom; the last (bottom) one is the active week
   scheduleGames        Json      @default("[]") // saved games and categories, newest first (Stream Schedule)
   schedulePostStyle    String    @default("clean") // clean (next up, big days) | classic (a box per day)
@@ -3299,7 +3299,9 @@ model StreamExtrasConfig {
   scheduleCalendarLook   String  @default("steel") // steel | dark | light
   scheduleDayPicker      String  @default("buttons") // buttons | dropdown | off
   scheduleAddButton      Boolean @default(true) // the "Open full calendar" button (adding to a calendar is on that page)
-  scheduleCalendarPlace  String  @default("attached") // attached (outside the embed box) | inside
+  scheduleCalendarPlace  String  @default("inside") // inside (the embed box) | attached (outside it)
+  schedulePin            Boolean @default(false) // pin the schedule post
+  scheduleEventsMode     String  @default("next") // next | each (next per streamer) | week | all
   // Viewer rewards (Twitch chat)
   rewardsEnabled       Boolean   @default(false)
   rewardCoins          Int       @default(10)

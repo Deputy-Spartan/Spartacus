@@ -10,8 +10,7 @@ import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { useAutoSave } from "../../../../lib/useAutoSave";
-import { api, type StreamClipRow, type StreamExtrasConfigRow, type StreamLinkRow, type StreamSlotRow } from "../../../../lib/api";
-import { ScheduleTab } from "../../../../components/streamExtras/ScheduleTab";
+import { api, type StreamClipRow, type StreamExtrasConfigRow, type StreamLinkRow } from "../../../../lib/api";
 
 const label = "text-xs uppercase tracking-wide text-slate-500 block mb-2";
 const field = "w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
@@ -30,7 +29,6 @@ export default function StreamExtrasPage({ params }: { params: { guildId: string
   const guildId = params.guildId;
   const [tab, setTab] = useState<Tab>("live");
   const [config, setConfig] = useState<StreamExtrasConfigRow | null>(null);
-  const [slots, setSlots] = useState<StreamSlotRow[]>([]);
   const [clips, setClips] = useState<StreamClipRow[]>([]);
   const [links, setLinks] = useState<StreamLinkRow[]>([]);
   const [twitchStreamers, setTwitchStreamers] = useState(0);
@@ -40,7 +38,6 @@ export default function StreamExtrasPage({ params }: { params: { guildId: string
   const reload = () =>
     api.getStreamExtras(guildId).then((d) => {
       setConfig((c) => c ?? { ...STREAM_EXTRAS_DEFAULTS, ...d.config });
-      setSlots(d.slots);
       setClips(d.clips);
       setLinks(d.links);
       setTwitchStreamers(d.twitchStreamers);
@@ -65,7 +62,7 @@ export default function StreamExtrasPage({ params }: { params: { guildId: string
         guildId={guildId}
         moduleKey="STREAM_EXTRAS"
         title="Stream Extras"
-        description="Extras for your streamers: a Live role while they stream, Twitch clips with votes, a weekly stream schedule, and rewards for viewers who chat."
+        description="Extras for your streamers: a Live role while they stream, Twitch clips with votes, and rewards for viewers who chat. The stream schedule is its own page now (Stream Schedule)."
       />
       <div className="flex flex-wrap items-center gap-2 mb-5">
         {TABS.map(([k, l]) => (
@@ -83,7 +80,15 @@ export default function StreamExtrasPage({ params }: { params: { guildId: string
 
       {tab === "live" && <LiveTab guildId={guildId} />}
       {tab === "clips" && <ClipsTab guildId={guildId} config={config} update={update} clips={clips} twitchStreamers={twitchStreamers} twitchKeys={twitchKeys} />}
-      {tab === "schedule" && <ScheduleTab guildId={guildId} config={config} update={update} slots={slots} reload={reload} setNote={setNote} />}
+      {tab === "schedule" && (
+        <NeonCard className="max-w-3xl">
+          <p className="font-medium mb-1">📅 The schedule has its own page now</p>
+          <p className="text-sm text-slate-400 mb-3">Set up each streamer once, then plan up to a month of streams in a few taps. Everything you had is still there.</p>
+          <Link href={`/dashboard/${guildId}/stream-schedule`} className="inline-block text-sm font-semibold px-3 py-2 rounded-lg bg-neon-blue/15 border border-neon-blue/40 text-white">
+            Open Stream Schedule →
+          </Link>
+        </NeonCard>
+      )}
       {tab === "rewards" && <RewardsTab guildId={guildId} config={config} update={update} links={links} reload={reload} twitchKeys={twitchKeys} />}
     </div>
   );

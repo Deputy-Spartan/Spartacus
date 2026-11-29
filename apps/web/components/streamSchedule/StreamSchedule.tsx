@@ -1,0 +1,1177 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  COMMON_TIMEZONES,
+  SCHEDULE_PLAN_WEEKS,
+  SCHEDULE_POST_DEFAULTS,
+  SCHEDULE_QUICK_TIMES,
+  SCHEDULE_TIPS,
+  SCHEDULE_WEEKS_AHEAD,
+  SOCIAL_INFO,
+  SOCIAL_TYPES,
+  STREAMER_COLORS,
+  addDaysIso,
+  dayOfDate,
+  formatTimeOfDay,
+  isLiveSocial,
+  occursOn,
+  scheduleWeekLabel,
+  streamerSocialUrl,
+  todayIn,
+  type SocialType,
+  type StreamerSocial,
+} from "@spartacus/shared";
+import { NeonCard } from "../ui/NeonCard";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { useConfirm } from "../ui/ConfirmDialog";
+import { ModuleMessage, designFrom } from "../embedCreator/ModuleMessage";
+import { api, type ScheduleRecentRow, type ScheduleStreamerInput, type ScheduleStreamerRow, type StreamScheduleData, type StreamSlotRow } from "../../lib/api";
+
+// Stream Schedule module: Streamers (set up once), Weekly Planner (up to a
+// month ahead) and Recent Streams (add again in one tap). Games and
+// categories are remembered and suggested everywhere.
+
+const label = "text-xs uppercase tracking-wide text-slate-500 block mb-2";
+const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
+const hint = "text-xs text-slate-500";
+const chip = (on: boolean) =>
+  `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-neon-blue bg-neon-blue/15 text-white" : "border-white/10 text-slate-300 hover:border-white/30"}`;
+const btn = "inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold bg-neon-blue/20 border border-neon-blue/50 text-white hover:bg-neon-blue/30 disabled:opacity-40";
+const ghost = "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border border-white/10 text-slate-300 hover:text-white hover:border-white/30 disabled:opacity-40";
+const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const LENGTHS = [60, 120, 180, 240, 300, 360, 480];
+
+const dowIndex = (date: string) => (dayOfDate(date) + 6) % 7; // 0 = Monday
+const niceDay = (date: string, long = false) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: long ? "long" : "short", month: "short", day: "numeric" });
+const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const hours = (min: number) => `${Math.round((min / 60) * 10) / 10}h`;
+
+type Tab = "streamers" | "planner" | "recent" | "settings";
+type DayModal = { kind: "day"; streamerId: string; date: string; editId?: string; repeating?: boolean; startMinutes: number; durationMin: number; game: string; title: string; weekly: boolean };
+type MultiModal = { kind: "multi"; streamerId: string; dates: string[]; startMinutes: number; durationMin: number; game: string; title: string; weekly: boolean; from?: string };
+type StreamerModal = { kind: "streamer"; isNew: boolean; draft: ScheduleStreamerInput & { id?: string } };
+type Modal = DayModal | MultiModal | StreamerModal | null;
+
+export function StreamSchedule({ guildId }: { guildId: string }) {
+  const confirm = useConfirm();
+  const [data, setData] = useState<StreamScheduleData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("planner");
+  const [pick, setPick] = useState<string | null>(null);
+  const [week, setWeek] = useState(0);
+  const [recentWho, setRecentWho] = useState("all");
+  const [modal, setModal] = useState<Modal>(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const reload = useCallback(
+    () =>
+      api
+        .getStreamSchedule(guildId)
+        .then((d) => {
+          setData(d);
+          setError(null);
+          setPick((p) => (p && d.streamers.some((s) => s.id === p) ? p : (d.streamers[0]?.id ?? null)));
+          setTab((t) => (t === "planner" && !d.streamers.length ? "streamers" : t));
+        })
+        .catch((e: Error) => setError(e.message || "Couldn't load the schedule.")),
+    [guildId]
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  async function run(work: () => Promise<{ note?: string | null } | unknown>, done: string) {
+    setBusy(true);
+    try {
+      const r = (await work()) as { note?: string | null } | undefined;
+      setNote(r && typeof r === "object" && "note" in r ? (r.note ?? null) : null);
+      setModal(null);
+      setToast(done);
+      await reload();
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) return <p className="text-sm text-rose-400">{error}</p>;
+  if (!data) return <p className="text-slate-400">Loading…</p>;
+
+  const tz = data.config.scheduleTimezone;
+  const today = todayIn(tz);
+  const week0 = addDaysIso(today, -dowIndex(today));
+  const byId = (id: string | null | undefined) => data.streamers.find((s) => s.id === id);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1 border-b border-white/10 overflow-x-auto">
+        {(
+          [
+            ["streamers", "👤 Streamers"],
+            ["planner", "📅 Weekly Planner"],
+            ["recent", "🕘 Recent Streams"],
+          ] as const
+        ).map(([k, n]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${tab === k ? "border-neon-blue text-neon-blue" : "border-transparent text-slate-500 hover:text-slate-300"}`}
+          >
+            {n}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setTab("settings")}
+          className={`ml-auto px-3 py-2.5 text-sm whitespace-nowrap border-b-2 ${tab === "settings" ? "border-neon-blue text-neon-blue" : "border-transparent text-slate-500 hover:text-slate-300"}`}
+        >
+          ⚙ Post settings
+        </button>
+      </div>
+
+      {note && <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">⚠️ {note}</div>}
+
+      {tab === "streamers" && (
+        <StreamersTab
+          data={data}
+          onAdd={() =>
+            setModal({
+              kind: "streamer",
+              isNew: true,
+              draft: { name: "", color: STREAMER_COLORS[data.streamers.length % STREAMER_COLORS.length], userId: null, socials: [{ type: "twitch", url: "", live: true }], game: "", title: "", startMinutes: 20 * 60, durationMin: 120 },
+            })
+          }
+          onEdit={(s) => setModal({ kind: "streamer", isNew: false, draft: JSON.parse(JSON.stringify(s)) })}
+          onPlan={(id) => {
+            setPick(id);
+            setTab("planner");
+          }}
+          onForget={(g) => run(() => api.setScheduleGames(guildId, data.games.filter((x) => x !== g)), `Forgot ${g}`)}
+        />
+      )}
+
+      {tab === "planner" && (
+        <PlannerTab
+          data={data}
+          today={today}
+          week0={week0}
+          week={week}
+          setWeek={setWeek}
+          pick={pick}
+          setPick={setPick}
+          onAddDay={(date) => {
+            const s = byId(pick);
+            if (s) setModal({ kind: "day", streamerId: s.id, date, startMinutes: s.startMinutes, durationMin: s.durationMin, game: s.game ?? "", title: s.title ?? "", weekly: false });
+          }}
+          onEditSlot={(slot, date) =>
+            setModal({
+              kind: "day",
+              streamerId: slot.streamerId ?? "",
+              date,
+              editId: slot.id,
+              repeating: slot.repeat !== "ONCE",
+              startMinutes: slot.startMinutes,
+              durationMin: slot.durationMin,
+              game: slot.title ?? "",
+              title: slot.streamTitle ?? "",
+              weekly: slot.repeat !== "ONCE",
+            })
+          }
+          onMulti={() => {
+            const s = byId(pick);
+            if (s) setModal({ kind: "multi", streamerId: s.id, dates: [], startMinutes: s.startMinutes, durationMin: s.durationMin, game: s.game ?? "", title: s.title ?? "", weekly: false });
+          }}
+          onEditStreamer={(s) => setModal({ kind: "streamer", isNew: false, draft: JSON.parse(JSON.stringify(s)) })}
+          onCopyWeek={() => {
+            // The week's one-time streams, one request per streamer and setup.
+            const start = addDaysIso(week0, week * 7);
+            const groups = new Map<string, { streamerId: string; dates: string[]; s: StreamSlotRow }>();
+            for (let i = 0; i < 7; i++) {
+              const d = addDaysIso(start, i);
+              for (const s of data.slots.filter((x) => x.repeat === "ONCE" && x.startDate === d && x.streamerId)) {
+                const k = [s.streamerId, s.startMinutes, s.durationMin, s.title, s.streamTitle].join("|");
+                const g = groups.get(k) ?? { streamerId: s.streamerId!, dates: [], s };
+                g.dates.push(addDaysIso(d, 7));
+                groups.set(k, g);
+              }
+            }
+            if (!groups.size) return setToast("Nothing to copy. Weekly streams already repeat by themselves.");
+            void run(async () => {
+              let last: { note: string | null } | null = null;
+              for (const g of groups.values()) {
+                last = await api.planStreams(guildId, { streamerId: g.streamerId, dates: g.dates, startMinutes: g.s.startMinutes, durationMin: g.s.durationMin, game: g.s.title ?? null, title: g.s.streamTitle ?? null, weekly: false });
+              }
+              setWeek((w) => Math.min(SCHEDULE_PLAN_WEEKS - 1, w + 1));
+              return last;
+            }, "Copied to next week");
+          }}
+        />
+      )}
+
+      {tab === "recent" && (
+        <RecentTab
+          data={data}
+          today={today}
+          who={recentWho}
+          setWho={setRecentWho}
+          onSameNext={(r, date) =>
+            run(() => api.planStreams(guildId, { streamerId: r.streamerId, dates: [date], startMinutes: r.startMinutes, durationMin: r.durationMin, game: r.game, title: r.title, weekly: false }), `Added ${niceDay(date)}`)
+          }
+          onPickDays={(r) =>
+            setModal({ kind: "multi", streamerId: r.streamerId, dates: [], startMinutes: r.startMinutes, durationMin: r.durationMin, game: r.game ?? "", title: r.title ?? "", weekly: false, from: niceDay(r.lastDate, true) })
+          }
+        />
+      )}
+
+      {tab === "settings" && <SettingsTab guildId={guildId} data={data} onSaved={reload} setNote={setNote} />}
+
+      {modal?.kind === "streamer" && (
+        <StreamerDialog
+          modal={modal}
+          games={data.games}
+          goingLive={data.goingLive}
+          busy={busy}
+          onChange={(draft) => setModal({ ...modal, draft })}
+          onClose={() => setModal(null)}
+          onSave={() => {
+            const d = modal.draft;
+            if (!d.name.trim()) return setToast("Give the streamer a name.");
+            const body: ScheduleStreamerInput = {
+              ...d,
+              socials: d.socials.map((x) => ({ ...x, url: streamerSocialUrl(x.type, x.url) ?? "" })).filter((x) => x.url),
+            };
+            void run(
+              async () => {
+                if (modal.isNew) {
+                  const r = await api.addScheduleStreamer(guildId, body);
+                  setPick(r.streamer.id);
+                  return r;
+                }
+                return api.updateScheduleStreamer(guildId, d.id!, body);
+              },
+              modal.isNew ? `${d.name} added` : "Saved"
+            );
+          }}
+          onDelete={async () => {
+            const d = modal.draft;
+            if (!(await confirm(`Remove ${d.name}? Their planned streams come off the schedule too.`, { confirmLabel: "Remove" }))) return;
+            void run(() => api.deleteScheduleStreamer(guildId, d.id!), "Removed");
+          }}
+        />
+      )}
+
+      {modal?.kind === "day" && (
+        <DayDialog
+          modal={modal}
+          streamer={byId(modal.streamerId)}
+          games={data.games}
+          busy={busy}
+          onChange={(m) => setModal(m)}
+          onClose={() => setModal(null)}
+          onSave={() => {
+            const m = modal;
+            const body = { startMinutes: m.startMinutes, durationMin: m.durationMin, game: m.game.trim() || null, title: m.title.trim() || null, weekly: m.weekly };
+            void run(
+              () => (m.editId ? api.updatePlannedStream(guildId, m.editId, { ...body, date: m.date }) : api.planStreams(guildId, { ...body, streamerId: m.streamerId, dates: [m.date] })),
+              m.editId ? "Saved" : `Added ${niceDay(m.date)}`
+            );
+          }}
+          onSkip={() => run(() => api.skipPlannedStream(guildId, modal.editId!, modal.date), `Skipped ${niceDay(modal.date)}`)}
+          onRemove={async () => {
+            if (!(await confirm(modal.repeating ? "Remove this stream from every week?" : "Remove this stream?", { confirmLabel: "Remove" }))) return;
+            void run(() => api.deleteStreamSlot(guildId, modal.editId!), "Removed");
+          }}
+        />
+      )}
+
+      {modal?.kind === "multi" && (
+        <MultiDialog
+          modal={modal}
+          streamer={byId(modal.streamerId)}
+          data={data}
+          today={today}
+          week0={week0}
+          busy={busy}
+          onChange={(m) => setModal(m)}
+          onClose={() => setModal(null)}
+          onSave={() => {
+            const m = modal;
+            void run(async () => {
+              const r = await api.planStreams(guildId, { streamerId: m.streamerId, dates: m.dates, startMinutes: m.startMinutes, durationMin: m.durationMin, game: m.game.trim() || null, title: m.title.trim() || null, weekly: m.weekly });
+              setPick(m.streamerId);
+              setWeek(Math.max(0, Math.floor(daysBetween(week0, m.dates[0]) / 7)));
+              setTab("planner");
+              return r;
+            }, `Added ${m.dates.length} stream${m.dates.length === 1 ? "" : "s"}`);
+          }}
+        />
+      )}
+
+      {toast && (
+        <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-6 z-50 rounded-full bg-slate-100 text-slate-900 text-xs font-bold px-4 py-2 shadow-xl">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function daysBetween(a: string, b: string) {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+// ---------- shared bits ----------
+function Avatar({ s, small = false }: { s: { name: string; color: string }; small?: boolean }) {
+  return (
+    <span className={`${small ? "w-5 h-5 text-[10px]" : "w-9 h-9 text-sm"} rounded-full grid place-items-center font-extrabold text-slate-950 shrink-0`} style={{ background: s.color }}>
+      {s.name.trim()[0]?.toUpperCase() ?? "?"}
+    </span>
+  );
+}
+function SocialIcon({ type }: { type: SocialType }) {
+  const i = SOCIAL_INFO[type];
+  return (
+    <span className="w-5 h-5 rounded-md inline-grid place-items-center text-[11px] font-extrabold text-slate-950 shrink-0" style={{ background: i.color }}>
+      {i.icon}
+    </span>
+  );
+}
+function GameField({ value, games, onChange, id }: { value: string; games: string[]; onChange: (v: string) => void; id: string }) {
+  return (
+    <div>
+      <input id={id} className={field} list={`${id}-list`} value={value} maxLength={80} placeholder="Type or pick a game" onChange={(e) => onChange(e.target.value)} />
+      <datalist id={`${id}-list`}>
+        {games.map((g) => (
+          <option key={g} value={g} />
+        ))}
+      </datalist>
+      {games.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {games.slice(0, 8).map((g) => (
+            <button key={g} type="button" onClick={() => onChange(g)} className={chip(g === value)} aria-pressed={g === value}>
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+function TimePicker({ value, usual, onChange }: { value: number; usual?: number; onChange: (m: number) => void }) {
+  const hhmm = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {SCHEDULE_QUICK_TIMES.map((t) => (
+          <button key={t} type="button" onClick={() => onChange(t)} className={chip(value === t)} aria-pressed={value === t}>
+            {formatTimeOfDay(t)}
+            {t === usual ? " ★" : ""}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-xs text-slate-400">
+        Other time
+        <input
+          type="time"
+          value={hhmm}
+          onChange={(e) => {
+            const [h, m] = e.target.value.split(":").map(Number);
+            if (Number.isFinite(h)) onChange((h || 0) * 60 + (m || 0));
+          }}
+          className="bg-base-950 border border-white/10 rounded-lg px-2 py-1 text-sm text-slate-200"
+        />
+      </label>
+    </div>
+  );
+}
+function LengthPicker({ value, onChange }: { value: number; onChange: (m: number) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {LENGTHS.map((m) => (
+        <button key={m} type="button" onClick={() => onChange(m)} className={chip(value === m)} aria-pressed={value === m}>
+          {hours(m)}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label={title} className="w-full max-w-lg max-h-[90vh] overflow-auto rounded-2xl border border-white/10 bg-base-900 p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <p className="flex-1 font-semibold">{title}</p>
+          <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg text-slate-400 hover:bg-white/5">
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---------- 👤 Streamers ----------
+function StreamersTab({
+  data,
+  onAdd,
+  onEdit,
+  onPlan,
+  onForget,
+}: {
+  data: StreamScheduleData;
+  onAdd: () => void;
+  onEdit: (s: ScheduleStreamerRow) => void;
+  onPlan: (id: string) => void;
+  onForget: (g: string) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <NeonCard>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <p className="font-medium">Streamers</p>
+            <p className={hint}>Set each streamer up once. Their socials, usual game, title and start time fill in everywhere.</p>
+          </div>
+          <button type="button" className={btn} onClick={onAdd}>
+            ＋ Add streamer
+          </button>
+        </div>
+        {data.streamers.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-400">No streamers yet. Add your first one to start planning.</div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {data.streamers.map((s) => (
+              <div key={s.id} className="rounded-xl border border-white/10 bg-base-950/50 p-3 space-y-2">
+                <div className="flex items-center gap-3">
+                  <Avatar s={s} />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold truncate">{s.name}</p>
+                    <p className={hint}>
+                      Usually {s.game || "—"} · {formatTimeOfDay(s.startMinutes)} · {hours(s.durationMin)}
+                    </p>
+                  </div>
+                  <button type="button" className={ghost} onClick={() => onEdit(s)}>
+                    Edit
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {s.socials.length ? (
+                    s.socials.map((x, i) => (
+                      <a key={i} href={x.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2 py-0.5 text-xs hover:border-white/30">
+                        <SocialIcon type={x.type} />
+                        {SOCIAL_INFO[x.type].name}
+                        {x.live && <span className="text-emerald-400">● live</span>}
+                      </a>
+                    ))
+                  ) : (
+                    <span className={hint}>No socials yet</span>
+                  )}
+                </div>
+                <button type="button" className={ghost} onClick={() => onPlan(s.id)}>
+                  📅 Plan streams
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </NeonCard>
+
+      <NeonCard>
+        <p className="font-medium mb-1">Saved games</p>
+        <p className={`${hint} mb-3`}>Every game or category you use is saved here and suggested next time. Tap × to forget one.</p>
+        {data.games.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {data.games.map((g) => (
+              <span key={g} className="inline-flex items-center gap-1 rounded-full border border-white/10 pl-3 pr-1 py-1 text-sm">
+                {g}
+                <button type="button" onClick={() => onForget(g)} aria-label={`Forget ${g}`} className="w-5 h-5 rounded-full text-slate-500 hover:text-rose-300 hover:bg-white/5">
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className={hint}>None yet. They're saved as you plan streams.</p>
+        )}
+      </NeonCard>
+    </div>
+  );
+}
+
+function StreamerDialog({
+  modal,
+  games,
+  goingLive,
+  busy,
+  onChange,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  modal: StreamerModal;
+  games: string[];
+  goingLive: StreamScheduleData["goingLive"];
+  busy: boolean;
+  onChange: (d: StreamerModal["draft"]) => void;
+  onClose: () => void;
+  onSave: () => void;
+  onDelete: () => void;
+}) {
+  const d = modal.draft;
+  const set = (p: Partial<StreamerModal["draft"]>) => onChange({ ...d, ...p });
+  const setSocial = (i: number, p: Partial<StreamerSocial>) => set({ socials: d.socials.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  // Going Live streamers, grouped by name, to fill everything in one tap.
+  const imports = useMemo(() => {
+    const m = new Map<string, { name: string; userId: string | null; socials: StreamerSocial[] }>();
+    for (const g of goingLive) {
+      const k = g.userId || g.name.toLowerCase();
+      const row = m.get(k) ?? { name: g.name, userId: g.userId, socials: [] };
+      const type = (SOCIAL_TYPES as readonly string[]).includes(g.platform) ? (g.platform as SocialType) : "other";
+      if (!row.socials.some((x) => x.type === type)) row.socials.push({ type, url: g.url, live: isLiveSocial(type) });
+      m.set(k, row);
+    }
+    return [...m.values()];
+  }, [goingLive]);
+
+  return (
+    <Dialog title={modal.isNew ? "Add a streamer" : `Edit ${d.name}`} onClose={onClose}>
+      {modal.isNew && imports.length > 0 && (
+        <div>
+          <span className={label}>Quick fill from Going Live</span>
+          <div className="flex flex-wrap gap-1.5">
+            {imports.map((g) => (
+              <button key={g.name} type="button" className={chip(d.name === g.name)} onClick={() => set({ name: g.name, userId: g.userId, socials: g.socials })}>
+                {g.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div>
+        <label className={label} htmlFor="ss-name">
+          Name
+        </label>
+        <input id="ss-name" className={field} value={d.name} maxLength={60} placeholder="e.g. Deputy Spartan" onChange={(e) => set({ name: e.target.value })} />
+      </div>
+      <div>
+        <span className={label}>Color on the planner</span>
+        <div className="flex flex-wrap gap-2">
+          {STREAMER_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => set({ color: c })}
+              aria-label={`Color ${c}`}
+              aria-pressed={d.color === c}
+              className={`w-8 h-8 rounded-full border-2 ${d.color === c ? "border-white" : "border-transparent"}`}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <span className={label}>Socials</span>
+        {d.socials.map((x, i) => (
+          <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[140px_1fr_auto_auto] gap-2 items-center">
+            <select
+              className={`${field} col-span-2 sm:col-span-1`}
+              value={x.type}
+              aria-label="Social"
+              onChange={(e) => {
+                const t = e.target.value as SocialType;
+                setSocial(i, { type: t, live: isLiveSocial(t) });
+              }}
+            >
+              {SOCIAL_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {SOCIAL_INFO[t].name}
+                </option>
+              ))}
+            </select>
+            <input className={field} value={x.url} maxLength={200} placeholder={`${SOCIAL_INFO[x.type].base}name`} onChange={(e) => setSocial(i, { url: e.target.value })} aria-label={`${SOCIAL_INFO[x.type].name} link`} />
+            {isLiveSocial(x.type) ? (
+              <label className="flex items-center gap-1.5 text-xs text-slate-400" title="Shows as a watch link on the schedule">
+                <ToggleSwitch size="sm" enabled={x.live} onChange={(v) => setSocial(i, { live: v })} />
+                Live
+              </label>
+            ) : (
+              <span className="hidden sm:block" />
+            )}
+            <button type="button" onClick={() => set({ socials: d.socials.filter((_, j) => j !== i) })} aria-label="Remove" className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-white/5">
+              ✕
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className={ghost}
+          disabled={d.socials.length >= 15}
+          onClick={() => {
+            const used = d.socials.map((x) => x.type);
+            const t = SOCIAL_TYPES.find((k) => !used.includes(k)) ?? "other";
+            set({ socials: [...d.socials, { type: t, url: "", live: isLiveSocial(t) }] });
+          }}
+        >
+          ＋ Add a social
+        </button>
+        <p className={hint}>Paste a link or just the username. Turn on Live where they stream: those show as watch links on the schedule.</p>
+      </div>
+      <div>
+        <span className={label}>Usual game or category</span>
+        <GameField id="ss-game" value={d.game ?? ""} games={games} onChange={(v) => set({ game: v })} />
+      </div>
+      <div>
+        <label className={label} htmlFor="ss-title">
+          Usual title
+        </label>
+        <input id="ss-title" className={field} value={d.title ?? ""} maxLength={100} placeholder="e.g. Ranked grind 🏆" onChange={(e) => set({ title: e.target.value })} />
+      </div>
+      <div>
+        <span className={label}>Usual start time</span>
+        <TimePicker value={d.startMinutes} onChange={(m) => set({ startMinutes: m })} />
+      </div>
+      <div>
+        <span className={label}>Usual length</span>
+        <LengthPicker value={d.durationMin} onChange={(m) => set({ durationMin: m })} />
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-1">
+        {modal.isNew ? (
+          <span />
+        ) : (
+          <button type="button" className={`${ghost} text-rose-300 border-rose-500/30`} onClick={onDelete} disabled={busy}>
+            Remove streamer
+          </button>
+        )}
+        <button type="button" className={btn} onClick={onSave} disabled={busy}>
+          {busy ? "Saving…" : modal.isNew ? "Add streamer" : "Save"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+// ---------- 📅 Weekly Planner ----------
+function PlannerTab({
+  data,
+  today,
+  week0,
+  week,
+  setWeek,
+  pick,
+  setPick,
+  onAddDay,
+  onEditSlot,
+  onMulti,
+  onEditStreamer,
+  onCopyWeek,
+}: {
+  data: StreamScheduleData;
+  today: string;
+  week0: string;
+  week: number;
+  setWeek: (w: number) => void;
+  pick: string | null;
+  setPick: (id: string) => void;
+  onAddDay: (date: string) => void;
+  onEditSlot: (s: StreamSlotRow, date: string) => void;
+  onMulti: () => void;
+  onEditStreamer: (s: ScheduleStreamerRow) => void;
+  onCopyWeek: () => void;
+}) {
+  const s = data.streamers.find((x) => x.id === pick);
+  const start = addDaysIso(week0, week * 7);
+  const days = Array.from({ length: 7 }, (_, i) => addDaysIso(start, i));
+  const color = (id?: string | null) => data.streamers.find((x) => x.id === id)?.color ?? "#64748b";
+  const on = (date: string) => data.slots.filter((x) => occursOn(x, date)).sort((a, b) => a.startMinutes - b.startMinutes);
+
+  return (
+    <div className="space-y-4">
+      <NeonCard>
+        <p className="font-medium">Weekly planner</p>
+        <p className={`${hint} mb-4`}>Pick a streamer, then tap ＋ on a day. Their usual game and time fill in. You can plan up to a month ahead.</p>
+
+        <span className={label}>1 · Who&apos;s streaming</span>
+        {data.streamers.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {data.streamers.map((x) => (
+              <button key={x.id} type="button" className={chip(pick === x.id)} aria-pressed={pick === x.id} onClick={() => setPick(x.id)}>
+                <Avatar s={x} small />
+                {x.name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className={hint}>Add a streamer in the Streamers tab first.</p>
+        )}
+        {s && (
+          <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-400">
+            <Avatar s={s} small />
+            {s.name} usually streams <b className="text-slate-200">{s.game || "—"}</b> at <b className="text-slate-200">{formatTimeOfDay(s.startMinutes)}</b> for {hours(s.durationMin)}
+            <button type="button" className={ghost} onClick={() => onEditStreamer(s)}>
+              Change usuals
+            </button>
+          </div>
+        )}
+
+        <span className={`${label} mt-4`}>2 · Pick the week</span>
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {Array.from({ length: SCHEDULE_PLAN_WEEKS }, (_, w) => (
+            <button key={w} type="button" className={`${chip(week === w)} whitespace-nowrap`} aria-pressed={week === w} onClick={() => setWeek(w)}>
+              {w === 0 ? "This week" : w === 1 ? "Next week" : `Week of ${shortDate(addDaysIso(week0, w * 7))}`}
+            </button>
+          ))}
+        </div>
+
+        {!s && <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">👆 Pick a streamer first. Then the ＋ buttons turn on.</p>}
+
+        <div className="grid grid-cols-1 md:grid-cols-7 gap-1.5 mt-4">
+          {days.map((d) => {
+            const past = d < today;
+            const items = on(d);
+            return (
+              <div
+                key={d}
+                className={`rounded-xl border p-2 grid grid-cols-[64px_1fr] md:grid-cols-1 gap-2 content-start md:min-h-[150px] ${d === today ? "border-neon-blue/60" : "border-white/10"} ${past ? "opacity-45" : ""} bg-base-950/50`}
+              >
+                <p className="text-xs font-bold text-slate-500">
+                  {DOW[dowIndex(d)]}
+                  <span className="block text-base text-slate-200">{Number(d.slice(8))}</span>
+                </p>
+                <div className="grid gap-1.5 content-start">
+                  {items.map((x) => (
+                    <button
+                      key={x.id}
+                      type="button"
+                      onClick={() => onEditSlot(x, d)}
+                      className={`text-left rounded-lg px-2 py-1.5 text-xs bg-neon-blue/10 hover:bg-neon-blue/20 min-w-0 ${x.startDate !== d ? "opacity-70" : ""}`}
+                      style={{ borderLeft: `3px solid ${color(x.streamerId)}` }}
+                    >
+                      <b className="block truncate">
+                        {formatTimeOfDay(x.startMinutes)} · {x.streamer.split(" ")[0]}
+                      </b>
+                      <span className="block truncate text-slate-400">{x.title || "—"}</span>
+                      {x.repeat !== "ONCE" && <span className="block text-slate-500">🔁 repeats</span>}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => onAddDay(d)}
+                    disabled={!s || past}
+                    aria-label={`Add a stream on ${niceDay(d, true)}`}
+                    className="rounded-lg border border-dashed border-neon-blue/40 py-1.5 text-sm font-bold text-neon-blue disabled:opacity-30"
+                  >
+                    ＋
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 mt-4">
+          <button type="button" className={btn} onClick={onMulti} disabled={!s}>
+            ＋ Add several days
+          </button>
+          <button type="button" className={ghost} onClick={onCopyWeek} disabled={week >= SCHEDULE_PLAN_WEEKS - 1}>
+            Copy this week to next week
+          </button>
+          <span className={hint}>Faded = repeats from an earlier week.</span>
+        </div>
+      </NeonCard>
+
+      <WeekPreview data={data} days={days} />
+    </div>
+  );
+}
+
+// What that week's post says, roughly as it shows in Discord.
+function WeekPreview({ data, days }: { data: StreamScheduleData; days: string[] }) {
+  return (
+    <NeonCard>
+      <p className="font-medium mb-1">What posts in Discord</p>
+      <p className={`${hint} mb-3`}>
+        {niceDay(days[0])} – {niceDay(days[6])} · times show in each member&apos;s own time zone
+      </p>
+      <div className="rounded-xl bg-[#2b2d31] border-l-4 border-[#5865F2] p-3 space-y-2 text-sm text-[#dbdee1]">
+        {days.map((d) => {
+          const items = data.slots.filter((x) => occursOn(x, d)).sort((a, b) => a.startMinutes - b.startMinutes);
+          return (
+            <div key={d}>
+              <p className="font-bold text-white">📆 {niceDay(d, true)}</p>
+              {items.length ? (
+                items.map((x) => (
+                  <p key={x.id}>
+                    🔴 <b>{formatTimeOfDay(x.startMinutes)}</b> · {x.streamer}
+                    {x.title ? ` · ${x.title}` : ""}
+                    {x.streamTitle && <span className="block text-[#b5bac1] text-xs">{x.streamTitle}</span>}
+                    {!!x.platforms?.length && <span className="block text-[#00a8fc] text-xs">{x.platforms.map((p) => SOCIAL_INFO[p.platform].name).join(" · ")}</span>}
+                  </p>
+                ))
+              ) : (
+                <p className="text-[#80848e] text-xs">No stream</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </NeonCard>
+  );
+}
+
+function DayDialog({
+  modal,
+  streamer,
+  games,
+  busy,
+  onChange,
+  onClose,
+  onSave,
+  onSkip,
+  onRemove,
+}: {
+  modal: DayModal;
+  streamer?: ScheduleStreamerRow;
+  games: string[];
+  busy: boolean;
+  onChange: (m: DayModal) => void;
+  onClose: () => void;
+  onSave: () => void;
+  onSkip: () => void;
+  onRemove: () => void;
+}) {
+  const set = (p: Partial<DayModal>) => onChange({ ...modal, ...p });
+  return (
+    <Dialog title={`${streamer?.name ?? "Stream"} · ${niceDay(modal.date, true)}`} onClose={onClose}>
+      <div>
+        <span className={label}>Start time</span>
+        <TimePicker value={modal.startMinutes} usual={streamer?.startMinutes} onChange={(m) => set({ startMinutes: m })} />
+      </div>
+      <div>
+        <span className={label}>Game or category</span>
+        <GameField id="sd-game" value={modal.game} games={games} onChange={(v) => set({ game: v })} />
+      </div>
+      <div>
+        <label className={label} htmlFor="sd-title">
+          Title
+        </label>
+        <input id="sd-title" className={field} value={modal.title} maxLength={100} onChange={(e) => set({ title: e.target.value })} />
+      </div>
+      <div>
+        <span className={label}>Length</span>
+        <LengthPicker value={modal.durationMin} onChange={(m) => set({ durationMin: m })} />
+      </div>
+      <label className="flex items-center gap-2 text-sm text-slate-300">
+        <ToggleSwitch size="sm" enabled={modal.weekly} onChange={(v) => set({ weekly: v })} />
+        Repeat every {DOW[dowIndex(modal.date)]}
+      </label>
+      {modal.editId ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            {modal.repeating && (
+              <button type="button" className={ghost} onClick={onSkip} disabled={busy}>
+                Skip just this day
+              </button>
+            )}
+            <button type="button" className={`${ghost} text-rose-300 border-rose-500/30`} onClick={onRemove} disabled={busy}>
+              {modal.repeating ? "Remove every week" : "Remove"}
+            </button>
+          </div>
+          <button type="button" className={btn} onClick={onSave} disabled={busy}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </div>
+      ) : (
+        <button type="button" className={`${btn} w-full`} onClick={onSave} disabled={busy}>
+          {busy ? "Adding…" : "Add stream"}
+        </button>
+      )}
+      <p className={hint}>
+        ★ = their usual time. Everything starts filled in, so you can just press {modal.editId ? "Save" : "Add"}.
+        {modal.editId && modal.repeating ? " Changes here apply to every week." : ""}
+      </p>
+    </Dialog>
+  );
+}
+
+function MultiDialog({
+  modal,
+  streamer,
+  data,
+  today,
+  week0,
+  busy,
+  onChange,
+  onClose,
+  onSave,
+}: {
+  modal: MultiModal;
+  streamer?: ScheduleStreamerRow;
+  data: StreamScheduleData;
+  today: string;
+  week0: string;
+  busy: boolean;
+  onChange: (m: MultiModal) => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const set = (p: Partial<MultiModal>) => onChange({ ...modal, ...p });
+  const all = Array.from({ length: SCHEDULE_PLAN_WEEKS * 7 }, (_, i) => addDaysIso(week0, i));
+  const busyDay = (d: string) => data.slots.some((x) => occursOn(x, d));
+  const toggle = (d: string) => set({ dates: modal.dates.includes(d) ? modal.dates.filter((x) => x !== d) : [...modal.dates, d].sort() });
+  const n = modal.dates.length;
+  return (
+    <Dialog title={`${modal.from ? "Stream this again" : "Add several days"} · ${streamer?.name ?? ""}`} onClose={onClose}>
+      {modal.from && <p className={hint}>Same game, title, time and length as {modal.from}. Pick the days.</p>}
+      <div>
+        <span className={label}>Pick days (up to a month)</span>
+        <div className="grid grid-cols-7 gap-1">
+          {DOW.map((d) => (
+            <span key={d} className="text-center text-[11px] font-bold text-slate-500">
+              {d}
+            </span>
+          ))}
+          {all.map((d, i) => {
+            const past = d < today;
+            const on = modal.dates.includes(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={past}
+                onClick={() => toggle(d)}
+                aria-pressed={on}
+                aria-label={niceDay(d, true)}
+                className={`rounded-lg border py-1.5 text-sm tabular-nums disabled:opacity-25 ${on ? "bg-neon-blue border-neon-blue text-slate-950 font-extrabold" : "border-white/10 bg-base-950/60"}`}
+                style={busyDay(d) && !on ? { boxShadow: "inset 0 -3px 0 #36d399" } : undefined}
+              >
+                {(i === 0 || d.endsWith("-01")) && <span className="block text-[9px] opacity-70">{new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })}</span>}
+                {Number(d.slice(8))}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 mt-2 text-xs">
+          <span className="text-slate-500">Quick picks:</span>
+          {DOW.map((d, i) => (
+            <button key={d} type="button" className={ghost} onClick={() => set({ dates: [...new Set([...modal.dates, ...all.filter((x) => x >= today && dowIndex(x) === i)])].sort() })}>
+              Every {d}
+            </button>
+          ))}
+          <button type="button" className={ghost} onClick={() => set({ dates: [] })}>
+            Clear
+          </button>
+        </div>
+        <p className={`${hint} mt-1`}>Green line = something&apos;s already planned that day.</p>
+      </div>
+      <div>
+        <span className={label}>Start time</span>
+        <TimePicker value={modal.startMinutes} usual={streamer?.startMinutes} onChange={(m) => set({ startMinutes: m })} />
+      </div>
+      <div>
+        <span className={label}>Game or category</span>
+        <GameField id="sm-game" value={modal.game} games={data.games} onChange={(v) => set({ game: v })} />
+      </div>
+      <div>
+        <label className={label} htmlFor="sm-title">
+          Title
+        </label>
+        <input id="sm-title" className={field} value={modal.title} maxLength={100} onChange={(e) => set({ title: e.target.value })} />
+      </div>
+      <div>
+        <span className={label}>Length</span>
+        <LengthPicker value={modal.durationMin} onChange={(m) => set({ durationMin: m })} />
+      </div>
+      <label className="flex items-center gap-2 text-sm text-slate-300">
+        <ToggleSwitch size="sm" enabled={modal.weekly} onChange={(v) => set({ weekly: v })} />
+        Keep repeating these days every week
+      </label>
+      <button type="button" className={`${btn} w-full`} onClick={onSave} disabled={!n || busy}>
+        {busy ? "Adding…" : n ? `Add ${n} stream${n === 1 ? "" : "s"}` : "Pick at least one day"}
+      </button>
+    </Dialog>
+  );
+}
+
+// ---------- 🕘 Recent Streams ----------
+function RecentTab({
+  data,
+  today,
+  who,
+  setWho,
+  onSameNext,
+  onPickDays,
+}: {
+  data: StreamScheduleData;
+  today: string;
+  who: string;
+  setWho: (v: string) => void;
+  onSameNext: (r: ScheduleRecentRow, date: string) => void;
+  onPickDays: (r: ScheduleRecentRow) => void;
+}) {
+  const list = data.recent.filter((r) => who === "all" || r.streamerId === who);
+  return (
+    <NeonCard>
+      <p className="font-medium">Recent streams</p>
+      <p className={`${hint} mb-3`}>Streams planned lately. Doing the same thing again? Add it back in one tap.</p>
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        <button type="button" className={chip(who === "all")} aria-pressed={who === "all"} onClick={() => setWho("all")}>
+          Everyone
+        </button>
+        {data.streamers.map((s) => (
+          <button key={s.id} type="button" className={chip(who === s.id)} aria-pressed={who === s.id} onClick={() => setWho(s.id)}>
+            <Avatar s={s} small />
+            {s.name}
+          </button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-400">Nothing yet. Streams you plan show up here so you can add them again.</div>
+      ) : (
+        <div className="space-y-2">
+          {list.map((r) => {
+            const s = data.streamers.find((x) => x.id === r.streamerId);
+            if (!s) return null;
+            // The same weekday, a week later (and never in the past).
+            let next = addDaysIso(r.lastDate, 7);
+            while (next < today) next = addDaysIso(next, 7);
+            return (
+              <div key={r.id} className="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto] gap-3 items-center rounded-xl border border-white/10 bg-base-950/50 p-3">
+                <Avatar s={s} />
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">
+                    {r.game || "Stream"} <span className="font-normal text-slate-500">· {s.name}</span>
+                  </p>
+                  {r.title && <p className="text-sm truncate">{r.title}</p>}
+                  <p className={hint}>
+                    Last planned {niceDay(r.lastDate, true)} · {formatTimeOfDay(r.startMinutes)} · {hours(r.durationMin)}
+                  </p>
+                </div>
+                <div className="col-span-2 sm:col-span-1 flex flex-wrap gap-2 sm:justify-end">
+                  <button type="button" className={btn} onClick={() => onSameNext(r, next)}>
+                    Same time {niceDay(next)}
+                  </button>
+                  <button type="button" className={ghost} onClick={() => onPickDays(r)}>
+                    Pick days…
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </NeonCard>
+  );
+}
+
+// ---------- ⚙ Post settings ----------
+function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; data: StreamScheduleData; onSaved: () => Promise<unknown>; setNote: (n: string | null) => void }) {
+  const c = data.config;
+  const [msg, setMsg] = useState<string | null>(null);
+  async function save(patch: Record<string, unknown>) {
+    setMsg("Saving…");
+    try {
+      const r = await api.saveStreamExtras(guildId, patch);
+      setNote(r.scheduleNote);
+      setMsg("Saved.");
+      await onSaved();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Couldn't save it.");
+    }
+  }
+  const count = data.slots.length;
+  return (
+    <div className="space-y-4 max-w-3xl">
+      <NeonCard>
+        <p className="font-medium mb-1">Where the schedule posts</p>
+        <p className={`${hint} mb-3`}>One post per week that keeps itself up to date. Every time shows in each viewer&apos;s own time zone.</p>
+        <label className={label}>Schedule channel</label>
+        <ChannelSelect guildId={guildId} value={c.scheduleChannelId} onChange={(id) => save({ scheduleChannelId: id || null })} kind="text" />
+        <div className="grid sm:grid-cols-2 gap-4 mt-4">
+          <div className="min-w-0">
+            <label className={label}>Your time zone</label>
+            <select className={field} value={c.scheduleTimezone} onChange={(e) => save({ scheduleTimezone: e.target.value })}>
+              {[...new Set([c.scheduleTimezone, ...COMMON_TIMEZONES])].map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+            <p className={`${hint} mt-1`}>The times you pick are in this zone.</p>
+          </div>
+          <div className="min-w-0">
+            <label className={label}>Discord events</label>
+            <label className="flex items-center gap-3 min-h-[42px] text-sm text-slate-300">
+              <ToggleSwitch enabled={c.scheduleCreateEvents} onChange={(v) => save({ scheduleCreateEvents: v })} />
+              Make a Discord event for each stream
+            </label>
+          </div>
+        </div>
+        <div className="mt-4 pt-4 border-t border-white/5">
+          <p className="text-sm font-medium mb-2">Weeks shown in the channel</p>
+          <div className="flex flex-wrap gap-2">
+            {SCHEDULE_WEEKS_AHEAD.map((o) => (
+              <button key={o.value} type="button" className={chip(c.scheduleWeeksAhead === o.value)} aria-pressed={c.scheduleWeeksAhead === o.value} onClick={() => save({ scheduleWeeksAhead: o.value })}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center gap-3 mt-4">
+          <button
+            type="button"
+            className={ghost}
+            onClick={async () => {
+              setMsg("Updating…");
+              try {
+                const r = await api.refreshStreamSchedule(guildId);
+                setNote(r.note);
+                setMsg("Updated.");
+              } catch (e) {
+                setMsg(e instanceof Error ? e.message : "Couldn't update it.");
+              }
+            }}
+          >
+            Update the posts now
+          </button>
+          {msg && <span className={hint}>{msg}</span>}
+        </div>
+      </NeonCard>
+
+      <ModuleMessage
+        guildId={guildId}
+        title="Schedule post"
+        description="The look of each week's post. That week's days are added under its first embed, a section per day."
+        ownerKey="streamExtras:schedulePost"
+        savedEmbedId={c.scheduleEmbedId}
+        onSavedEmbedChange={(id) => save({ scheduleEmbedId: id })}
+        seed={() => designFrom({ title: SCHEDULE_POST_DEFAULTS.title, description: SCHEDULE_POST_DEFAULTS.description, footer: SCHEDULE_POST_DEFAULTS.footer, color: SCHEDULE_POST_DEFAULTS.color })}
+        tokens={[
+          { token: "{when}", description: "This week, Next week, In 2 weeks…" },
+          { token: "{week}", description: "That week's dates, e.g. Mon, Nov 30 – Sun, Dec 6" },
+          { token: "{count}", description: "How many streams that week, e.g. 14 streams" },
+          { token: "{tips}", description: "The time zone and /schedule add tips (only on this week's post)" },
+          { token: "{timezone}", description: "Your server's time zone" },
+        ]}
+        tokenValues={{ "{timezone}": c.scheduleTimezone, "{when}": "This week", "{week}": scheduleWeekLabel(c.scheduleTimezone, false), "{count}": `${count} stream${count === 1 ? "" : "s"}`, "{tips}": SCHEDULE_TIPS }}
+      />
+    </div>
+  );
+}

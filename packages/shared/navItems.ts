@@ -78,6 +78,7 @@ export const NAV_SECTIONS: NavSection[] = [
     description: "Going-live alerts, clips, the schedule, viewer rewards, raids, recaps, game nights, your pre-stream checklist, and your OBS overlays: socials, a money counter and a kill/death counter.",
     items: [
       { href: "/stream-alerts", label: "Going Live", icon: "🔴", moduleKey: "STREAM_ALERTS" },
+      { href: "/stream-schedule", label: "Stream Schedule", icon: "📅", moduleKey: "STREAM_SCHEDULE" },
       { href: "/stream-extras", label: "Stream Extras", icon: "🎬", moduleKey: "STREAM_EXTRAS" },
       { href: "/stream-growth", label: "Stream Growth", icon: "📣", moduleKey: "STREAM_GROWTH" },
       { href: "/chat-commands", label: "Chat Commands", icon: "⌨️" },

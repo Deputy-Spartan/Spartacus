@@ -186,6 +186,7 @@ enum ModuleKey {
   STREAM_EXTRAS
   STREAM_GROWTH
   PRE_STREAM
+  STREAM_SCHEDULE
 }
 
 model GrowthSnapshot {
@@ -3291,6 +3292,7 @@ model StreamExtrasConfig {
   scheduleWeekAhead    Boolean   @default(true) // the post shows next week (Mon-Sun), switching every Monday; false = this week
   scheduleWeeksAhead   Int       @default(1) // one post per week: 0 = this week only ... 4 = a month out
   scheduleMessageIds   Json      @default("[]") // the week posts, top to bottom; the last (bottom) one is the active week
+  scheduleGames        Json      @default("[]") // saved games and categories, newest first (Stream Schedule)
   // Viewer rewards (Twitch chat)
   rewardsEnabled       Boolean   @default(false)
   rewardCoins          Int       @default(10)
@@ -3347,9 +3349,45 @@ model StreamSlot {
   eventAt        DateTime? // the start the Discord event was made for
   remindHourFor  DateTime? // the start the "live in 1 hour" post was sent for
   remindSoonFor  DateTime? // the start the "live in 10 minutes" post was sent for
+  streamerId     String? // the ScheduleStreamer it was planned for (Stream Schedule)
+  skipDates      Json      @default("[]") // YYYY-MM-DD days a repeating stream is skipped
   createdAt      DateTime  @default(now())
 
   @@index([guildId])
+}
+
+// Stream Schedule: a streamer set up once. New streams fill in from here.
+model ScheduleStreamer {
+  id           String   @id @default(cuid())
+  guildId      String
+  name         String
+  color        String   @default("#FF7A1A")
+  userId       String? // their Discord account, if known
+  socials      Json     @default("[]") // [{ type, url, live }]
+  game         String?
+  title        String?
+  startMinutes Int      @default(1200) // usual start, minutes after midnight in the server's zone
+  durationMin  Int      @default(120)
+  createdAt    DateTime @default(now())
+
+  @@index([guildId])
+}
+
+// Stream Schedule › Recent Streams: what was planned lately, to add again in one tap.
+model ScheduleRecent {
+  id           String   @id @default(cuid())
+  guildId      String
+  key          String // streamer + game + title + time, so repeats update one row
+  streamerId   String
+  game         String?
+  title        String?
+  startMinutes Int
+  durationMin  Int
+  lastDate     String // YYYY-MM-DD it was last planned for
+  updatedAt    DateTime @updatedAt
+
+  @@unique([guildId, key])
+  @@index([guildId, updatedAt])
 }
 
 model StreamLink {

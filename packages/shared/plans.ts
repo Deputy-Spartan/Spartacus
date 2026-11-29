@@ -58,6 +58,7 @@ export const MODULE_TIER: Partial<Record<ModuleKey, PlanTier>> = {
   SUGGESTION_ANALYTICS: "pro",
   MEMBER_MILESTONES: "pro",
   STREAM_EXTRAS: "kit",
+  STREAM_SCHEDULE: "kit", // was part of Stream Extras
   STREAM_GROWTH: "kit",
   PRE_STREAM: "kit",
 };
@@ -128,6 +129,7 @@ export const SINGLE_ITEMS: ReadonlyArray<{ product: string; feature: string; tie
   { product: "server-partnerships", feature: "p:partnerships", tier: "pro", name: "Server Partnerships" },
   ...([
     ["stream-extras", "STREAM_EXTRAS", "Stream Extras"], ["stream-growth", "STREAM_GROWTH", "Stream Growth"], ["pre-stream-checklist", "PRE_STREAM", "Pre-Stream Checklist"],
+    ["stream-schedule", "STREAM_SCHEDULE", "Stream Schedule"],
   ] as const).map(([product, key, name]) => ({ product, feature: `m:${key}`, tier: "kit" as const, name })),
   { product: "chat-commands", feature: "cc", tier: "kit", name: "Chat Commands" },
   ...([

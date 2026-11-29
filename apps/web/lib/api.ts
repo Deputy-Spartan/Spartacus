@@ -301,6 +301,47 @@ export interface StreamSlotRow {
   streamTitle?: string | null;
   message?: string | null;
   platforms?: import("@spartacus/shared").SlotPlatform[];
+  streamerId?: string | null;
+  skipDates?: string[];
+}
+// Stream Schedule module
+export interface ScheduleStreamerRow {
+  id: string;
+  name: string;
+  color: string;
+  userId: string | null;
+  socials: import("@spartacus/shared").StreamerSocial[];
+  game: string | null;
+  title: string | null;
+  startMinutes: number;
+  durationMin: number;
+}
+export interface ScheduleRecentRow {
+  id: string;
+  streamerId: string;
+  game: string | null;
+  title: string | null;
+  startMinutes: number;
+  durationMin: number;
+  lastDate: string;
+}
+export interface StreamScheduleData {
+  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null };
+  streamers: ScheduleStreamerRow[];
+  slots: StreamSlotRow[];
+  games: string[];
+  recent: ScheduleRecentRow[];
+  goingLive: Array<{ platform: string; name: string; url: string; userId: string | null }>;
+}
+export type ScheduleStreamerInput = Omit<ScheduleStreamerRow, "id">;
+export interface PlanStreamsInput {
+  streamerId: string;
+  dates: string[];
+  startMinutes: number;
+  durationMin: number;
+  game: string | null;
+  title: string | null;
+  weekly: boolean;
 }
 export interface StreamClipRow {
   id: string;
@@ -2513,6 +2554,20 @@ export const api = {
     request<CommandListSettingsRow & { error?: string | null }>(`/guilds/${guildId}/command-list`, { method: "PUT", body: JSON.stringify(body) }),
   postCommandList: (guildId: string) => request<CommandListSettingsRow>(`/guilds/${guildId}/command-list/post`, { method: "POST" }),
   deleteStreamSlot: (guildId: string, id: string) => request<{ note: string | null }>(`/guilds/${guildId}/stream-extras/slots/${id}`, { method: "DELETE" }),
+  getStreamSchedule: (guildId: string) => request<StreamScheduleData>(`/guilds/${guildId}/stream-schedule`),
+  addScheduleStreamer: (guildId: string, body: ScheduleStreamerInput) =>
+    request<{ streamer: ScheduleStreamerRow }>(`/guilds/${guildId}/stream-schedule/streamers`, { method: "POST", body: JSON.stringify(body) }),
+  updateScheduleStreamer: (guildId: string, id: string, body: ScheduleStreamerInput) =>
+    request<{ streamer: ScheduleStreamerRow; note: string | null }>(`/guilds/${guildId}/stream-schedule/streamers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteScheduleStreamer: (guildId: string, id: string) => request<{ note: string | null }>(`/guilds/${guildId}/stream-schedule/streamers/${id}`, { method: "DELETE" }),
+  planStreams: (guildId: string, body: PlanStreamsInput) =>
+    request<{ added: number; note: string | null }>(`/guilds/${guildId}/stream-schedule/streams`, { method: "POST", body: JSON.stringify(body) }),
+  updatePlannedStream: (guildId: string, id: string, body: Partial<PlanStreamsInput> & { date?: string }) =>
+    request<{ note: string | null }>(`/guilds/${guildId}/stream-schedule/streams/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  skipPlannedStream: (guildId: string, id: string, date: string) =>
+    request<{ note: string | null }>(`/guilds/${guildId}/stream-schedule/streams/${id}/skip`, { method: "POST", body: JSON.stringify({ date }) }),
+  setScheduleGames: (guildId: string, games: string[]) =>
+    request<{ games: string[] }>(`/guilds/${guildId}/stream-schedule/games`, { method: "PUT", body: JSON.stringify({ games }) }),
   refreshStreamSchedule: (guildId: string) => request<{ ok: boolean; note: string | null }>(`/guilds/${guildId}/stream-extras/refresh-schedule`, { method: "POST" }),
   postClipOfTheWeek: (guildId: string) => request<{ ok: boolean }>(`/guilds/${guildId}/stream-extras/clip-of-the-week`, { method: "POST" }),
   deleteStreamLink: (guildId: string, id: string) => request(`/guilds/${guildId}/stream-extras/links/${id}`, { method: "DELETE" }),

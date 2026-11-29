@@ -48,7 +48,7 @@ function parseDate(input: string): string | null {
 // /schedule: the stream schedule. Anyone can look; staff and streamers
 // (linked on the dashboard, or holding the streamer role) can add their own.
 const command: CommandModule = {
-  moduleKey: "STREAM_EXTRAS",
+  moduleKey: "STREAM_SCHEDULE",
   data: new SlashCommandBuilder()
     .setName("schedule")
     .setDescription("The stream schedule")

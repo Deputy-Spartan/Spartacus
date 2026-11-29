@@ -574,12 +574,10 @@ SEEDERS["/stream-alerts"] = async ({ client, guild, channel, roles }) => {
   if (!result.ok) throw new Error(result.error ?? "The test alert didn't post.");
 };
 
-// A posted schedule with two sample streams, clips and rewards switched on.
-SEEDERS["/stream-extras"] = async ({ client, guild, channel, sibling }) => {
+// Clips and viewer rewards switched on.
+SEEDERS["/stream-extras"] = async ({ guild, channel, sibling }) => {
   const clips = sibling("stream-clips") ?? channel;
   const data = {
-    scheduleChannelId: channel.id,
-    scheduleTimezone: "America/New_York",
     clipsEnabled: true,
     clipsChannelId: clips.id,
     rewardsEnabled: true,
@@ -588,12 +586,23 @@ SEEDERS["/stream-extras"] = async ({ client, guild, channel, sibling }) => {
     rewardIntervalMin: 5,
     rewardDailyCoinCap: 200,
   };
+  await prisma.streamExtrasConfig.upsert({ where: { guildId: guild.id }, create: { guildId: guild.id, ...data }, update: data });
+};
+
+// A posted schedule with a test streamer and two weekly streams.
+SEEDERS["/stream-schedule"] = async ({ client, guild, channel }) => {
+  const data = { scheduleChannelId: channel.id, scheduleTimezone: "America/New_York" };
   await prisma.streamExtrasConfig.upsert({ where: { guildId: guild.id }, create: { guildId: guild.id, ...data }, update: { ...data, scheduleMessageId: null, scheduleHash: null } });
   if (!(await prisma.streamSlot.count({ where: { guildId: guild.id } }))) {
+    const socials = [{ type: "twitch", url: "https://twitch.tv/teststreamer", live: true }];
+    const streamer = await prisma.scheduleStreamer.create({
+      data: { guildId: guild.id, name: "Test Streamer", socials, game: "Rainbow Six Siege", title: "Ranked grind", startMinutes: 19 * 60, durationMin: 180 },
+    });
+    const platforms = [{ platform: "twitch", link: "https://twitch.tv/teststreamer", category: null }];
     await prisma.streamSlot.createMany({
       data: [
-        { guildId: guild.id, streamer: "Test Streamer", title: "Ranked grind", dayOfWeek: 5, startMinutes: 19 * 60, durationMin: 180 },
-        { guildId: guild.id, streamer: "Test Streamer", title: "Viewer games", dayOfWeek: 6, startMinutes: 15 * 60, durationMin: 120 },
+        { guildId: guild.id, streamerId: streamer.id, streamer: "Test Streamer", title: "Rainbow Six Siege", streamTitle: "Ranked grind", platforms, dayOfWeek: 5, startMinutes: 19 * 60, durationMin: 180 },
+        { guildId: guild.id, streamerId: streamer.id, streamer: "Test Streamer", title: "Viewer games", platforms, dayOfWeek: 6, startMinutes: 15 * 60, durationMin: 120 },
       ],
     });
   }

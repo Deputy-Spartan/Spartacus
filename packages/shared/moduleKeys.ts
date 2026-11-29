@@ -65,6 +65,7 @@ export const MODULE_KEYS = [
   "STREAM_EXTRAS",
   "STREAM_GROWTH",
   "PRE_STREAM",
+  "STREAM_SCHEDULE",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -136,6 +137,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   STREAM_EXTRAS: "Stream Extras",
   STREAM_GROWTH: "Stream Growth",
   PRE_STREAM: "Pre-Stream Checklist",
+  STREAM_SCHEDULE: "Stream Schedule",
 };
 
 export const SIGNUP_ROLES = [

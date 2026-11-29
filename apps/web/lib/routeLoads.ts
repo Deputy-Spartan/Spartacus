@@ -48,6 +48,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/sticky-messages": ["getStickyMessages"],
   "/stream-alerts": ["getStreamSubscriptions"],
   "/stream-extras": ["getStreamExtras"],
+  "/stream-schedule": ["getStreamSchedule"],
   "/pre-stream": ["getStreamGrowth"],
   "/overlays/socials": ["getSocialsOverlay"],
   "/overlays/money": ["getMoneyCounter"],

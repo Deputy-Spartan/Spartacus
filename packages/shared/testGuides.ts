@@ -218,13 +218,20 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
       "To try real live checks, add your own Twitch channel on the dashboard.",
     ],
   },
-  "/stream-extras": {
-    prepared: `The schedule is posted here (in New York time) with two sample streams, clips go to #stream-clips, and viewer rewards are on at 10 coins and 10 XP every 5 minutes. Members with the ${TEST_ROLES.tester} role can add to the schedule and link a channel.`,
+  "/stream-schedule": {
+    prepared: `The schedule is posted here (in New York time) with a Test Streamer and two weekly streams. Members with the ${TEST_ROLES.tester} role can add to it with /schedule add.`,
     tryIt: [
-      "Look at the pinned schedule above, then run /schedule view.",
-      "Run /schedule add with a day and time to add your own, and check the message updates.",
-      "Run /schedule remove with the same day and time to take it off.",
-      "Turn on Discord events on the dashboard's Schedule tab and see an event appear under Events.",
+      "On the dashboard's Stream Schedule page, open Weekly Planner, pick Test Streamer and tap ＋ on a day. Press Add and check the post above updates.",
+      "Tap Add several days, pick a few days across the month, and add them.",
+      "Tap a stream, turn on Repeat every week, and save. Then tap it in a later week and use Skip just this day.",
+      "On Streamers, edit Test Streamer, add a Kick social with Live on, and check the post shows the new link.",
+      "On Recent Streams, tap Same time to add one again.",
+      "Run /schedule add in Discord and check it shows on the planner too.",
+    ],
+  },
+  "/stream-extras": {
+    prepared: `Clips go to #stream-clips, and viewer rewards are on at 10 coins and 10 XP every 5 minutes. Members with the ${TEST_ROLES.tester} role can link a channel.`,
+    tryIt: [
       "Run /mystream link with a Twitch channel, then check Going Live to see it listed.",
       "Run /link twitch and read the steps. The code only confirms in a live Twitch chat.",
       "Add a real Twitch streamer on Going Live to see clips with a 🔥 vote button in #stream-clips.",

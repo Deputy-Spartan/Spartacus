@@ -193,7 +193,7 @@ export async function scheduleTick(client: Client) {
   const configs = await prisma.streamExtrasConfig.findMany({ where: { OR: [{ scheduleChannelId: { not: null } }, { scheduleCreateEvents: true }] } });
   for (const config of configs) {
     try {
-      if (!(await isModuleEnabled(config.guildId, "STREAM_EXTRAS"))) continue;
+      if (!(await isModuleEnabled(config.guildId, "STREAM_SCHEDULE"))) continue;
       const tz = isValidTimezone(config.scheduleTimezone) ? config.scheduleTimezone : "UTC";
       const removed = await dropFinished(client, config.guildId, tz);
       if (config.scheduleChannelId) await refreshSchedule(client, config.guildId, removed);

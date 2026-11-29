@@ -177,7 +177,10 @@ export interface RepeatSlot {
   dayOfWeek: number;
   startMinutes: number;
   startDate?: string | null;
+  skipDates?: unknown; // YYYY-MM-DD days a repeating stream is skipped
 }
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 // The instant a wall-clock time on a date (in the zone) happens.
 function wallInstant(tz: string, y: number, mo: number, d: number, minutes: number): number {
@@ -194,6 +197,10 @@ function onDay(slot: RepeatSlot, y: number, mo: number, d: number): boolean {
   const anchor = slot.startDate && cleanScheduleDate(slot.startDate) ? slot.startDate.match(DATE_RE)! : null;
   const anchorMs = anchor ? Date.UTC(+anchor[1], +anchor[2] - 1, +anchor[3]) : null;
   if (anchorMs !== null && day.getTime() < anchorMs) return false;
+  if (Array.isArray(slot.skipDates) && slot.skipDates.length) {
+    const key = `${day.getUTCFullYear()}-${pad2(day.getUTCMonth() + 1)}-${pad2(day.getUTCDate())}`;
+    if (slot.skipDates.includes(key)) return false;
+  }
   switch (repeat) {
     case "ONCE":
       return anchorMs !== null && day.getTime() === anchorMs;
@@ -217,6 +224,25 @@ function onDay(slot: RepeatSlot, y: number, mo: number, d: number): boolean {
     default:
       return dow === slot.dayOfWeek;
   }
+}
+
+/** Does this stream happen on this YYYY-MM-DD day (in the server's time zone)? */
+export function occursOn(slot: RepeatSlot, date: string): boolean {
+  const m = date.match(DATE_RE);
+  return !!m && onDay(slot, +m[1], +m[2] - 1, +m[3]);
+}
+
+/** Today's YYYY-MM-DD in a time zone. */
+export function todayIn(timeZone: string, now = new Date()): string {
+  const tz = isValidTimezone(timeZone) ? timeZone : "UTC";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** A YYYY-MM-DD day moved by n days. */
+export function addDaysIso(date: string, n: number): string {
+  const m = date.match(DATE_RE)!;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n));
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
 // The next start of a scheduled stream at or after `from` (a stream that

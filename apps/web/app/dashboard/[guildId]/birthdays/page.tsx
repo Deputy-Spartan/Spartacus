@@ -24,7 +24,7 @@ export default function BirthdaysPage({ params }: { params: { guildId: string } 
   const configRef = useRef(config);
   configRef.current = config;
   const [birthdays, setBirthdays] = useState<BirthdayRow[]>([]);
-  const { displayName } = useMemberNames(params.guildId, birthdays.map((b) => b.userId));
+  const { displayName, user } = useMemberNames(params.guildId, birthdays.map((b) => b.userId));
 
   function refresh() {
     api.getBirthdayConfig(params.guildId).then(setConfig);
@@ -117,7 +117,7 @@ export default function BirthdaysPage({ params }: { params: { guildId: string } 
               {birthdays.map((b) => (
                 <div key={b.id} className="flex items-center justify-between py-2 text-sm">
                   <span>
-                    {displayName(b.userId)} — {MONTHS[b.month - 1]} {b.day}
+                    {user(b.userId)} — {MONTHS[b.month - 1]} {b.day}
                   </span>
                   <button onClick={() => remove(b.userId)} className="text-slate-500 hover:text-rose-400 text-xs">
                     Remove

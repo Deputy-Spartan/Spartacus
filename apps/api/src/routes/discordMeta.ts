@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getGuildChannels, getGuildEmojis, getGuildMember, getGuildRoles } from "../lib/discordRest";
+import { getGuildChannels, getGuildEmojis, getGuildMember, getGuildRoles, searchGuildMembers } from "../lib/discordRest";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 
@@ -70,6 +70,16 @@ router.get("/guilds/:guildId/discord/emojis", requireAuth, requireGuildPermissio
 // Batched member lookup for leaderboard-style lists — takes a comma-separated
 // ?ids= list (capped at 50 per request) so callers don't need to page the
 // full member list to resolve a handful of user ids to display names.
+// Find members by name, for "which Discord account" pickers.
+router.get("/guilds/:guildId/discord/members/search", requireAuth, requireGuildPermission, async (req, res) => {
+  const q = String(req.query.q ?? "");
+  if (/^\d{15,25}$/.test(q.trim())) {
+    const m = await getGuildMember(req.params.guildId, q.trim());
+    return res.json(m ? [m] : []);
+  }
+  res.json(await searchGuildMembers(req.params.guildId, q, 10));
+});
+
 router.get("/guilds/:guildId/discord/members", requireAuth, requireGuildPermission, async (req, res) => {
   const ids = String(req.query.ids ?? "")
     .split(",")

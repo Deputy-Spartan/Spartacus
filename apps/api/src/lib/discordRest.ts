@@ -391,12 +391,28 @@ export async function getGuildMember(guildId: string, userId: string): Promise<D
 
   let data: DiscordMemberInfo | null = null;
   if (res.ok) {
-    const member = (await res.json()) as { nick: string | null; user: { id: string; username: string; avatar: string | null } };
-    data = { id: member.user.id, username: member.user.username, nickname: member.nick, avatar: member.user.avatar };
+    data = memberInfo((await res.json()) as RawMember);
   }
 
   memberCache.set(cacheKey, { data, expires: Date.now() + CACHE_TTL_MS });
   return data;
+}
+
+type RawMember = { nick: string | null; user: { id: string; username: string; global_name?: string | null; avatar: string | null } };
+// The name people see in the server: nickname, else their Discord display name.
+const memberInfo = (m: RawMember): DiscordMemberInfo => ({ id: m.user.id, username: m.user.username, nickname: m.nick ?? m.user.global_name ?? null, avatar: m.user.avatar });
+
+// Members whose name starts with the search (username, display name or nickname).
+export async function searchGuildMembers(guildId: string, query: string, limit = 10): Promise<DiscordMemberInfo[]> {
+  const q = query.trim().slice(0, 100);
+  if (!q) return [];
+  const res = await fetch(`${DISCORD_API}/guilds/${guildId}/members/search?query=${encodeURIComponent(q)}&limit=${Math.max(1, Math.min(25, limit))}`, {
+    headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+  });
+  if (!res.ok) return [];
+  const rows = ((await res.json()) as RawMember[]).map(memberInfo);
+  for (const r of rows) memberCache.set(`${guildId}:${r.id}`, { data: r, expires: Date.now() + CACHE_TTL_MS });
+  return rows;
 }
 
 export async function setChannelSlowmode(channelId: string, seconds: number): Promise<{ error?: string }> {

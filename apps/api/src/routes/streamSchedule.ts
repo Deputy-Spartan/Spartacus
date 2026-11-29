@@ -25,6 +25,7 @@ import {
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
+import { searchGuildMembers } from "../lib/discordRest";
 import { lastScheduleNote, refreshScheduleSoon } from "../lib/scheduleRefresh";
 import { buildSchedulePage, loadSchedule } from "./publicSchedule";
 
@@ -121,6 +122,31 @@ async function adoptOldSlots(guildId: string) {
   await saveGames(guildId, slots.map((s) => s.title).reverse());
 }
 
+// A streamer with no Discord account picked gets one when exactly one member
+// has the same name (username, display name or nickname), so their real
+// avatar shows. Each name is only looked up once per server start.
+const triedNames = new Set<string>();
+const sameName = (a: string, b: string | null | undefined) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+async function linkStreamersToDiscord(guildId: string, streamers: Array<{ id: string; name: string; userId: string | null }>) {
+  const subs = await prisma.streamSubscription.findMany({ where: { guildId, discordUserId: { not: null } }, select: { channelName: true, displayName: true, discordUserId: true } });
+  for (const s of streamers) {
+    if (s.userId) continue;
+    const key = `${guildId}:${s.name.toLowerCase()}`;
+    if (triedNames.has(key)) continue;
+    triedNames.add(key);
+    // A Going Live streamer with the same name already knows their account.
+    let found = subs.find((x) => sameName(s.name, x.displayName) || sameName(s.name, x.channelName.replace(/^@/, "")))?.discordUserId ?? null;
+    if (!found) {
+      const hits = (await searchGuildMembers(guildId, s.name, 10).catch(() => [])).filter((m) => sameName(s.name, m.username) || sameName(s.name, m.nickname));
+      if (hits.length === 1) found = hits[0].id;
+    }
+    if (found) {
+      await prisma.scheduleStreamer.update({ where: { id: s.id }, data: { userId: found } }).catch(() => null);
+      s.userId = found;
+    }
+  }
+}
+
 router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermission, async (req, res) => {
   const guildId = req.params.guildId;
   await adoptOldSlots(guildId);
@@ -131,6 +157,7 @@ router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermissi
     prisma.scheduleRecent.findMany({ where: { guildId }, orderBy: { updatedAt: "desc" }, take: 40 }),
     prisma.streamSubscription.findMany({ where: { guildId }, select: { platform: true, channelName: true, displayName: true, discordUserId: true }, take: 200 }),
   ]);
+  await linkStreamersToDiscord(guildId, streamers);
   res.json({
     config: {
       scheduleChannelId: config?.scheduleChannelId ?? null,

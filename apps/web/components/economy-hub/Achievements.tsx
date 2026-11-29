@@ -169,7 +169,7 @@ export default function AchievementsPage({ params }: { params: { guildId: string
   const [rows, setRows] = useState<AchievementRow[] | null>(null);
   const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
   const [channels, setChannels] = useState<DiscordChannelOption[]>([]);
-  const { displayName } = useMemberNames(params.guildId, (rows ?? []).map((r) => r.userId));
+  const { displayName, user } = useMemberNames(params.guildId, (rows ?? []).map((r) => r.userId));
 
   useEffect(() => {
     api.getAchievements(params.guildId).then(setRows);
@@ -209,7 +209,7 @@ export default function AchievementsPage({ params }: { params: { guildId: string
           {rows?.map((r) => (
             <div key={r.id} className="flex items-center justify-between py-2.5 text-sm gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-slate-300 truncate">{displayName(r.userId)}</p>
+                <p className="text-slate-300 truncate">{user(r.userId)}</p>
                 <p className="text-xs text-slate-600 truncate">{channelLabel(r.channelId)}</p>
               </div>
               <span className="text-neon-blue shrink-0">{labelFor(r.type)}</span>

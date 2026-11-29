@@ -22,6 +22,8 @@ import {
   type StreamerSocial,
 } from "@spartacus/shared";
 import { NeonCard } from "../ui/NeonCard";
+import { MemberAvatar } from "../ui/DiscordUser";
+import { MemberPicker } from "../ui/MemberPicker";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { SOCIAL_LOGO_PATHS } from "../../lib/socialLogos";
@@ -376,12 +378,9 @@ function daysBetween(a: string, b: string) {
 }
 
 // ---------- shared bits ----------
-function Avatar({ s, small = false }: { s: { name: string; color: string }; small?: boolean }) {
-  return (
-    <span className={`${small ? "w-5 h-5 text-[10px]" : "w-9 h-9 text-sm"} rounded-full grid place-items-center font-extrabold text-slate-950 shrink-0`} style={{ background: s.color }}>
-      {s.name.trim()[0]?.toUpperCase() ?? "?"}
-    </span>
-  );
+// Their Discord avatar (with their planner color as a ring), or the first letter if no account is linked.
+function Avatar({ s, small = false }: { s: { name: string; color: string; userId?: string | null }; small?: boolean }) {
+  return <MemberAvatar userId={s.userId} name={s.name} color={s.color} size={small ? "sm" : "lg"} ring />;
 }
 // The platform's real logo on its brand color, like an app icon.
 const LIGHT_BRANDS = new Set(["kick", "snapchat"]); // these get a dark logo
@@ -686,6 +685,11 @@ function StreamerDialog({
           Name
         </label>
         <input id="ss-name" className={field} value={d.name} maxLength={60} placeholder="e.g. Deputy Spartan" onChange={(e) => set({ name: e.target.value })} />
+      </div>
+      <div>
+        <span className={label}>Their Discord account</span>
+        <MemberPicker value={d.userId} onChange={(userId) => set({ userId })} suggest={d.name} placeholder="Type their Discord name…" />
+        <p className="mt-1.5 text-xs text-slate-500">Shows their Discord picture on the planner and schedule. Optional.</p>
       </div>
       <div>
         <span className={label}>Color on the planner</span>

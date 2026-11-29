@@ -45,7 +45,7 @@ export default function HoneypotPage({ params }: { params: { guildId: string } }
   const [message, setMessage] = useState<DesignedMessage | null>(null);
   const [stats, setStats] = useState<HoneypotStatsRow | null>(null);
   const [messageError, setMessageError] = useState<string | null>(null);
-  const { displayName } = useMemberNames(guildId, stats?.recent.map((r) => r.userId) ?? []);
+  const { displayName, user } = useMemberNames(guildId, stats?.recent.map((r) => r.userId) ?? []);
 
   useEffect(() => {
     api.getHoneypot(guildId).then((c) => {
@@ -264,7 +264,7 @@ export default function HoneypotPage({ params }: { params: { guildId: string } }
               <div className="divide-y divide-white/5">
                 {stats.recent.map((r) => (
                   <div key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span className="truncate">{displayName(r.userId)}</span>
+                    <span className="truncate">{user(r.userId)}</span>
                     <span className="text-xs text-slate-500 shrink-0">
                       {HONEYPOT_ACTION_INFO[r.action as keyof typeof HONEYPOT_ACTION_INFO]?.past ?? r.action} · {new Date(r.createdAt).toLocaleString()}
                     </span>

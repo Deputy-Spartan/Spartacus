@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../../../../components/ui/DiscordUser";
 import { useEffect, useMemo, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
@@ -525,7 +526,7 @@ function HistoryTab({ guildId }: { guildId: string }) {
               <span className={ACTION[r.action].tone}>
                 {ACTION[r.action].icon} {ACTION[r.action].text}
               </span>{" "}
-              <b>{r.roleName}</b> {r.action === "GIVE" ? "to" : "from"} <b>{r.username}</b>
+              <b>{r.roleName}</b> {r.action === "GIVE" ? "to" : "from"} <b><DiscordUser userId={r.userId} fallback={r.username} size="xs" /></b>
               <span className="block text-xs text-slate-500">
                 {SOURCE[r.source]}
                 {r.byName ? ` · by ${r.byName}` : ""}

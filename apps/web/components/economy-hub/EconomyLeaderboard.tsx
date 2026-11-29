@@ -11,7 +11,7 @@ export default function EconomyLeaderboardPage({ params }: { params: { guildId: 
   const embedded = useEmbedded();
   const [config, setConfig] = useState<EconomyConfig | null>(null);
   const [rows, setRows] = useState<EconomyBalanceRow[]>([]);
-  const { displayName } = useMemberNames(params.guildId, rows.map((r) => r.userId));
+  const { displayName, user } = useMemberNames(params.guildId, rows.map((r) => r.userId));
 
   useEffect(() => {
     api.getEconomyConfig(params.guildId).then(setConfig);
@@ -65,7 +65,7 @@ export default function EconomyLeaderboardPage({ params }: { params: { guildId: 
             {rows.map((row, i) => (
               <div key={row.userId} className="flex items-center justify-between py-2.5 text-sm">
                 <span>
-                  #{i + 1} — {displayName(row.userId)}
+                  #{i + 1} — {user(row.userId)}
                 </span>
                 <span className="text-neon-blue font-medium">
                   {config?.currencyIcon} {row.balance.toLocaleString()}

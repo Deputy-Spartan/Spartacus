@@ -478,7 +478,7 @@ function TicketsTab({ guildId }: { guildId: string }) {
   const [view, setView] = useState<SupportTicketStatus | "ALL">("OPEN");
   const [rows, setRows] = useState<SupportTicketRow[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { displayName } = useMemberNames(guildId, rows.flatMap((r) => [r.userId, r.claimedById].filter(Boolean) as string[]));
+  const { displayName, user } = useMemberNames(guildId, rows.flatMap((r) => [r.userId, r.claimedById].filter(Boolean) as string[]));
 
   function refresh() {
     api.getSupportTickets(guildId, view === "ALL" ? undefined : view).then(setRows);
@@ -538,13 +538,13 @@ function TicketsTab({ guildId }: { guildId: string }) {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
-                    <span className="font-medium truncate">{displayName(t.userId)}</span>
+                    <span className="font-medium truncate">{user(t.userId)}</span>
                     {t.flow && <span className="text-xs text-slate-500 truncate">· {t.flow.label}</span>}
                     <StatusPill status={t.status} />
                   </div>
                   <p className="text-xs text-slate-500">
                     {timeAgo(t.createdAt)}
-                    {t.claimedById ? ` · claimed by ${displayName(t.claimedById)}` : ""}
+                    {t.claimedById ? <> · claimed by {user(t.claimedById, { size: "xs" })}</> : ""}
                     {t.transcript.length > 0 ? ` · ${t.transcript.length} message(s)` : ""}
                   </p>
                 </div>
@@ -586,7 +586,7 @@ function TicketsTab({ guildId }: { guildId: string }) {
                           {entry.from !== "system" && (
                             <div className="flex items-center justify-between mb-0.5">
                               <span className={entry.from === "staff" ? "text-neon-blue font-medium" : "text-slate-300 font-medium"}>
-                                {entry.from === "staff" ? "Staff" : displayName(t.userId)}
+                                {entry.from === "staff" ? "Staff" : user(t.userId, { size: "xs" })}
                               </span>
                               <span className="text-slate-600">{new Date(entry.at).toLocaleString()}</span>
                             </div>

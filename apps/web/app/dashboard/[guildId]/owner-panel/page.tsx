@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../../../../components/ui/DiscordUser";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
@@ -305,7 +306,7 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
                 {requests.map((r) => (
                   <div key={r.id} className="flex items-start justify-between py-2.5 text-sm gap-3">
                     <div className="min-w-0">
-                      <p className="truncate">{r.username}</p>
+                      <p className="truncate"><DiscordUser userId={r.discordUserId} fallback={r.username} /></p>
                       <p className="text-xs text-slate-600 font-mono">{r.discordUserId}</p>
                       {r.message && (
                         <p className="text-xs text-slate-400 mt-1.5 bg-base-950 border border-white/5 rounded-lg p-2 whitespace-pre-wrap">
@@ -350,7 +351,7 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
               {filteredAccess?.map((a) => (
                 <div key={a.id} className="flex items-center justify-between py-2.5 text-sm gap-3">
                   <div className="min-w-0">
-                    <p className="truncate">{a.username}</p>
+                    <p className="truncate"><DiscordUser userId={a.discordUserId} fallback={a.username} /></p>
                     <p className="text-xs text-slate-600 font-mono">{a.discordUserId}</p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
@@ -431,7 +432,7 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
                     <div className="min-w-0">
                       <span className="text-slate-300">{AUDIT_LABELS[e.action] ?? e.action}</span>{" "}
                       <span className="text-slate-500">
-                        — {e.username} {e.detail ? `(${e.detail})` : ""}
+                        — <DiscordUser userId={e.discordUserId} fallback={e.username} size="xs" /> {e.detail ? `(${e.detail})` : ""}
                       </span>
                     </div>
                     <span className="text-slate-600 shrink-0">{new Date(e.createdAt).toLocaleString()}</span>

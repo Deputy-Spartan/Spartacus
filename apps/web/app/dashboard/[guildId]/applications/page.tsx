@@ -707,7 +707,7 @@ function SubmissionsTab({ guildId }: { guildId: string }) {
   const [counts, setCounts] = useState<ApplicationCounts | null>(null);
   const [rows, setRows] = useState<ApplicationRow[]>([]);
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
-  const { displayName } = useMemberNames(guildId, rows.map((r) => r.userId));
+  const { displayName, user } = useMemberNames(guildId, rows.map((r) => r.userId));
 
   function refresh() {
     api.getApplicationCounts(guildId).then(setCounts);
@@ -751,7 +751,7 @@ function SubmissionsTab({ guildId }: { guildId: string }) {
                 <div key={r.id} className="py-3 text-sm">
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-medium">
-                      {displayName(r.userId)} {type ? `· ${type.emoji ?? ""} ${type.name}` : ""}
+                      {user(r.userId)} {type ? `· ${type.emoji ?? ""} ${type.name}` : ""}
                     </span>
                     <span className="text-xs text-slate-500">{r.status.toLowerCase()}</span>
                   </div>

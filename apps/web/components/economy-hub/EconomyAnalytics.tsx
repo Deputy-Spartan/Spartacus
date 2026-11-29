@@ -30,7 +30,7 @@ export default function EconomyAnalyticsPage({ params }: { params: { guildId: st
   }, [params.guildId, days]);
 
   const icon = config?.currencyIcon ?? "";
-  const { displayName } = useMemberNames(params.guildId, data?.topEarners.map((e) => e.userId) ?? []);
+  const { displayName, user } = useMemberNames(params.guildId, data?.topEarners.map((e) => e.userId) ?? []);
 
   return (
     <div>
@@ -86,7 +86,7 @@ export default function EconomyAnalyticsPage({ params }: { params: { guildId: st
               {data.topEarners.map((e, i) => (
                 <div key={e.userId} className="flex items-center justify-between text-sm">
                   <span>
-                    {i + 1}. {displayName(e.userId)}
+                    {i + 1}. {user(e.userId)}
                   </span>
                   <span className="text-slate-400">
                     {e.totalEarned.toLocaleString()} {icon}

@@ -16,7 +16,7 @@ const STATUS_STYLES: Record<AppealRow["status"], string> = {
 export default function AppealsPage({ params }: { params: { guildId: string } }) {
   const [settings, setSettings] = useState<AppealSettingsRow | null>(null);
   const [rows, setRows] = useState<AppealRow[] | null>(null);
-  const { displayName } = useMemberNames(
+  const { displayName, user } = useMemberNames(
     params.guildId,
     (rows ?? []).flatMap((r) => [r.userId, r.resolvedBy]).filter((id): id is string => !!id)
   );
@@ -64,11 +64,11 @@ export default function AppealsPage({ params }: { params: { guildId: string } })
             <div key={r.id} className="py-3">
               <div className="flex items-center gap-2 mb-1">
                 <span className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${STATUS_STYLES[r.status]}`}>{r.status}</span>
-                <span className="text-sm text-slate-300">{displayName(r.userId)}</span>
+                <span className="text-sm text-slate-300">{user(r.userId)}</span>
                 <span className="text-xs text-slate-600 ml-auto">{new Date(r.createdAt).toLocaleString()}</span>
               </div>
               <p className="text-sm text-slate-400">{r.reason}</p>
-              {r.resolvedBy && <p className="text-xs text-slate-600 mt-1">Resolved by {displayName(r.resolvedBy)}</p>}
+              {r.resolvedBy && <p className="text-xs text-slate-600 mt-1">Resolved by {user(r.resolvedBy)}</p>}
             </div>
           ))}
         </div>

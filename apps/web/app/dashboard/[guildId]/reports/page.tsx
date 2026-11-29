@@ -293,7 +293,7 @@ function SettingsTab({ guildId }: { guildId: string }) {
 }
 
 function Transcript({ guildId, report }: { guildId: string; report: ReportRow }) {
-  const { displayName } = useMemberNames(guildId, report.transcript.map((t) => t.authorId));
+  const { displayName, user } = useMemberNames(guildId, report.transcript.map((t) => t.authorId));
 
   if (report.transcript.length === 0) {
     return <p className="text-xs text-slate-600 mt-2">No messages in the report channel yet.</p>;
@@ -303,7 +303,7 @@ function Transcript({ guildId, report }: { guildId: string; report: ReportRow })
     <div className="mt-2 space-y-2 max-h-72 overflow-y-auto bg-base-950 border border-white/5 rounded-lg p-3">
       {report.transcript.map((t, i) => (
         <div key={i} className="text-xs">
-          <span className="text-neon-blue font-medium">{displayName(t.authorId)}</span>{" "}
+          <span className="text-neon-blue font-medium">{user(t.authorId)}</span>{" "}
           <span className="text-slate-600">{new Date(t.at).toLocaleString()}</span>
           <p className="text-slate-300 mt-0.5 whitespace-pre-wrap break-words">{t.content}</p>
           {t.attachmentUrls.length > 0 && (
@@ -324,7 +324,7 @@ function Transcript({ guildId, report }: { guildId: string; report: ReportRow })
 function ReportsTab({ guildId }: { guildId: string }) {
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const { displayName } = useMemberNames(
+  const { displayName, user } = useMemberNames(
     guildId,
     reports.flatMap((r) => [r.reporterId, r.reportedUserId, ...(r.claimedById ? [r.claimedById] : [])])
   );
@@ -350,13 +350,13 @@ function ReportsTab({ guildId }: { guildId: string }) {
             <div className="flex items-center justify-between gap-2">
               <span>
                 {r.reportNumber ? <span className="text-slate-500">#{r.reportNumber}</span> : null} Reported{" "}
-                <span className="text-neon-blue">{displayName(r.reportedUserId)}</span> by {displayName(r.reporterId)}
+                <span className="text-neon-blue">{user(r.reportedUserId)}</span> by {user(r.reporterId)}
               </span>
               <span className="text-xs text-slate-500 shrink-0">{new Date(r.createdAt).toLocaleString()}</span>
             </div>
             <p className="text-xs text-slate-400 mt-1">{r.reason}</p>
             <p className="text-xs text-slate-600 mt-1">
-              {r.claimedById ? `Claimed by ${displayName(r.claimedById)}` : "Unclaimed"}
+              {r.claimedById ? <>Claimed by {user(r.claimedById, { size: "xs" })}</> : "Unclaimed"}
               {r.closedAt ? ` · Closed ${new Date(r.closedAt).toLocaleString()}` : ""}
               {r.channelId ? (
                 <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../../../../components/ui/DiscordUser";
 import { useEffect, useRef, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
@@ -725,7 +726,7 @@ function ActivityTab({ guildId }: { guildId: string }) {
               <div key={a.id} className="flex items-center justify-between gap-3 px-1 py-2.5 text-sm">
                 <div>
                   <p className="text-white">
-                    {a.username} <span className="text-slate-500 font-mono text-xs">({a.userId})</span>
+                    <DiscordUser userId={a.userId} fallback={a.username} />
                   </p>
                   {a.roleId && <p className="text-xs text-slate-500">granted role {a.roleId}</p>}
                 </div>

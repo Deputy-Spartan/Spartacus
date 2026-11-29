@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../../../../components/ui/DiscordUser";
 import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -550,7 +551,7 @@ function ActivityTab({ guildId, pending }: { guildId: string; pending: number })
               <div key={r.id} className="flex items-center justify-between gap-3 px-1 py-2.5 text-sm">
                 <div className="min-w-0">
                   <p className="text-white truncate">
-                    {r.username} <span className="text-slate-500 font-mono text-xs">({r.userId})</span>
+                    <DiscordUser userId={r.userId} fallback={r.username} />
                   </p>
                   <p className={`text-xs ${RESULT[r.result]?.tone ?? "text-slate-400"}`}>
                     {RESULT[r.result]?.icon} {RESULT[r.result]?.text ?? r.result}

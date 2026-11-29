@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser, MemberAvatar } from "../../../../components/ui/DiscordUser";
 import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useRef, useState } from "react";
 import { GO_LIVE_DEFAULTS, GO_LIVE_ENDED_PLACEHOLDERS, GO_LIVE_PLACEHOLDERS, LIVE_PLATFORMS, buildGoLiveMessage, fillGoLiveExtra, platformInfo, withStreamerOverrides, type LiveInfo, type LivePlatform } from "@spartacus/shared";
@@ -348,7 +349,7 @@ function AddStreamer({ guildId, keys, onAdded, hasChannel }: { guildId: string; 
       <label className={`${label} mt-3`}>Their Discord Account (optional)</label>
       {member ? (
         <div className="flex items-center justify-between rounded-lg border border-white/10 bg-base-950 px-2.5 py-2 text-sm">
-          <span>{member.displayName}</span>
+          <DiscordUser userId={member.id} fallback={member.displayName} />
           <button onClick={() => setMember(null)} className="text-xs text-slate-500 hover:text-rose-400">
             Change
           </button>
@@ -360,7 +361,7 @@ function AddStreamer({ guildId, keys, onAdded, hasChannel }: { guildId: string; 
             <div className="absolute z-20 mt-1 w-full rounded-lg border border-white/10 bg-base-900 shadow-xl max-h-48 overflow-y-auto">
               {results.map((m) => (
                 <button key={m.id} type="button" onClick={() => { setMember(m); setResults([]); }} className="block w-full text-left px-3 py-2 text-sm hover:bg-white/5">
-                  {m.displayName} <span className="text-xs text-slate-500">@{m.username}</span>
+                  <span className="flex items-center gap-2"><MemberAvatar userId={m.id} name={m.displayName} /> {m.displayName} <span className="text-xs text-slate-500">@{m.username}</span></span>
                 </button>
               ))}
             </div>
@@ -793,7 +794,7 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
           <label className={sub2}>Their Discord Account</label>
           {userId ? (
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-base-950 px-2.5 py-2 text-sm">
-              <span>🔗 {userName ?? "Linked"}</span>
+              <DiscordUser userId={userId} fallback={userName ?? "Linked"} />
               <button type="button" onClick={() => { setUserId(null); setUserName(null); }} className="text-xs text-slate-500 hover:text-rose-400">
                 Unlink
               </button>
@@ -805,7 +806,7 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
                 <div className="absolute z-20 mt-1 w-full rounded-lg border border-white/10 bg-base-900 shadow-xl max-h-48 overflow-y-auto">
                   {results.map((m) => (
                     <button key={m.id} type="button" onClick={() => { setUserId(m.id); setUserName(m.displayName); setResults([]); setMemberQ(""); }} className="block w-full text-left px-3 py-2 text-sm hover:bg-white/5">
-                      {m.displayName} <span className="text-xs text-slate-500">@{m.username}</span>
+                      <span className="flex items-center gap-2"><MemberAvatar userId={m.id} name={m.displayName} /> {m.displayName} <span className="text-xs text-slate-500">@{m.username}</span></span>
                     </button>
                   ))}
                 </div>

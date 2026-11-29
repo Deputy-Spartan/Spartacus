@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../../../../components/ui/DiscordUser";
 import { DiscordEnhance } from "../../../../components/ui/DiscordTextBox";
 import { useEffect, useState } from "react";
 import { NeonCard } from "../../../../components/ui/NeonCard";
@@ -576,7 +577,7 @@ function AttendanceView({ events, onBack }: { events: EventRow[]; onBack: () => 
               <tbody>
                 {userIds.map((userId) => (
                   <tr key={userId} className="border-t border-white/5">
-                    <td className="p-2 sticky left-0 bg-base-900 text-slate-300">{`<@${userId}>`}</td>
+                    <td className="p-2 sticky left-0 bg-base-900 text-slate-300"><DiscordUser userId={userId} size="xs" /></td>
                     {past.map((e) => {
                       const signup = e.signups.find((s) => s.userId === userId);
                       return (

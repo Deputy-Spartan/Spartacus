@@ -2638,6 +2638,7 @@ export const api = {
     request<string[]>(`/guilds/${guildId}/pinned-modules/${encodeURIComponent(href)}`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   getDiscordEmojis: (guildId: string) => request<DiscordEmojiOption[]>(`/guilds/${guildId}/discord/emojis`),
   getDiscordRoles: (guildId: string) => request<DiscordRoleOption[]>(`/guilds/${guildId}/discord/roles`),
+  searchDiscordMembers: (guildId: string, q: string) => request<DiscordMemberOption[]>(`/guilds/${guildId}/discord/members/search?q=${encodeURIComponent(q)}`),
   getDiscordMembers: (guildId: string, ids: string[]) =>
     request<DiscordMemberOption[]>(`/guilds/${guildId}/discord/members?ids=${ids.join(",")}`),
 

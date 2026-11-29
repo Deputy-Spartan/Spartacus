@@ -230,7 +230,7 @@ function PollsList({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const rows = allRows ? allRows.filter((r) => (filter === "active" ? !r.closed : r.closed)) : null;
-  const { displayName } = useMemberNames(guildId, rows?.flatMap((r) => [...r.votes.map((v) => v.userId), ...r.writeIns.map((w) => w.userId)]) ?? []);
+  const { displayName, user } = useMemberNames(guildId, rows?.flatMap((r) => [...r.votes.map((v) => v.userId), ...r.writeIns.map((w) => w.userId)]) ?? []);
 
   function refresh() {
     api.getPolls(guildId).then(setAllRows);
@@ -344,7 +344,7 @@ function PollsList({
                       <div className="space-y-1">
                         {p.writeIns.map((w) => (
                           <div key={w.id} className="bg-base-950 border border-white/10 rounded-lg px-3 py-2 text-xs">
-                            <span className="text-neon-blue">{displayName(w.userId)}:</span> {w.text}
+                            <span className="text-neon-blue">{user(w.userId)}:</span> {w.text}
                           </div>
                         ))}
                       </div>

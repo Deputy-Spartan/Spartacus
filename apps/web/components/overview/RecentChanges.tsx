@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../ui/DiscordUser";
 import { useEffect, useMemo, useState } from "react";
 import { NAV_SECTIONS, OWNER_NAV_SECTION, MODULE_LABELS, type ModuleKey } from "@spartacus/shared";
 import { NeonCard } from "../ui/NeonCard";
@@ -91,7 +92,7 @@ export function RecentChanges({ guildId }: { guildId: string }) {
             <div key={e.id} className="flex items-center justify-between py-2.5 text-sm gap-3">
               <div className="min-w-0">
                 <p className="truncate">{describe(e)}</p>
-                <p className="text-xs text-slate-500">{e.username}</p>
+                <p className="text-xs text-slate-500"><DiscordUser userId={e.userId} fallback={e.username} size="xs" /></p>
               </div>
               <span className="text-xs text-slate-500 shrink-0" title={new Date(e.createdAt).toLocaleString()}>
                 {timeAgo(e.createdAt)}

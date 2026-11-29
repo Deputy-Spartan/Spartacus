@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscordUser } from "../ui/DiscordUser";
 import { DiscordEnhance } from "../ui/DiscordTextBox";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -503,7 +504,7 @@ export function CommandLog({ guildId, commands }: { guildId: string; commands: C
           <button key={r.id} type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="block w-full py-2 text-left text-sm">
             <span className="flex flex-wrap items-baseline justify-between gap-2">
               <span>
-                <b className="text-neon-blue">/{r.commandName}</b> <span className="text-slate-400">by {r.userName}</span>
+                <b className="text-neon-blue">/{r.commandName}</b> <span className="text-slate-400">by <DiscordUser userId={r.userId} fallback={r.userName} size="xs" /></span>
               </span>
               <span className="text-xs text-slate-500">
                 {RESULT[r.result] ?? r.result} · {new Date(r.createdAt).toLocaleString()}

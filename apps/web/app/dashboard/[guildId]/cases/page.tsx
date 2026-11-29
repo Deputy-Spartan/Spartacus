@@ -20,7 +20,7 @@ interface CaseRow {
 export default function CasesPage({ params }: { params: { guildId: string } }) {
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [isGuildOwner, setIsGuildOwner] = useState(false);
-  const { displayName } = useMemberNames(params.guildId, cases.flatMap((c) => [c.userId, c.moderatorId]));
+  const { displayName, user } = useMemberNames(params.guildId, cases.flatMap((c) => [c.userId, c.moderatorId]));
   const confirm = useConfirm();
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export default function CasesPage({ params }: { params: { guildId: string } }) {
                 </div>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                {displayName(c.userId)} · by {displayName(c.moderatorId)} {c.reason ? `— ${c.reason}` : ""}
+                {user(c.userId)} · by {user(c.moderatorId)} {c.reason ? `— ${c.reason}` : ""}
               </p>
             </div>
           ))}

@@ -17,11 +17,10 @@ const field = "w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-s
 const hint = "text-xs text-slate-500";
 const button = "text-sm px-3 py-2 rounded-lg border border-white/10 text-slate-300 hover:text-white hover:border-white/30 transition-colors disabled:opacity-50";
 
-type Tab = "live" | "clips" | "schedule" | "rewards";
+type Tab = "live" | "clips" | "rewards";
 const TABS: Array<[Tab, string]> = [
   ["live", "🔴 Live role"],
   ["clips", "🎬 Clips"],
-  ["schedule", "📅 Schedule"],
   ["rewards", "🪙 Viewer rewards"],
 ];
 
@@ -62,7 +61,7 @@ export default function StreamExtrasPage({ params }: { params: { guildId: string
         guildId={guildId}
         moduleKey="STREAM_EXTRAS"
         title="Stream Extras"
-        description="Extras for your streamers: a Live role while they stream, Twitch clips with votes, and rewards for viewers who chat. The stream schedule is its own page now (Stream Schedule)."
+        description="Extras for your streamers: a Live role while they stream, Twitch clips with votes, and rewards for viewers who chat."
       />
       <div className="flex flex-wrap items-center gap-2 mb-5">
         {TABS.map(([k, l]) => (
@@ -80,15 +79,6 @@ export default function StreamExtrasPage({ params }: { params: { guildId: string
 
       {tab === "live" && <LiveTab guildId={guildId} />}
       {tab === "clips" && <ClipsTab guildId={guildId} config={config} update={update} clips={clips} twitchStreamers={twitchStreamers} twitchKeys={twitchKeys} />}
-      {tab === "schedule" && (
-        <NeonCard className="max-w-3xl">
-          <p className="font-medium mb-1">📅 The schedule has its own page now</p>
-          <p className="text-sm text-slate-400 mb-3">Set up each streamer once, then plan up to a month of streams in a few taps. Everything you had is still there.</p>
-          <Link href={`/dashboard/${guildId}/stream-schedule`} className="inline-block text-sm font-semibold px-3 py-2 rounded-lg bg-neon-blue/15 border border-neon-blue/40 text-white">
-            Open Stream Schedule →
-          </Link>
-        </NeonCard>
-      )}
       {tab === "rewards" && <RewardsTab guildId={guildId} config={config} update={update} links={links} reload={reload} twitchKeys={twitchKeys} />}
     </div>
   );

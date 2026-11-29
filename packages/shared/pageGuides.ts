@@ -424,7 +424,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   },
   "/stream-extras": {
     title: "Stream Extras",
-    purpose: "Extras for your streamers: a Live role while they stream, Twitch clips with votes, and rewards for viewers who chat. The schedule is its own page (Stream Schedule).",
+    purpose: "Extras for your streamers: a Live role while they stream, Twitch clips with votes, and rewards for viewers who chat.",
     steps: [
       "Live role: on Going Live, pick the Live role and the streamer role. Members with the streamer role run /mystream link to connect their channel.",
       "Clips: turn on Post clips and pick a channel. New clips from the Twitch streamers on your Going Live list are posted with a 🔥 vote button.",

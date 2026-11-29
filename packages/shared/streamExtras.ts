@@ -527,7 +527,7 @@ function weekSection(slots: BoardSlot[], tz: string, start0: { y: number; m: num
 //   New server wipe                    ← the title, normal text
 //   -# 🎮 Rob Run                      ← the game, small and grey
 // Watch links once at the bottom (per streamer when there are several).
-export const SCHEDULE_POST_STYLES = ["clean", "classic"] as const;
+export const SCHEDULE_POST_STYLES = ["calendar", "clean", "classic"] as const;
 export type SchedulePostStyle = (typeof SCHEDULE_POST_STYLES)[number];
 const oneLine = (v: string, max: number) => v.replace(/\s*\n\s*/g, " ").trim().slice(0, max);
 function watchLinks(s: BoardSlot): string {

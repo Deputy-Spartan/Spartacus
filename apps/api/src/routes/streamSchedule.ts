@@ -132,7 +132,7 @@ router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermissi
       scheduleCreateEvents: config?.scheduleCreateEvents ?? STREAM_EXTRAS_DEFAULTS.scheduleCreateEvents,
       scheduleWeeksAhead: config?.scheduleWeeksAhead ?? 0,
       scheduleEmbedId: config?.scheduleEmbedId ?? null,
-      schedulePostStyle: config?.schedulePostStyle ?? "clean",
+      schedulePostStyle: config?.schedulePostStyle ?? "calendar",
       scheduleCalendar: config?.scheduleCalendar ?? true,
       scheduleCalendarLayout: config?.scheduleCalendarLayout ?? "month",
       scheduleCalendarLook: config?.scheduleCalendarLook ?? "steel",

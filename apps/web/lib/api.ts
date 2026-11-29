@@ -326,7 +326,7 @@ export interface ScheduleRecentRow {
   lastDate: string;
 }
 export interface StreamScheduleData {
-  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null; schedulePostStyle: "clean" | "classic";
+  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null; schedulePostStyle: "calendar" | "clean" | "classic";
     scheduleCalendar: boolean;
     scheduleCalendarLayout: import("@spartacus/shared").CalendarLayout;
     scheduleCalendarLook: import("@spartacus/shared").CalendarLook;

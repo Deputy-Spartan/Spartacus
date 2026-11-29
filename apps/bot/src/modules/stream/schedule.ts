@@ -101,6 +101,30 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
   return rows;
 }
 
+// The calendar post's text: what the picture shows and what each button does,
+// worded for what's actually under the post.
+function calendarHowTo(config: ScheduleConfig, tz: string): string {
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "long" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? tz;
+  const layout = config.scheduleCalendarLayout === "two" ? "the next 2 weeks" : config.scheduleCalendarLayout === "week" ? "the next 7 days" : "the next few weeks";
+  const picker = config.scheduleDayPicker === "both" ? "buttons" : (config.scheduleDayPicker ?? "buttons");
+  const lines = [`The calendar below shows every planned stream for ${layout}. Times on it are in ${zone}.`];
+  if (picker === "buttons" || picker === "dropdown") {
+    lines.push(
+      "",
+      picker === "buttons"
+        ? "👇 **Tap a day** in the buttons under this post to see that day's streams in your own time zone, with the title, game and where to watch."
+        : "👇 **Pick a day** from the menu under this post to see that day's streams in your own time zone, with the title, game and where to watch.",
+      "🔔 **Remind me** (inside a day): Spartacus DMs you 15 minutes before that stream starts.",
+      "📅 **Add to Google Calendar** (inside a day): adds just that stream to your calendar."
+    );
+  }
+  if (config.scheduleAddButton !== false) {
+    lines.push("", "🌐 **Open full calendar** opens the schedule website. Tap any day for its streams, or tap **Add to my calendar** to put every stream in your phone's calendar (Google, Apple or Outlook). It stays up to date by itself.");
+  }
+  lines.push("", "-# Only you see the day details and reminders you tap. The calendar updates by itself.");
+  return lines.join("\n");
+}
+
 // One week's post: the look built in the dashboard (or a library embed, or the
 // default), with that week's days added under its first embed. This week's
 // post also gets the calendar picture and the buttons.
@@ -115,18 +139,25 @@ async function weekPayload(config: ScheduleConfig, week: ScheduleWeek, tz: strin
   };
   const design = await resolveSavedEmbed(config.scheduleEmbedId);
   const built = design ? await buildSavedEmbedPayload(config.guildId, design, tokens) : null;
+  // The calendar style: just the picture, with how to use the buttons. (Needs the picture.)
+  const calendarOnly = (config.schedulePostStyle ?? "calendar") === "calendar" && !!extras?.calendar;
   let first: EmbedBuilder;
   const rest: EmbedBuilder[] = [];
   if (built?.embeds?.length) {
     first = EmbedBuilder.from(built.embeds[0] as EmbedBuilder);
     for (const e of built.embeds.slice(1)) rest.push(EmbedBuilder.from(e as EmbedBuilder));
+  } else if (calendarOnly) {
+    first = new EmbedBuilder().setColor("#5865F2").setTitle("📅 Stream Schedule");
   } else {
     const d = SCHEDULE_POST_DEFAULTS;
     const fill = (s: string) => Object.entries(tokens).reduce((out, [k, v]) => out.split(k).join(v), s);
     first = new EmbedBuilder().setColor((week.index === 0 ? "#5865F2" : "#7B99BC") as `#${string}`).setTitle(fill(d.title)).setDescription(fill(d.description));
     if (d.footer) first.setFooter({ text: fill(d.footer) });
   }
-  if (config.schedulePostStyle === "classic") {
+  if (calendarOnly) {
+    const top = built?.embeds?.length ? (first.data.description?.trim() ?? "") : "";
+    first.setDescription(`${top ? `${top}\n\n` : ""}${calendarHowTo(config, tz)}`.slice(0, 4096));
+  } else if (config.schedulePostStyle === "classic") {
     // A box per day under the post.
     const room = 25 - (first.data.fields?.length ?? 0);
     if (room > 0) first.addFields(week.fields.slice(0, room));

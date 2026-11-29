@@ -1036,6 +1036,17 @@ function PlannerTab({
 
 // What that week's post says, roughly as it shows in Discord.
 function WeekPreview({ data, days }: { data: StreamScheduleData; days: string[] }) {
+  if (data.config.schedulePostStyle === "calendar" && data.config.scheduleCalendar) {
+    return (
+      <NeonCard>
+        <p className="font-medium mb-1">What posts in Discord</p>
+        <p className={hint}>
+          One post with the calendar picture and a short how-to, then the {data.config.scheduleDayPicker === "dropdown" ? "Pick a day dropdown" : data.config.scheduleDayPicker === "off" ? "" : "day buttons"}
+          {data.config.scheduleAddButton ? " and the Open full calendar button" : ""}. It updates a few seconds after you change anything here.
+        </p>
+      </NeonCard>
+    );
+  }
   if (data.config.schedulePostStyle !== "classic") return <CleanPreview data={data} days={days} />;
   return (
     <NeonCard>
@@ -1448,7 +1459,8 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ["clean", "✨ Clean (next up on top)"],
+                ["calendar", "📅 Calendar + how-to"],
+                ["clean", "✨ Day list (next up on top)"],
                 ["classic", "📋 Classic (a box per day)"],
               ] as const
             ).map(([k, n]) => (
@@ -1458,9 +1470,11 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
             ))}
           </div>
           <p className={`${hint} mt-1.5`}>
-            {c.schedulePostStyle === "classic"
-              ? "Every day gets its own box with the watch links on each stream."
-              : "The next stream is on top with a countdown. Days and times are big and bold, the title is under them, and the game is small and grey. Watch links show once."}
+            {c.schedulePostStyle === "calendar"
+              ? "Just the calendar picture, with a short how-to at the top: tapping a day, Remind me, and what the website button does. It matches your buttons or dropdown. (Needs the calendar picture on.)"
+              : c.schedulePostStyle === "classic"
+                ? "Every day gets its own box with the watch links on each stream."
+                : "The next stream is on top with a countdown, then every day of the week with its streams."}
           </p>
         </div>
         <div className="mt-4 pt-4 border-t border-white/5 space-y-3">

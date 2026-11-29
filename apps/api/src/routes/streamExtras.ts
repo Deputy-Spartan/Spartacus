@@ -50,7 +50,7 @@ router.put("/guilds/:guildId/stream-extras", requireAuth, requireGuildPermission
   if ("rewardIntervalMin" in b) data.rewardIntervalMin = int(b.rewardIntervalMin, 5, 120, 10);
   if ("rewardDailyCoinCap" in b) data.rewardDailyCoinCap = int(b.rewardDailyCoinCap, 0, 10_000_000, 200);
   if ("scheduleEmbedId" in b) data.scheduleEmbedId = typeof b.scheduleEmbedId === "string" && b.scheduleEmbedId ? b.scheduleEmbedId.slice(0, 40) : null;
-  if ("schedulePostStyle" in b) data.schedulePostStyle = (SCHEDULE_POST_STYLES as readonly unknown[]).includes(b.schedulePostStyle) ? b.schedulePostStyle : "clean";
+  if ("schedulePostStyle" in b) data.schedulePostStyle = (SCHEDULE_POST_STYLES as readonly unknown[]).includes(b.schedulePostStyle) ? b.schedulePostStyle : "calendar";
   if ("scheduleTimezone" in b) data.scheduleTimezone = typeof b.scheduleTimezone === "string" && isValidTimezone(b.scheduleTimezone) ? b.scheduleTimezone : "UTC";
   // A new schedule channel gets a fresh message there.
   const before = await prisma.streamExtrasConfig.findUnique({ where: { guildId } });

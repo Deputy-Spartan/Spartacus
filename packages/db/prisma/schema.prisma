@@ -3297,8 +3297,9 @@ model StreamExtrasConfig {
   scheduleCalendar       Boolean @default(true) // a calendar picture on this week's post
   scheduleCalendarLayout String  @default("month") // month | two | week
   scheduleCalendarLook   String  @default("steel") // steel | dark | light
-  scheduleDayPicker      String  @default("both") // both | buttons | dropdown | off
-  scheduleAddButton      Boolean @default(true) // "Add to my calendar" and "Open full calendar" buttons
+  scheduleDayPicker      String  @default("buttons") // buttons | dropdown | off
+  scheduleAddButton      Boolean @default(true) // the "Open full calendar" button (adding to a calendar is on that page)
+  scheduleCalendarPlace  String  @default("attached") // attached (outside the embed box) | inside
   // Viewer rewards (Twitch chat)
   rewardsEnabled       Boolean   @default(false)
   rewardCoins          Int       @default(10)

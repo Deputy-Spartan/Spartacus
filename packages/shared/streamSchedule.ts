@@ -124,9 +124,13 @@ export const CALENDAR_DAYS: Record<CalendarLayout, number> = { month: 35, two: 1
 export const CALENDAR_LOOKS = ["steel", "dark", "light"] as const;
 export type CalendarLook = (typeof CALENDAR_LOOKS)[number];
 export const CALENDAR_LOOK_LABELS: Record<CalendarLook, string> = { steel: "Steel", dark: "Dark", light: "Light" };
-export const DAY_PICKERS = ["both", "buttons", "dropdown", "off"] as const;
+export const DAY_PICKERS = ["buttons", "dropdown", "off"] as const;
 export type DayPicker = (typeof DAY_PICKERS)[number];
-export const DAY_PICKER_LABELS: Record<DayPicker, string> = { both: "Buttons + dropdown", buttons: "Day buttons", dropdown: "Dropdown", off: "Off" };
+export const DAY_PICKER_LABELS: Record<DayPicker, string> = { buttons: "Day buttons", dropdown: "Pick a day dropdown", off: "Off" };
+/** Where the calendar picture goes: inside the embed box, or attached to the message outside it. */
+export const CALENDAR_PLACES = ["attached", "inside"] as const;
+export type CalendarPlace = (typeof CALENDAR_PLACES)[number];
+export const CALENDAR_PLACE_LABELS: Record<CalendarPlace, string> = { attached: "Attached (outside the box)", inside: "Inside the box" };
 /** The public calendar page and phone-calendar feed for a server. */
 export const schedulePageUrl = (apiBase: string, guildId: string) => `${apiBase.replace(/\/+$/, "")}/public/schedule/${guildId}`;
 export const scheduleFeedUrl = (apiBase: string, guildId: string) => `${schedulePageUrl(apiBase, guildId)}/calendar.ics`;

@@ -578,7 +578,6 @@ export function cleanWeekText(all: Array<{ s: BoardSlot; at: Date; day: string }
     used += block.length + 2;
   }
   if (cut) parts.push("-# …more in the dashboard");
-  if (!all.length) parts.push("-# Nothing planned yet.");
   // Watch links once, at the bottom.
   const byStreamer = new Map<string, string>();
   for (const x of all) if (!byStreamer.has(x.s.streamer)) byStreamer.set(x.s.streamer, watchLinks(x.s));

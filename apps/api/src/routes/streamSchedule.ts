@@ -136,7 +136,8 @@ router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermissi
       scheduleCalendar: config?.scheduleCalendar ?? true,
       scheduleCalendarLayout: config?.scheduleCalendarLayout ?? "month",
       scheduleCalendarLook: config?.scheduleCalendarLook ?? "steel",
-      scheduleDayPicker: config?.scheduleDayPicker ?? "both",
+      scheduleDayPicker: config?.scheduleDayPicker === "both" || !config ? "buttons" : config.scheduleDayPicker,
+      scheduleCalendarPlace: config?.scheduleCalendarPlace ?? "attached",
       scheduleAddButton: config?.scheduleAddButton ?? true,
       // The public calendar page (Open full calendar / Add to my calendar).
       pageUrl: schedulePageUrl(publicBase(req), guildId),

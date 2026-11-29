@@ -47,7 +47,7 @@ import { isModuleEnabled } from "../../lib/moduleGate";
 // Discord event for each streamer's next slot so members can tap "Interested".
 
 type ScheduleConfig = Pick<StreamExtrasConfig, "guildId" | "scheduleTimezone" | "scheduleEmbedId"> &
-  Partial<Pick<StreamExtrasConfig, "scheduleWeeksAhead" | "schedulePostStyle" | "scheduleCalendar" | "scheduleCalendarLayout" | "scheduleCalendarLook" | "scheduleDayPicker" | "scheduleAddButton">>;
+  Partial<Pick<StreamExtrasConfig, "scheduleWeeksAhead" | "schedulePostStyle" | "scheduleCalendar" | "scheduleCalendarLayout" | "scheduleCalendarLook" | "scheduleDayPicker" | "scheduleAddButton" | "scheduleCalendarPlace">>;
 
 // The day buttons, the "Pick a day…" dropdown and the calendar links, under
 // this week's post. Discord allows 5 rows, counting any the post's design has.
@@ -56,7 +56,8 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
   let room = 5 - used;
   const links = config.scheduleAddButton !== false;
   if (links) room--;
-  const picker = (config.scheduleDayPicker ?? "both") as DayPicker;
+  // "both" was an older choice: buttons now.
+  const picker = (config.scheduleDayPicker === "both" ? "buttons" : (config.scheduleDayPicker ?? "buttons")) as DayPicker;
   const layout = (CALENDAR_LAYOUTS as readonly string[]).includes(config.scheduleCalendarLayout ?? "") ? (config.scheduleCalendarLayout as CalendarLayout) : "month";
   const today = todayIn(tz);
   // The days with a stream, from today, as far as the calendar goes (at least two weeks).
@@ -66,8 +67,8 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
   const days = [...new Set(occ.map((o) => o.date))];
   const nice = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...o });
 
-  if (days.length && (picker === "both" || picker === "buttons")) {
-    const buttonRows = Math.min(room - (picker === "both" ? 1 : 0), 4);
+  if (days.length && picker === "buttons") {
+    const buttonRows = Math.min(room, 4);
     const buttons = days.slice(0, Math.max(0, buttonRows) * 5).map((d) =>
       new ButtonBuilder().setCustomId(`sched:day:${d}`).setLabel(`${nice(d, { weekday: "short" })} ${Number(d.slice(8))}`).setStyle(ButtonStyle.Secondary)
     );
@@ -76,7 +77,7 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
       room--;
     }
   }
-  if (days.length && room > 0 && (picker === "both" || picker === "dropdown")) {
+  if (days.length && room > 0 && picker === "dropdown") {
     const menu = new StringSelectMenuBuilder()
       .setCustomId("sched:pick")
       .setPlaceholder("Pick a day…")
@@ -93,13 +94,12 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
     room--;
   }
   if (links) {
-    const base = apiBase();
-    rows.push(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Add to my calendar").setEmoji("📅").setURL(`${schedulePageUrl(base, config.guildId)}#add`),
-        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Open full calendar").setEmoji("🌐").setURL(schedulePageUrl(base, config.guildId))
-      )
-    );
+    // One button: the calendar page, where members can also add it to their own calendar.
+    const open = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Open full calendar").setEmoji("🌐").setURL(schedulePageUrl(apiBase(), config.guildId));
+    const last = rows[rows.length - 1];
+    // It sits beside the day buttons when there's space, otherwise on its own row.
+    if (picker === "buttons" && last && last.components.length < 5) (last as ActionRowBuilder<ButtonBuilder>).addComponents(open);
+    else rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(open));
   }
   return rows;
 }
@@ -143,7 +143,8 @@ async function weekPayload(config: ScheduleConfig, week: ScheduleWeek, tz: strin
   if (extras) {
     if (extras.calendar) {
       files.push(new AttachmentBuilder(extras.calendar, { name: "stream-calendar.png" }));
-      first.setImage("attachment://stream-calendar.png");
+      // Inside the embed box, or attached to the message on its own (outside the box).
+      if (config.scheduleCalendarPlace === "inside") first.setImage("attachment://stream-calendar.png");
     }
     components.push(...(scheduleComponents(config, extras.slots, tz, components.length) as typeof components));
   }
@@ -190,7 +191,7 @@ export async function refreshSchedule(client: Client, guildId: string, force = f
   const ids = idList(config.scheduleMessageIds);
   const hash = createHash("sha1")
     // The hour is in it so "Today" and the weeks move along by themselves.
-    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, config.scheduleCalendar, config.scheduleCalendarLayout, config.scheduleCalendarLook, config.scheduleDayPicker, config.scheduleAddButton, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
+    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, config.scheduleCalendar, config.scheduleCalendarLayout, config.scheduleCalendarLook, config.scheduleDayPicker, config.scheduleAddButton, config.scheduleCalendarPlace, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
     .digest("hex");
   if (!force && hash === config.scheduleHash && ids.length) return { ok: true };
   const channel = await client.channels.fetch(config.scheduleChannelId).catch(() => null);

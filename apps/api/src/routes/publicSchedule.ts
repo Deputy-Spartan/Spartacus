@@ -149,7 +149,8 @@ a{color:#4da3ff}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (max-width:520px){.day{min-height:54px}.chip span{display:none}}
 </style></head><body><div class="wrap">
-<header><div class="sub">STREAM CALENDAR</div><h1 id="name"></h1><div class="sub">Times are in your own time zone · tap a day</div></header>
+<header style="display:grid;gap:8px"><div><div class="sub">STREAM CALENDAR</div><h1 id="name"></h1><div class="sub">Times are in your own time zone · tap a day</div></div>
+<a href="#add" class="opt" style="justify-self:start;background:#24406e;border-color:var(--acc);padding:10px 14px"><span style="font-size:20px">📅</span><b>Add to my calendar</b></a></header>
 <section class="card"><div class="nav" id="weeks"></div></section>
 <section class="card"><div class="grid" id="grid"></div></section>
 <section class="card" id="detail"></section>

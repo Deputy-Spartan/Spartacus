@@ -6,6 +6,8 @@ import {
   CALENDAR_LAYOUT_LABELS,
   CALENDAR_LOOKS,
   CALENDAR_LOOK_LABELS,
+  CALENDAR_PLACES,
+  CALENDAR_PLACE_LABELS,
   COMMON_TIMEZONES,
   DAY_PICKERS,
   DAY_PICKER_LABELS,
@@ -1480,6 +1482,19 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
                 </div>
               </div>
               <div>
+                <span className={label}>Where the picture goes</span>
+                <div className="flex flex-wrap gap-2">
+                  {CALENDAR_PLACES.map((k) => (
+                    <button key={k} type="button" className={chip(c.scheduleCalendarPlace === k)} aria-pressed={c.scheduleCalendarPlace === k} onClick={() => save({ scheduleCalendarPlace: k })}>
+                      {CALENDAR_PLACE_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+                <p className={`${hint} mt-1.5`}>
+                  {c.scheduleCalendarPlace === "inside" ? "The picture sits at the bottom of the post's box." : "The picture is attached to the message on its own, outside the post's box. Members can tap it to open it full size."}
+                </p>
+              </div>
+              <div>
                 <span className={label}>Look</span>
                 <div className="flex flex-wrap gap-2">
                   {CALENDAR_LOOKS.map((k) => (
@@ -1500,12 +1515,12 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
                 </button>
               ))}
             </div>
-            <p className={`${hint} mt-1.5`}>Members tap a day to see its streams privately, in their own time zone, with Add to Google Calendar and 🔔 Remind me (a DM 15 minutes before).</p>
+            <p className={`${hint} mt-1.5`}>Pick one. Members tap a day to see its streams privately, in their own time zone, with Add to Google Calendar and 🔔 Remind me (a DM 15 minutes before).</p>
           </div>
           <label className="flex items-center gap-3 text-sm text-slate-300">
             <ToggleSwitch enabled={c.scheduleAddButton} onChange={(v) => save({ scheduleAddButton: v })} />
             <span>
-              <b className="text-slate-100">Add to my calendar</b> and <b className="text-slate-100">Open full calendar</b> buttons
+              <b className="text-slate-100">Open full calendar</b> button
             </span>
           </label>
           {c.scheduleAddButton && (
@@ -1514,7 +1529,7 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
               <a href={c.pageUrl} target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:underline break-all">
                 {c.pageUrl}
               </a>
-              . Anyone can open it, no login. Members can add your streams to Google, Apple or Outlook from there, and their calendars update by themselves.
+              . Anyone can open it, no login. It has an Add to my calendar button for Google, Apple or Outlook, and their calendars update by themselves.
             </p>
           )}
         </div>

@@ -3294,6 +3294,11 @@ model StreamExtrasConfig {
   scheduleMessageIds   Json      @default("[]") // the week posts, top to bottom; the last (bottom) one is the active week
   scheduleGames        Json      @default("[]") // saved games and categories, newest first (Stream Schedule)
   schedulePostStyle    String    @default("clean") // clean (next up, big days) | classic (a box per day)
+  scheduleCalendar       Boolean @default(true) // a calendar picture on this week's post
+  scheduleCalendarLayout String  @default("month") // month | two | week
+  scheduleCalendarLook   String  @default("steel") // steel | dark | light
+  scheduleDayPicker      String  @default("both") // both | buttons | dropdown | off
+  scheduleAddButton      Boolean @default(true) // "Add to my calendar" and "Open full calendar" buttons
   // Viewer rewards (Twitch chat)
   rewardsEnabled       Boolean   @default(false)
   rewardCoins          Int       @default(10)

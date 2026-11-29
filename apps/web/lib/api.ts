@@ -326,7 +326,14 @@ export interface ScheduleRecentRow {
   lastDate: string;
 }
 export interface StreamScheduleData {
-  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null; schedulePostStyle: "clean" | "classic" };
+  config: { scheduleChannelId: string | null; scheduleTimezone: string; scheduleCreateEvents: boolean; scheduleWeeksAhead: number; scheduleEmbedId: string | null; schedulePostStyle: "clean" | "classic";
+    scheduleCalendar: boolean;
+    scheduleCalendarLayout: import("@spartacus/shared").CalendarLayout;
+    scheduleCalendarLook: import("@spartacus/shared").CalendarLook;
+    scheduleDayPicker: import("@spartacus/shared").DayPicker;
+    scheduleAddButton: boolean;
+    pageUrl: string;
+  };
   streamers: ScheduleStreamerRow[];
   slots: StreamSlotRow[];
   games: string[];

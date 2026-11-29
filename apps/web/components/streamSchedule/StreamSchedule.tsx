@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  CALENDAR_LAYOUTS,
+  CALENDAR_LAYOUT_LABELS,
+  CALENDAR_LOOKS,
+  CALENDAR_LOOK_LABELS,
   COMMON_TIMEZONES,
+  DAY_PICKERS,
+  DAY_PICKER_LABELS,
   REPEAT_LABELS,
   SCHEDULE_PLAN_WEEKS,
   SCHEDULE_POST_DEFAULTS,
@@ -1453,6 +1459,64 @@ function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; dat
               ? "Every day gets its own box with the watch links on each stream."
               : "The next stream is on top with a countdown. Days and times are big and bold, the title is under them, and the game is small and grey. Watch links show once."}
           </p>
+        </div>
+        <div className="mt-4 pt-4 border-t border-white/5 space-y-3">
+          <label className="flex items-center gap-3 text-sm text-slate-300">
+            <ToggleSwitch enabled={c.scheduleCalendar} onChange={(v) => save({ scheduleCalendar: v })} />
+            <span>
+              <b className="text-slate-100">Calendar picture</b> on this week&apos;s post
+            </span>
+          </label>
+          {c.scheduleCalendar && (
+            <>
+              <div>
+                <span className={label}>Layout</span>
+                <div className="flex flex-wrap gap-2">
+                  {CALENDAR_LAYOUTS.map((k) => (
+                    <button key={k} type="button" className={chip(c.scheduleCalendarLayout === k)} aria-pressed={c.scheduleCalendarLayout === k} onClick={() => save({ scheduleCalendarLayout: k })}>
+                      {CALENDAR_LAYOUT_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className={label}>Look</span>
+                <div className="flex flex-wrap gap-2">
+                  {CALENDAR_LOOKS.map((k) => (
+                    <button key={k} type="button" className={chip(c.scheduleCalendarLook === k)} aria-pressed={c.scheduleCalendarLook === k} onClick={() => save({ scheduleCalendarLook: k })}>
+                      {CALENDAR_LOOK_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+          <div>
+            <span className={label}>Tap a day (under the post)</span>
+            <div className="flex flex-wrap gap-2">
+              {DAY_PICKERS.map((k) => (
+                <button key={k} type="button" className={chip(c.scheduleDayPicker === k)} aria-pressed={c.scheduleDayPicker === k} onClick={() => save({ scheduleDayPicker: k })}>
+                  {DAY_PICKER_LABELS[k]}
+                </button>
+              ))}
+            </div>
+            <p className={`${hint} mt-1.5`}>Members tap a day to see its streams privately, in their own time zone, with Add to Google Calendar and 🔔 Remind me (a DM 15 minutes before).</p>
+          </div>
+          <label className="flex items-center gap-3 text-sm text-slate-300">
+            <ToggleSwitch enabled={c.scheduleAddButton} onChange={(v) => save({ scheduleAddButton: v })} />
+            <span>
+              <b className="text-slate-100">Add to my calendar</b> and <b className="text-slate-100">Open full calendar</b> buttons
+            </span>
+          </label>
+          {c.scheduleAddButton && (
+            <p className={hint}>
+              The full calendar page:{" "}
+              <a href={c.pageUrl} target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:underline break-all">
+                {c.pageUrl}
+              </a>
+              . Anyone can open it, no login. Members can add your streams to Google, Apple or Outlook from there, and their calendars update by themselves.
+            </p>
+          )}
         </div>
         <div className="mt-4 pt-4 border-t border-white/5">
           <p className="text-sm font-medium mb-2">Weeks shown in the channel</p>

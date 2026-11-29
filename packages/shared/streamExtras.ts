@@ -232,6 +232,23 @@ export function occursOn(slot: RepeatSlot, date: string): boolean {
   return !!m && onDay(slot, +m[1], +m[2] - 1, +m[3]);
 }
 
+/** When a stream starts on a YYYY-MM-DD day, in the server's time zone. */
+export function startOnDate(timeZone: string, slot: RepeatSlot, date: string): Date {
+  const tz = isValidTimezone(timeZone) ? timeZone : "UTC";
+  const m = date.match(DATE_RE)!;
+  return new Date(wallInstant(tz, +m[1], +m[2] - 1, +m[3], slot.startMinutes));
+}
+
+/** Every stream on `days` days from `startDate`, in order. */
+export function scheduleOccurrences<T extends RepeatSlot>(slots: T[], timeZone: string, startDate: string, days: number): Array<{ date: string; slot: T; at: Date }> {
+  const out: Array<{ date: string; slot: T; at: Date }> = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDaysIso(startDate, i);
+    for (const slot of slots) if (occursOn(slot, date)) out.push({ date, slot, at: startOnDate(timeZone, slot, date) });
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
 /** Today's YYYY-MM-DD in a time zone. */
 export function todayIn(timeZone: string, now = new Date()): string {
   const tz = isValidTimezone(timeZone) ? timeZone : "UTC";

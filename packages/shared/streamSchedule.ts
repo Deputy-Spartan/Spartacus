@@ -115,6 +115,22 @@ export function cleanGames(v: unknown): string[] {
   return out;
 }
 
+// ---- The calendar picture and buttons on the schedule post ----
+export const CALENDAR_LAYOUTS = ["month", "two", "week"] as const;
+export type CalendarLayout = (typeof CALENDAR_LAYOUTS)[number];
+export const CALENDAR_LAYOUT_LABELS: Record<CalendarLayout, string> = { month: "Month (5 weeks)", two: "Next 2 weeks", week: "Next 7 days (big)" };
+/** Days the picture covers: the month from this week's Monday, the others from today. */
+export const CALENDAR_DAYS: Record<CalendarLayout, number> = { month: 35, two: 14, week: 7 };
+export const CALENDAR_LOOKS = ["steel", "dark", "light"] as const;
+export type CalendarLook = (typeof CALENDAR_LOOKS)[number];
+export const CALENDAR_LOOK_LABELS: Record<CalendarLook, string> = { steel: "Steel", dark: "Dark", light: "Light" };
+export const DAY_PICKERS = ["both", "buttons", "dropdown", "off"] as const;
+export type DayPicker = (typeof DAY_PICKERS)[number];
+export const DAY_PICKER_LABELS: Record<DayPicker, string> = { both: "Buttons + dropdown", buttons: "Day buttons", dropdown: "Dropdown", off: "Off" };
+/** The public calendar page and phone-calendar feed for a server. */
+export const schedulePageUrl = (apiBase: string, guildId: string) => `${apiBase.replace(/\/+$/, "")}/public/schedule/${guildId}`;
+export const scheduleFeedUrl = (apiBase: string, guildId: string) => `${schedulePageUrl(apiBase, guildId)}/calendar.ics`;
+
 /** Common start times for quick picks, in minutes after midnight. */
 export const SCHEDULE_QUICK_TIMES = [12, 14, 16, 18, 19, 20, 21, 22, 23].map((h) => h * 60);
 /** How far ahead the planner goes: this week and 4 more (about a month). */

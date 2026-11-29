@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import {
   SCHEDULE_REPEATS,
@@ -13,6 +13,7 @@ import {
   dayOfDate,
   platformInfo,
   rememberGame,
+  schedulePageUrl,
   slotPlatformsFor,
   type StreamerSocial,
 } from "@spartacus/shared";
@@ -33,6 +34,15 @@ const discordId = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v
 const repeatOf = (b: Record<string, unknown>): ScheduleRepeat | null =>
   (SCHEDULE_REPEATS as readonly unknown[]).includes(b.repeat) ? (b.repeat as ScheduleRepeat) : b.weekly === true ? "WEEKLY" : b.weekly === false ? "ONCE" : null;
 const MANY_DAYS = new Set<string>(["DAILY", "WEEKDAYS", "WEEKENDS"]);
+// This API's public address, for the calendar page link.
+function publicBase(req: Request): string {
+  if (process.env.API_PUBLIC_URL) return process.env.API_PUBLIC_URL.replace(/\/+$/, "");
+  try {
+    return new URL(process.env.DISCORD_REDIRECT_URI ?? "").origin;
+  } catch {
+    return `${req.get("x-forwarded-proto")?.split(",")[0] || req.protocol}://${req.get("host")}`;
+  }
+}
 
 // The Discord posts and events update in the background (they can be slow),
 // so saves answer right away with the last known problem, if any.
@@ -123,6 +133,13 @@ router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermissi
       scheduleWeeksAhead: config?.scheduleWeeksAhead ?? 1,
       scheduleEmbedId: config?.scheduleEmbedId ?? null,
       schedulePostStyle: config?.schedulePostStyle ?? "clean",
+      scheduleCalendar: config?.scheduleCalendar ?? true,
+      scheduleCalendarLayout: config?.scheduleCalendarLayout ?? "month",
+      scheduleCalendarLook: config?.scheduleCalendarLook ?? "steel",
+      scheduleDayPicker: config?.scheduleDayPicker ?? "both",
+      scheduleAddButton: config?.scheduleAddButton ?? true,
+      // The public calendar page (Open full calendar / Add to my calendar).
+      pageUrl: schedulePageUrl(publicBase(req), guildId),
     },
     streamers: streamers.map((s) => ({ ...s, socials: cleanSocials(s.socials) })),
     slots: slots.map((s) => ({ ...s, platforms: cleanSlotPlatforms(s.platforms), skipDates: Array.isArray(s.skipDates) ? s.skipDates : [] })),

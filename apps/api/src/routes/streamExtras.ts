@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { REPEAT_NEEDS_DATE, SCHEDULE_POST_STYLES, STREAM_EXTRAS_DEFAULTS, cleanRepeat, cleanScheduleDate, cleanSlotPlatforms, dayOfDate, isValidTimezone } from "@spartacus/shared";
+import { CALENDAR_LAYOUTS, CALENDAR_LOOKS, DAY_PICKERS, REPEAT_NEEDS_DATE, SCHEDULE_POST_STYLES, STREAM_EXTRAS_DEFAULTS, cleanRepeat, cleanScheduleDate, cleanSlotPlatforms, dayOfDate, isValidTimezone } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
@@ -36,7 +36,10 @@ router.put("/guilds/:guildId/stream-extras", requireAuth, requireGuildPermission
   const b = (req.body ?? {}) as Record<string, unknown>;
   const data: Record<string, unknown> = {};
   for (const k of ["clipsChannelId", "scheduleChannelId"]) if (k in b) data[k] = id(b[k]);
-  for (const k of ["clipsEnabled", "clipsWeekly", "scheduleCreateEvents", "scheduleWeekAhead", "rewardsEnabled"]) if (typeof b[k] === "boolean") data[k] = b[k];
+  for (const k of ["clipsEnabled", "clipsWeekly", "scheduleCreateEvents", "scheduleWeekAhead", "rewardsEnabled", "scheduleCalendar", "scheduleAddButton"]) if (typeof b[k] === "boolean") data[k] = b[k];
+  if ("scheduleCalendarLayout" in b) data.scheduleCalendarLayout = (CALENDAR_LAYOUTS as readonly unknown[]).includes(b.scheduleCalendarLayout) ? b.scheduleCalendarLayout : "month";
+  if ("scheduleCalendarLook" in b) data.scheduleCalendarLook = (CALENDAR_LOOKS as readonly unknown[]).includes(b.scheduleCalendarLook) ? b.scheduleCalendarLook : "steel";
+  if ("scheduleDayPicker" in b) data.scheduleDayPicker = (DAY_PICKERS as readonly unknown[]).includes(b.scheduleDayPicker) ? b.scheduleDayPicker : "both";
   if ("clipsMinViews" in b) data.clipsMinViews = int(b.clipsMinViews, 0, 100000, 0);
   if ("clipsWeeklyDay" in b) data.clipsWeeklyDay = int(b.clipsWeeklyDay, 0, 6, 0);
   if ("scheduleWeeksAhead" in b) data.scheduleWeeksAhead = int(b.scheduleWeeksAhead, 0, 4, 1);
@@ -54,7 +57,7 @@ router.put("/guilds/:guildId/stream-extras", requireAuth, requireGuildPermission
     data.scheduleHash = null;
   }
   const config = await prisma.streamExtrasConfig.upsert({ where: { guildId }, create: { guildId, ...data }, update: data });
-  const touchedSchedule = ["scheduleChannelId", "scheduleTimezone", "scheduleCreateEvents", "scheduleEmbedId", "scheduleWeekAhead", "scheduleWeeksAhead", "schedulePostStyle"].some((k) => k in data && (data as Record<string, unknown>)[k] !== (before as Record<string, unknown> | null)?.[k]);
+  const touchedSchedule = ["scheduleChannelId", "scheduleTimezone", "scheduleCreateEvents", "scheduleEmbedId", "scheduleWeekAhead", "scheduleWeeksAhead", "schedulePostStyle", "scheduleCalendar", "scheduleAddButton", "scheduleCalendarLayout", "scheduleCalendarLook", "scheduleDayPicker"].some((k) => k in data && (data as Record<string, unknown>)[k] !== (before as Record<string, unknown> | null)?.[k]);
   // The posts update in the background, so this answers right away.
   const scheduleNote = touchedSchedule ? await refresh(guildId) : null;
   res.json({ config, scheduleNote });

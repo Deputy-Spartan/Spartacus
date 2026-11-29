@@ -64,6 +64,11 @@ async function route(interaction: Interaction) {
   }
 
   // Stream Growth: stream pings, the /prestream checklist and game nights.
+  // Stream Schedule: the day buttons, "Pick a day…" and Remind me.
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith("sched:")) {
+    await (await import("../modules/stream/scheduleButtons")).handleScheduleInteraction(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith("sg:")) {
     if (interaction.customId === "sg:ping") await (await import("../modules/stream/growth")).handlePingButton(interaction);
     else if (interaction.customId.startsWith("sg:pre:")) await (await import("../commands/stream/prestream")).handlePrestreamButton(interaction);

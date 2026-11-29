@@ -16,7 +16,11 @@ import {
   CALENDAR_DAYS,
   CALENDAR_LAYOUTS,
   CALENDAR_LOOKS,
+  SCHEDULE_DEFAULT_TITLE,
   SCHEDULE_POST_DEFAULTS,
+  cleanScheduleLook,
+  defaultScheduleText,
+  fillScheduleText,
   SCHEDULE_TIPS,
   addDaysIso,
   buildScheduleWeeks,
@@ -47,7 +51,7 @@ import { isModuleEnabled } from "../../lib/moduleGate";
 // Discord event for each streamer's next slot so members can tap "Interested".
 
 type ScheduleConfig = Pick<StreamExtrasConfig, "guildId" | "scheduleTimezone" | "scheduleEmbedId"> &
-  Partial<Pick<StreamExtrasConfig, "scheduleWeeksAhead" | "schedulePostStyle" | "scheduleCalendar" | "scheduleCalendarLayout" | "scheduleCalendarLook" | "scheduleDayPicker" | "scheduleAddButton" | "scheduleCalendarPlace">>;
+  Partial<Pick<StreamExtrasConfig, "scheduleWeeksAhead" | "schedulePostStyle" | "scheduleCalendar" | "scheduleCalendarLayout" | "scheduleCalendarLook" | "scheduleDayPicker" | "scheduleAddButton" | "scheduleCalendarPlace" | "scheduleLook">>;
 
 // The day buttons, the "Pick a day…" dropdown and the calendar links, under
 // this week's post. Discord allows 5 rows, counting any the post's design has.
@@ -103,26 +107,16 @@ function scheduleComponents(config: ScheduleConfig, slots: StreamSlot[], tz: str
 
 // The calendar post's text: what the picture shows and what each button does,
 // worded for what's actually under the post.
-function calendarHowTo(config: ScheduleConfig, tz: string): string {
+// Your own words (Post words), or the default that matches what's under the post.
+export function calendarHowTo(config: ScheduleConfig, tz: string, slots: StreamSlot[] = []): string {
+  const look = cleanScheduleLook(config.scheduleLook);
+  const layout = ((CALENDAR_LAYOUTS as readonly string[]).includes(config.scheduleCalendarLayout ?? "") ? config.scheduleCalendarLayout : "month") as CalendarLayout;
+  const text = look.text || defaultScheduleText({ layout, picker: (config.scheduleDayPicker ?? "buttons") as DayPicker, websiteButton: config.scheduleAddButton !== false });
   const zone = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "long" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? tz;
-  const layout = config.scheduleCalendarLayout === "two" ? "the next 2 weeks" : config.scheduleCalendarLayout === "week" ? "the next 7 days" : "the next few weeks";
-  const picker = config.scheduleDayPicker === "both" ? "buttons" : (config.scheduleDayPicker ?? "buttons");
-  const lines = [`The calendar below shows every planned stream for ${layout}. Times on it are in ${zone}.`];
-  if (picker === "buttons" || picker === "dropdown") {
-    lines.push(
-      "",
-      picker === "buttons"
-        ? "👇 **Tap a day** in the buttons under this post to see that day's streams in your own time zone, with the title, game and where to watch."
-        : "👇 **Pick a day** from the menu under this post to see that day's streams in your own time zone, with the title, game and where to watch.",
-      "🔔 **Remind me** (inside a day): Spartacus DMs you 15 minutes before that stream starts.",
-      "📅 **Add to Google Calendar** (inside a day): adds just that stream to your calendar."
-    );
-  }
-  if (config.scheduleAddButton !== false) {
-    lines.push("", "🌐 **Open full calendar** opens the schedule website. Tap any day for its streams, or tap **Add to my calendar** to put every stream in your phone's calendar (Google, Apple or Outlook). It stays up to date by itself.");
-  }
-  lines.push("", "-# Only you see the day details and reminders you tap. The calendar updates by itself.");
-  return lines.join("\n");
+  const today = todayIn(tz);
+  const days = layout === "month" ? 35 : CALENDAR_DAYS[layout];
+  const nice = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  return fillScheduleText(text, { timezone: zone, range: `${nice(today)} – ${nice(addDaysIso(today, days - 1))}`, count: scheduleOccurrences(slots, tz, today, days).length });
 }
 
 // One week's post: the look built in the dashboard (or a library embed, or the
@@ -147,7 +141,8 @@ async function weekPayload(config: ScheduleConfig, week: ScheduleWeek, tz: strin
     first = EmbedBuilder.from(built.embeds[0] as EmbedBuilder);
     for (const e of built.embeds.slice(1)) rest.push(EmbedBuilder.from(e as EmbedBuilder));
   } else if (calendarOnly) {
-    first = new EmbedBuilder().setColor("#5865F2").setTitle("📅 Stream Schedule");
+    const look = cleanScheduleLook(config.scheduleLook);
+    first = new EmbedBuilder().setColor(look.side as `#${string}`).setTitle(look.title || SCHEDULE_DEFAULT_TITLE);
   } else {
     const d = SCHEDULE_POST_DEFAULTS;
     const fill = (s: string) => Object.entries(tokens).reduce((out, [k, v]) => out.split(k).join(v), s);
@@ -156,7 +151,7 @@ async function weekPayload(config: ScheduleConfig, week: ScheduleWeek, tz: strin
   }
   if (calendarOnly) {
     const top = built?.embeds?.length ? (first.data.description?.trim() ?? "") : "";
-    first.setDescription(`${top ? `${top}\n\n` : ""}${calendarHowTo(config, tz)}`.slice(0, 4096));
+    first.setDescription(`${top ? `${top}\n\n` : ""}${calendarHowTo(config, tz, extras?.slots ?? [])}`.slice(0, 4096));
   } else if (config.schedulePostStyle === "classic") {
     // A box per day under the post.
     const room = 25 - (first.data.fields?.length ?? 0);
@@ -219,7 +214,7 @@ export async function refreshSchedule(client: Client, guildId: string, force = f
   const ids = idList(config.scheduleMessageIds);
   const hash = createHash("sha1")
     // The hour is in it so "Today" and the weeks move along by themselves.
-    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, config.scheduleCalendar, config.scheduleCalendarLayout, config.scheduleCalendarLook, config.scheduleDayPicker, config.scheduleAddButton, config.scheduleCalendarPlace, config.schedulePin, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
+    .update(JSON.stringify([config.scheduleTimezone, config.scheduleEmbedId, config.scheduleWeeksAhead, config.schedulePostStyle, config.scheduleCalendar, config.scheduleCalendarLayout, config.scheduleCalendarLook, config.scheduleDayPicker, config.scheduleAddButton, config.scheduleCalendarPlace, config.schedulePin, config.scheduleLook, new Date().toISOString().slice(0, 13), slots.map((s) => [s.id, s.streamer, s.title, s.link, s.dayOfWeek, s.startMinutes, s.durationMin, s.repeat, s.startDate, s.skipDates, s.streamTitle, s.message, s.platforms])]))
     .digest("hex");
   if (!force && hash === config.scheduleHash && ids.length) return { ok: true };
   const channel = await client.channels.fetch(config.scheduleChannelId).catch(() => null);
@@ -353,12 +348,21 @@ export async function updateSchedule(client: Client, guildId: string, force = tr
   return { message, eventProblem };
 }
 
-// One-time streams that are over come off the schedule by themselves.
+// One-time streams that are over stay for 60 days (the website and planner
+// show them crossed out as past streams), then come off by themselves. Their
+// Discord event goes as soon as they're over.
+const KEEP_PAST_DAYS = 60;
 async function dropFinished(client: Client, guildId: string, tz: string): Promise<boolean> {
   const once = await prisma.streamSlot.findMany({ where: { guildId, repeat: "ONCE" } });
+  const cutoff = addDaysIso(todayIn(tz), -KEEP_PAST_DAYS);
+  const guild = client.guilds.cache.get(guildId);
   let removed = false;
   for (const s of once) {
     if (nextOccurrence(tz, s, new Date(), s.durationMin * 60_000)) continue;
+    if (s.startDate && s.startDate >= cutoff) {
+      if (guild && s.discordEventId) await dropEvent(guild, s);
+      continue;
+    }
     await removeSlot(client, s.id);
     removed = true;
   }

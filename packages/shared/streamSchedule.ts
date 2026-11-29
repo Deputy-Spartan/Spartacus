@@ -121,9 +121,104 @@ export type CalendarLayout = (typeof CALENDAR_LAYOUTS)[number];
 export const CALENDAR_LAYOUT_LABELS: Record<CalendarLayout, string> = { month: "Month (5 weeks)", two: "Next 2 weeks", week: "Next 7 days (big)" };
 /** Days the picture covers: the month from this week's Monday, the others from today. */
 export const CALENDAR_DAYS: Record<CalendarLayout, number> = { month: 35, two: 14, week: 7 };
-export const CALENDAR_LOOKS = ["steel", "dark", "light"] as const;
+export const CALENDAR_LOOKS = ["steel", "dark", "midnight", "light"] as const;
 export type CalendarLook = (typeof CALENDAR_LOOKS)[number];
-export const CALENDAR_LOOK_LABELS: Record<CalendarLook, string> = { steel: "Steel", dark: "Dark", light: "Light" };
+export const CALENDAR_LOOK_LABELS: Record<CalendarLook, string> = { steel: "Steel", dark: "Dark", midnight: "Midnight", light: "Light" };
+/** Each look's colors, shared by the Discord picture and the website. */
+export const CALENDAR_THEMES: Record<CalendarLook, { bg: string; bg2: string; panel: string; line: string; fg: string; muted: string; accent: string }> = {
+  steel: { bg: "#2a3140", bg2: "#11151d", panel: "#1b2130", line: "#39435a", fg: "#eef2fb", muted: "#8f9bb6", accent: "#9fc1ff" },
+  dark: { bg: "#11151f", bg2: "#11151f", panel: "#171d2b", line: "#252d40", fg: "#eef2fb", muted: "#7d89a6", accent: "#ff7a1a" },
+  midnight: { bg: "#141a3a", bg2: "#070914", panel: "#121838", line: "#2a3266", fg: "#eef0ff", muted: "#8b93c9", accent: "#b48cff" },
+  light: { bg: "#f5f2ec", bg2: "#ece6db", panel: "#ffffff", line: "#e0d9cc", fg: "#1d1a16", muted: "#857d72", accent: "#e8630a" },
+};
+
+// ---- The words and look of the schedule post, picture and website ----
+// Saved together (StreamExtrasConfig.scheduleLook). Empty title/text = the defaults.
+export const CALENDAR_CHIPS = ["game", "title", "who", "time"] as const;
+export type CalendarChip = (typeof CALENDAR_CHIPS)[number];
+export const CALENDAR_CHIP_LABELS: Record<CalendarChip, string> = { game: "Time + game", title: "Time + title", who: "Time + streamer", time: "Just the time" };
+export interface ScheduleLook {
+  title: string; // the post's title ("" = the default)
+  text: string; // the words above the calendar ("" = the default, which matches the buttons)
+  side: string; // the post's side color
+  accent: string; // today's highlight ("" = the theme's)
+  weekStart: "sun" | "mon";
+  chip: CalendarChip;
+  rounded: boolean;
+  header: string; // small heading on the picture ("" = "<SERVER> · STREAM CALENDAR")
+  legend: boolean; // who's who and the time zone under the picture
+  webTitle: string; // "" = the server's name
+  webSub: string;
+  webBtn: string;
+  webPast: boolean; // show past streams (crossed out) on the website
+}
+export const SCHEDULE_LOOK_DEFAULTS: ScheduleLook = {
+  title: "",
+  text: "",
+  side: "#5865F2",
+  accent: "",
+  weekStart: "sun",
+  chip: "game",
+  rounded: true,
+  header: "",
+  legend: true,
+  webTitle: "",
+  webSub: "Times are in your own time zone · tap a day",
+  webBtn: "📅 Add to my calendar",
+  webPast: true,
+};
+export const SCHEDULE_DEFAULT_TITLE = "📅 Stream Schedule";
+const hex = (v: unknown, fallback: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : fallback);
+const str = (v: unknown, max: number, fallback: string) => (typeof v === "string" ? v.slice(0, max) : fallback);
+export function cleanScheduleLook(v: unknown): ScheduleLook {
+  const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const d = SCHEDULE_LOOK_DEFAULTS;
+  return {
+    title: str(r.title, 100, d.title).trim(),
+    text: str(r.text, 2000, d.text).replace(/\r/g, "").trim(),
+    side: hex(r.side, d.side),
+    accent: r.accent === "" ? "" : hex(r.accent, d.accent),
+    weekStart: r.weekStart === "mon" ? "mon" : "sun",
+    chip: (CALENDAR_CHIPS as readonly unknown[]).includes(r.chip) ? (r.chip as CalendarChip) : d.chip,
+    rounded: typeof r.rounded === "boolean" ? r.rounded : d.rounded,
+    header: str(r.header, 60, d.header).trim(),
+    legend: typeof r.legend === "boolean" ? r.legend : d.legend,
+    webTitle: str(r.webTitle, 60, d.webTitle).trim(),
+    webSub: str(r.webSub, 120, d.webSub).trim(),
+    webBtn: str(r.webBtn, 40, d.webBtn).trim() || d.webBtn,
+    webPast: typeof r.webPast === "boolean" ? r.webPast : d.webPast,
+  };
+}
+
+/** The default words above the calendar, matching what's under the post. */
+export function defaultScheduleText(o: { layout: CalendarLayout; picker: DayPicker | "both"; websiteButton: boolean }): string {
+  const span = o.layout === "two" ? "the next 2 weeks" : o.layout === "week" ? "the next 7 days" : "the next few weeks";
+  const lines = [`The calendar below shows every planned stream for ${span}. Times on it are in {timezone}.`];
+  const picker = o.picker === "both" ? "buttons" : o.picker;
+  if (picker !== "off") {
+    lines.push(
+      "",
+      picker === "buttons"
+        ? "👇 **Tap a day** in the buttons under this post to see that day's streams in your own time zone, with the title, game and where to watch."
+        : "👇 **Pick a day** from the menu under this post to see that day's streams in your own time zone, with the title, game and where to watch.",
+      "🔔 **Remind me** (inside a day): Spartacus DMs you 15 minutes before that stream starts.",
+      "📅 **Add to Google Calendar** (inside a day): adds just that stream to your calendar."
+    );
+  }
+  if (o.websiteButton) {
+    lines.push("", "🌐 **Open full calendar** opens the schedule website. Tap any day for its streams, or tap **Add to my calendar** to put every stream in your phone's calendar (Google, Apple or Outlook). It stays up to date by itself.");
+  }
+  lines.push("", "-# Only you see the day details and reminders you tap. The calendar updates by itself.");
+  return lines.join("\n");
+}
+
+/** Fills {timezone}, {range} and {count} in the post's words. */
+export function fillScheduleText(text: string, values: { timezone: string; range: string; count: number }): string {
+  return text
+    .replace(/\{timezone\}/g, values.timezone)
+    .replace(/\{range\}/g, values.range)
+    .replace(/\{count\}/g, `${values.count} stream${values.count === 1 ? "" : "s"}`);
+}
 export const DAY_PICKERS = ["buttons", "dropdown", "off"] as const;
 export type DayPicker = (typeof DAY_PICKERS)[number];
 export const DAY_PICKER_LABELS: Record<DayPicker, string> = { buttons: "Day buttons", dropdown: "Pick a day dropdown", off: "Off" };

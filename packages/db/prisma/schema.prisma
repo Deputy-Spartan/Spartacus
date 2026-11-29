@@ -3301,6 +3301,7 @@ model StreamExtrasConfig {
   scheduleAddButton      Boolean @default(true) // the "Open full calendar" button (adding to a calendar is on that page)
   scheduleCalendarPlace  String  @default("inside") // inside (the embed box) | attached (outside it)
   schedulePin            Boolean @default(false) // pin the schedule post
+  scheduleLook           Json    @default("{}") // words + look of the post, picture and website (cleanScheduleLook)
   scheduleEventsMode     String  @default("next") // next | each (next per streamer) | week | all
   // Viewer rewards (Twitch chat)
   rewardsEnabled       Boolean   @default(false)

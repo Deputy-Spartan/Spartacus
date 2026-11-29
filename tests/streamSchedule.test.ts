@@ -1,7 +1,7 @@
 // Stream Schedule module: repeats and skipped days, socials, saved games.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDaysIso, cleanWeekText, cleanGames, cleanSocials, nextOccurrence, occursOn, rememberGame, slotPlatformsFor, socialHandle, socialHandleOk, streamerSocialUrl } from "../packages/shared";
+import { SCHEDULE_LOOK_DEFAULTS, cleanScheduleLook, defaultScheduleText, fillScheduleText, addDaysIso, cleanWeekText, cleanGames, cleanSocials, nextOccurrence, occursOn, rememberGame, slotPlatformsFor, socialHandle, socialHandleOk, streamerSocialUrl } from "../packages/shared";
 
 test("stream schedule: weekly from a start date, with a skipped day", () => {
   // 2026-12-01 is a Tuesday (dayOfWeek 2).
@@ -96,6 +96,28 @@ test("stream schedule: the clean post (next up, big days, game small, links once
   assert.equal(cleanWeekText([], true), "-# Nothing planned yet.");
   // A later week has no next up.
   assert.ok(!cleanWeekText(all, false).includes("NEXT UP"));
+});
+
+test("stream schedule: post words and look are kept to what's allowed", () => {
+  const look = cleanScheduleLook({ title: "  My streams ", side: "#ff0000", accent: "red", weekStart: "mon", chip: "nope", rounded: false, webBtn: "   ", text: "Hi\r\nthere" });
+  assert.equal(look.title, "My streams");
+  assert.equal(look.side, "#FF0000");
+  assert.equal(look.accent, SCHEDULE_LOOK_DEFAULTS.accent, "a bad color falls back");
+  assert.equal(look.weekStart, "mon");
+  assert.equal(look.chip, "game");
+  assert.equal(look.rounded, false);
+  assert.equal(look.webBtn, SCHEDULE_LOOK_DEFAULTS.webBtn, "an empty button gets its default text");
+  assert.equal(look.text, "Hi\nthere");
+  assert.deepEqual(cleanScheduleLook(null), SCHEDULE_LOOK_DEFAULTS);
+
+  // The default words match what's under the post.
+  const buttons = defaultScheduleText({ layout: "month", picker: "buttons", websiteButton: true });
+  assert.match(buttons, /Tap a day/);
+  assert.match(buttons, /Open full calendar/);
+  const none = defaultScheduleText({ layout: "two", picker: "off", websiteButton: false });
+  assert.ok(!none.includes("Remind me") && !none.includes("Open full calendar"));
+  assert.match(none, /the next 2 weeks/);
+  assert.equal(fillScheduleText("In {timezone}: {count} ({range})", { timezone: "Eastern", range: "Nov 29 – Dec 5", count: 1 }), "In Eastern: 1 stream (Nov 29 – Dec 5)");
 });
 
 test("stream schedule: saved games, newest first, no repeats", () => {

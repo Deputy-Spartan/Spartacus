@@ -2,22 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  CALENDAR_LAYOUTS,
-  CALENDAR_LAYOUT_LABELS,
-  CALENDAR_LOOKS,
-  CALENDAR_LOOK_LABELS,
-  CALENDAR_PLACES,
-  CALENDAR_PLACE_LABELS,
-  COMMON_TIMEZONES,
-  DAY_PICKERS,
-  DAY_PICKER_LABELS,
   REPEAT_LABELS,
   SCHEDULE_PLAN_WEEKS,
-  SCHEDULE_POST_DEFAULTS,
   SCHEDULE_QUICK_TIMES,
-  SCHEDULE_TIPS,
-  SCHEDULE_EVENT_MODES,
-  SCHEDULE_EVENT_MODE_LABELS,
   SOCIAL_INFO,
   SOCIAL_TYPES,
   STREAMER_COLORS,
@@ -26,7 +13,6 @@ import {
   formatTimeOfDay,
   isLiveSocial,
   occursOn,
-  scheduleWeekLabel,
   socialHandle,
   socialHandleOk,
   streamerSocialUrl,
@@ -36,11 +22,10 @@ import {
   type StreamerSocial,
 } from "@spartacus/shared";
 import { NeonCard } from "../ui/NeonCard";
-import { ChannelSelect } from "../ui/ChannelSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { useConfirm } from "../ui/ConfirmDialog";
-import { ModuleMessage, designFrom } from "../embedCreator/ModuleMessage";
 import { SOCIAL_LOGO_PATHS } from "../../lib/socialLogos";
+import { PostSettings } from "./PostSettings";
 import { api, type ScheduleRecentRow, type ScheduleStreamerInput, type ScheduleStreamerRow, type StreamScheduleData, type StreamSlotRow } from "../../lib/api";
 
 // Stream Schedule module: Streamers (set up once), Weekly Planner (up to a
@@ -294,7 +279,7 @@ export function StreamSchedule({ guildId }: { guildId: string }) {
         />
       )}
 
-      {tab === "settings" && <SettingsTab guildId={guildId} data={data} onSaved={reload} setNote={setNote} />}
+      {tab === "settings" && <PostSettings guildId={guildId} data={data} onSaved={reload} setNote={setNote} />}
 
       {modal?.kind === "streamer" && (
         <StreamerDialog
@@ -1411,206 +1396,3 @@ function RecentTab({
   );
 }
 
-// ---------- ⚙ Post settings ----------
-function SettingsTab({ guildId, data, onSaved, setNote }: { guildId: string; data: StreamScheduleData; onSaved: () => Promise<unknown>; setNote: (n: string | null) => void }) {
-  const c = data.config;
-  const [msg, setMsg] = useState<string | null>(null);
-  async function save(patch: Record<string, unknown>) {
-    setMsg("Saving…");
-    try {
-      const r = await api.saveStreamExtras(guildId, patch);
-      setNote(r.scheduleNote);
-      setMsg("Saved.");
-      await onSaved();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Couldn't save it.");
-    }
-  }
-  const count = data.slots.length;
-  return (
-    <div className="space-y-4 max-w-3xl">
-      <NeonCard>
-        <p className="font-medium mb-1">Where the schedule posts</p>
-        <p className={`${hint} mb-3`}>One post that keeps itself up to date: the next 7 days, the calendar picture and the buttons. Every time shows in each viewer&apos;s own time zone.</p>
-        <label className={label}>Schedule channel</label>
-        <ChannelSelect guildId={guildId} value={c.scheduleChannelId} onChange={(id) => save({ scheduleChannelId: id || null })} kind="text" />
-        <div className="grid sm:grid-cols-2 gap-4 mt-4">
-          <div className="min-w-0">
-            <label className={label}>Your time zone</label>
-            <select className={field} value={c.scheduleTimezone} onChange={(e) => save({ scheduleTimezone: e.target.value })}>
-              {[...new Set([c.scheduleTimezone, ...COMMON_TIMEZONES])].map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
-            <p className={`${hint} mt-1`}>The times you pick are in this zone.</p>
-          </div>
-          <div className="min-w-0">
-            <label className={label}>Discord events</label>
-            <label className="flex items-center gap-3 min-h-[42px] text-sm text-slate-300">
-              <ToggleSwitch enabled={c.scheduleCreateEvents} onChange={(v) => save({ scheduleCreateEvents: v })} />
-              Make Discord events (members tap Interested for a reminder)
-            </label>
-          </div>
-        </div>
-        <div className="mt-4 pt-4 border-t border-white/5">
-          <p className="text-sm font-medium mb-2">Post style</p>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["calendar", "📅 Calendar + how-to"],
-                ["clean", "✨ Day list (next up on top)"],
-                ["classic", "📋 Classic (a box per day)"],
-              ] as const
-            ).map(([k, n]) => (
-              <button key={k} type="button" className={chip(c.schedulePostStyle === k)} aria-pressed={c.schedulePostStyle === k} onClick={() => save({ schedulePostStyle: k })}>
-                {n}
-              </button>
-            ))}
-          </div>
-          <p className={`${hint} mt-1.5`}>
-            {c.schedulePostStyle === "calendar"
-              ? "Just the calendar picture, with a short how-to at the top: tapping a day, Remind me, and what the website button does. It matches your buttons or dropdown. (Needs the calendar picture on.)"
-              : c.schedulePostStyle === "classic"
-                ? "Every day gets its own box with the watch links on each stream."
-                : "The next stream is on top with a countdown, then every day of the week with its streams."}
-          </p>
-        </div>
-        <div className="mt-4 pt-4 border-t border-white/5 space-y-3">
-          <label className="flex items-center gap-3 text-sm text-slate-300">
-            <ToggleSwitch enabled={c.scheduleCalendar} onChange={(v) => save({ scheduleCalendar: v })} />
-            <span>
-              <b className="text-slate-100">Calendar picture</b> on this week&apos;s post
-            </span>
-          </label>
-          {c.scheduleCalendar && (
-            <>
-              <div>
-                <span className={label}>Layout</span>
-                <div className="flex flex-wrap gap-2">
-                  {CALENDAR_LAYOUTS.map((k) => (
-                    <button key={k} type="button" className={chip(c.scheduleCalendarLayout === k)} aria-pressed={c.scheduleCalendarLayout === k} onClick={() => save({ scheduleCalendarLayout: k })}>
-                      {CALENDAR_LAYOUT_LABELS[k]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <span className={label}>Where the picture goes</span>
-                <div className="flex flex-wrap gap-2">
-                  {CALENDAR_PLACES.map((k) => (
-                    <button key={k} type="button" className={chip(c.scheduleCalendarPlace === k)} aria-pressed={c.scheduleCalendarPlace === k} onClick={() => save({ scheduleCalendarPlace: k })}>
-                      {CALENDAR_PLACE_LABELS[k]}
-                    </button>
-                  ))}
-                </div>
-                <p className={`${hint} mt-1.5`}>
-                  {c.scheduleCalendarPlace === "inside" ? "The picture sits at the bottom of the post's box." : "The picture is attached to the message on its own, outside the post's box. Members can tap it to open it full size."}
-                </p>
-              </div>
-              <div>
-                <span className={label}>Look</span>
-                <div className="flex flex-wrap gap-2">
-                  {CALENDAR_LOOKS.map((k) => (
-                    <button key={k} type="button" className={chip(c.scheduleCalendarLook === k)} aria-pressed={c.scheduleCalendarLook === k} onClick={() => save({ scheduleCalendarLook: k })}>
-                      {CALENDAR_LOOK_LABELS[k]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-          <div>
-            <span className={label}>Tap a day (under the post)</span>
-            <div className="flex flex-wrap gap-2">
-              {DAY_PICKERS.map((k) => (
-                <button key={k} type="button" className={chip(c.scheduleDayPicker === k)} aria-pressed={c.scheduleDayPicker === k} onClick={() => save({ scheduleDayPicker: k })}>
-                  {DAY_PICKER_LABELS[k]}
-                </button>
-              ))}
-            </div>
-            <p className={`${hint} mt-1.5`}>Pick one. Members tap a day to see its streams privately, in their own time zone, with Add to Google Calendar and 🔔 Remind me (a DM 15 minutes before).</p>
-          </div>
-          <label className="flex items-center gap-3 text-sm text-slate-300">
-            <ToggleSwitch enabled={c.scheduleAddButton} onChange={(v) => save({ scheduleAddButton: v })} />
-            <span>
-              <b className="text-slate-100">Open full calendar</b> button
-            </span>
-          </label>
-          {c.scheduleAddButton && (
-            <p className={hint}>
-              The full calendar page:{" "}
-              <a href={c.pageUrl} target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:underline break-all">
-                {c.pageUrl}
-              </a>
-              . Anyone can open it, no login. It has an Add to my calendar button for Google, Apple or Outlook, and their calendars update by themselves.
-            </p>
-          )}
-        </div>
-        <div className="mt-4 pt-4 border-t border-white/5 space-y-3">
-          <label className="flex items-center gap-3 text-sm text-slate-300">
-            <ToggleSwitch enabled={c.schedulePin} onChange={(v) => save({ schedulePin: v })} />
-            <span>
-              <b className="text-slate-100">Pin the post</b> <span className={hint}>(off: it&apos;s never pinned)</span>
-            </span>
-          </label>
-          {c.scheduleCreateEvents && (
-            <div>
-              <span className={label}>Discord events at a time</span>
-              <div className="flex flex-wrap gap-2">
-                {SCHEDULE_EVENT_MODES.map((k) => (
-                  <button key={k} type="button" className={chip(c.scheduleEventsMode === k)} aria-pressed={c.scheduleEventsMode === k} onClick={() => save({ scheduleEventsMode: k })}>
-                    {SCHEDULE_EVENT_MODE_LABELS[k]}
-                  </button>
-                ))}
-              </div>
-              <p className={`${hint} mt-1.5`}>
-                {c.scheduleEventsMode === "all"
-                  ? "Every planned stream gets an event. With a month planned that's a lot in the Events list."
-                  : "When a stream finishes, the next one's event is made automatically, so the Events list stays short."}
-              </p>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-3 mt-4">
-          <button
-            type="button"
-            className={ghost}
-            onClick={async () => {
-              setMsg("Updating…");
-              try {
-                const r = await api.refreshStreamSchedule(guildId);
-                setNote(r.note);
-                setMsg("Updated.");
-              } catch (e) {
-                setMsg(e instanceof Error ? e.message : "Couldn't update it.");
-              }
-            }}
-          >
-            Update the posts now
-          </button>
-          {msg && <span className={hint}>{msg}</span>}
-        </div>
-      </NeonCard>
-
-      <ModuleMessage
-        guildId={guildId}
-        title="Schedule post"
-        description="The look of each week's post. That week's days are added under its first embed, a section per day."
-        ownerKey="streamExtras:schedulePost"
-        savedEmbedId={c.scheduleEmbedId}
-        onSavedEmbedChange={(id) => save({ scheduleEmbedId: id })}
-        seed={() => designFrom({ title: SCHEDULE_POST_DEFAULTS.title, description: SCHEDULE_POST_DEFAULTS.description, footer: SCHEDULE_POST_DEFAULTS.footer, color: SCHEDULE_POST_DEFAULTS.color })}
-        tokens={[
-          { token: "{when}", description: "This week, Next week, In 2 weeks…" },
-          { token: "{week}", description: "That week's dates, e.g. Mon, Nov 30 – Sun, Dec 6" },
-          { token: "{count}", description: "How many streams that week, e.g. 14 streams" },
-          { token: "{tips}", description: "The time zone and /schedule add tips (only on this week's post)" },
-          { token: "{timezone}", description: "Your server's time zone" },
-        ]}
-        tokenValues={{ "{timezone}": c.scheduleTimezone, "{when}": "This week", "{week}": scheduleWeekLabel(c.scheduleTimezone, false), "{count}": `${count} stream${count === 1 ? "" : "s"}`, "{tips}": SCHEDULE_TIPS }}
-      />
-    </div>
-  );
-}

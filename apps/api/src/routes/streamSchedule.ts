@@ -1,7 +1,12 @@
 import { Router, type Request } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import {
+  CALENDAR_LAYOUTS,
+  CALENDAR_LOOKS,
   SCHEDULE_REPEATS,
+  cleanScheduleLook,
+  type CalendarLayout,
+  type CalendarLook,
   STREAMER_COLORS,
   STREAM_EXTRAS_DEFAULTS,
   type ScheduleRepeat,
@@ -21,6 +26,7 @@ import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
 import { lastScheduleNote, refreshScheduleSoon } from "../lib/scheduleRefresh";
+import { buildSchedulePage, loadSchedule } from "./publicSchedule";
 
 // Stream Schedule module: streamers set up once, a planner up to a month
 // ahead, recent streams and saved games. Streams are still StreamSlot rows, so
@@ -139,6 +145,7 @@ router.get("/guilds/:guildId/stream-schedule", requireAuth, requireGuildPermissi
       scheduleDayPicker: config?.scheduleDayPicker === "both" || !config ? "buttons" : config.scheduleDayPicker,
       scheduleCalendarPlace: config?.scheduleCalendarPlace ?? "inside",
       schedulePin: config?.schedulePin ?? false,
+      scheduleLook: cleanScheduleLook(config?.scheduleLook),
       scheduleEventsMode: config?.scheduleEventsMode ?? "next",
       scheduleAddButton: config?.scheduleAddButton ?? true,
       // The public calendar page (Open full calendar / Add to my calendar).
@@ -318,6 +325,31 @@ router.post("/guilds/:guildId/stream-schedule/streams/:id/skip", requireAuth, re
     await prisma.streamSlot.update({ where: { id: slot.id }, data: { skipDates: skip.slice(-60) as unknown as Prisma.InputJsonValue } });
   }
   res.json({ note: await refresh(guildId) });
+});
+
+// ---- Post settings preview: the real picture and the real website page, from a draft ----
+function draftParts(b: Record<string, unknown>) {
+  return {
+    look: cleanScheduleLook(b.look),
+    theme: ((CALENDAR_LOOKS as readonly unknown[]).includes(b.theme) ? b.theme : "steel") as CalendarLook,
+    layout: ((CALENDAR_LAYOUTS as readonly unknown[]).includes(b.layout) ? b.layout : "month") as CalendarLayout,
+  };
+}
+router.post("/guilds/:guildId/stream-schedule/preview/picture", requireAuth, requireGuildPermission, async (req, res) => {
+  const s = await loadSchedule(req.params.guildId, false);
+  if (!s) return res.status(404).json({ error: "Not found." });
+  const d = draftParts((req.body ?? {}) as Record<string, unknown>);
+  const { renderScheduleCalendar } = await import("@spartacus/bot");
+  const png = await renderScheduleCalendar({ guildName: s.name, timeZone: s.tz, layout: d.layout, look: d.theme, style: d.look, slots: s.slots, colors: s.colors });
+  res.setHeader("Cache-Control", "no-store");
+  res.type("image/png").send(png);
+});
+router.post("/guilds/:guildId/stream-schedule/preview/page", requireAuth, requireGuildPermission, async (req, res) => {
+  const s = await loadSchedule(req.params.guildId, false);
+  if (!s) return res.status(404).json({ error: "Not found." });
+  const d = draftParts((req.body ?? {}) as Record<string, unknown>);
+  res.setHeader("Cache-Control", "no-store");
+  res.type("text/html").send(buildSchedulePage(req.params.guildId, { ...s, look: d.look, theme: d.theme }, publicBase(req)));
 });
 
 // ---- Saved games ----

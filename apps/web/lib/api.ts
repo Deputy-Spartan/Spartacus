@@ -335,6 +335,7 @@ export interface StreamScheduleData {
     scheduleCalendarPlace: import("@spartacus/shared").CalendarPlace;
     schedulePin: boolean;
     scheduleEventsMode: import("@spartacus/shared").ScheduleEventMode;
+    scheduleLook: import("@spartacus/shared").ScheduleLook;
     pageUrl: string;
   };
   streamers: ScheduleStreamerRow[];
@@ -2565,6 +2566,17 @@ export const api = {
     request<CommandListSettingsRow & { error?: string | null }>(`/guilds/${guildId}/command-list`, { method: "PUT", body: JSON.stringify(body) }),
   postCommandList: (guildId: string) => request<CommandListSettingsRow>(`/guilds/${guildId}/command-list/post`, { method: "POST" }),
   deleteStreamSlot: (guildId: string, id: string) => request<{ note: string | null }>(`/guilds/${guildId}/stream-extras/slots/${id}`, { method: "DELETE" }),
+  // Post settings preview: the real calendar picture (PNG) and website page (HTML) from a draft.
+  previewSchedulePicture: async (guildId: string, body: { look: unknown; theme: string; layout: string }) => {
+    const res = await send(`/guilds/${guildId}/stream-schedule/preview/picture`, { method: "POST", body: JSON.stringify(body) });
+    if (!res.ok) throw new Error("Couldn't draw the preview.");
+    return res.blob();
+  },
+  previewSchedulePage: async (guildId: string, body: { look: unknown; theme: string }) => {
+    const res = await send(`/guilds/${guildId}/stream-schedule/preview/page`, { method: "POST", body: JSON.stringify(body) });
+    if (!res.ok) throw new Error("Couldn't load the preview.");
+    return res.text();
+  },
   getStreamSchedule: (guildId: string) => request<StreamScheduleData>(`/guilds/${guildId}/stream-schedule`),
   addScheduleStreamer: (guildId: string, body: ScheduleStreamerInput) =>
     request<{ streamer: ScheduleStreamerRow }>(`/guilds/${guildId}/stream-schedule/streamers`, { method: "POST", body: JSON.stringify(body) }),

@@ -170,7 +170,9 @@ export { refreshRolePanel } from "./jobs/rolePanelPoster";
 export { bumpRulesVersion } from "./modules/security/rulesGate";
 export { refreshBumpStatus, sendBumpStatusNow } from "./lib/bumpStatus";
 export { checkStreamerNow, sendTestAlert } from "./modules/community/goLive";
-export { removeSlot as removeStreamSlot, updateSchedule } from "./modules/stream/schedule";
+export { removeSlot as removeStreamSlot, updateSchedule, calendarHowTo } from "./modules/stream/schedule";
+// Re-exported so the dashboard's Post settings preview draws the real calendar picture.
+export { renderScheduleCalendar } from "./modules/stream/scheduleCalendar";
 export { postClipOfTheWeek } from "./modules/stream/clips";
 export { forgetChatCommands, runChatCommandFrom } from "./lib/chatCommands";
 export { canChat as streamAccountCanChat } from "./modules/stream/accounts";

@@ -6,6 +6,7 @@ import { StyleToggleInput } from "../ui/StyleToggleInput";
 import { DiscordTextCheck } from "../ui/DiscordTextCheck";
 import type { EmbedCreatorEmbed, EmbedCreatorField } from "../../lib/api";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { ImageUrlField } from "../ui/ImageUrlField";
 
 const COLOR_PRESETS = ["#7B99BC", "#5E7FA6", "#7CB88F", "#D8AE6B", "#C77B7B", "#B98AD1", "#5865F2"];
 
@@ -210,21 +211,11 @@ export function EmbedCard({ guildId, embed, index, onChange, onDuplicate, onRemo
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] text-slate-500 block mb-1.5">Thumbnail URL</label>
-                <input
-                  className="w-full bg-base-950 border border-white/10 rounded-lg p-2 text-xs"
-                  value={embed.thumbnailUrl ?? ""}
-                  onChange={(e) => set("thumbnailUrl", e.target.value)}
-                  placeholder="Small, top-right"
-                />
+                <ImageUrlField guildId={guildId} value={embed.thumbnailUrl ?? ""} onChange={(v) => set("thumbnailUrl", v)} placeholder="Small, top-right" />
               </div>
               <div>
                 <label className="text-[11px] text-slate-500 block mb-1.5">Image URL</label>
-                <input
-                  className="w-full bg-base-950 border border-white/10 rounded-lg p-2 text-xs"
-                  value={embed.imageUrl ?? ""}
-                  onChange={(e) => set("imageUrl", e.target.value)}
-                  placeholder="Large, bottom"
-                />
+                <ImageUrlField guildId={guildId} value={embed.imageUrl ?? ""} onChange={(v) => set("imageUrl", v)} placeholder="Large, bottom" />
               </div>
             </div>
           </div>

@@ -11,6 +11,7 @@ import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { FormError } from "../../../../components/ui/FormError";
 import { MarkdownToolbar } from "../../../../components/ui/MarkdownToolbar";
+import { UploadPictureButton } from "../../../../components/ui/ImageUrlField";
 import { TournamentsTab } from "../../../../components/matchmaking/TournamentsTab";
 import { MatchmakingGuide } from "../../../../components/matchmaking/MatchmakingGuide";
 import { DateTimeZoneField } from "../../../../components/ui/DateTimeZoneField";
@@ -1205,11 +1206,17 @@ function MessagesTab({ guildId, startKey }: { guildId: string; startKey?: MatchT
                       </div>
                       <div>
                         <Label>Thumbnail link</Label>
-                        <input className={inputClass} placeholder="https://" value={value("thumbnail")} onChange={(e) => change("thumbnail", e.target.value)} />
+                        <div className="flex flex-wrap gap-1.5">
+                          <input className={`${inputClass} flex-1 min-w-0`} placeholder="https://" value={value("thumbnail")} onChange={(e) => change("thumbnail", e.target.value)} />
+                          <UploadPictureButton guildId={guildId} onUploaded={(url) => change("thumbnail", url)} />
+                        </div>
                       </div>
                       <div>
                         <Label>Large image link</Label>
-                        <input className={inputClass} placeholder="https://" value={value("image")} onChange={(e) => change("image", e.target.value)} />
+                        <div className="flex flex-wrap gap-1.5">
+                          <input className={`${inputClass} flex-1 min-w-0`} placeholder="https://" value={value("image")} onChange={(e) => change("image", e.target.value)} />
+                          <UploadPictureButton guildId={guildId} onUploaded={(url) => change("image", url)} />
+                        </div>
                       </div>
                     </div>
                     <Hint>Links must start with http:// or https://. Discord may not show an image link it can't load.</Hint>

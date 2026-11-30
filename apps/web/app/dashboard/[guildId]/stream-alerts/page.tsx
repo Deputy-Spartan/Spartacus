@@ -13,6 +13,7 @@ import { PlaceholderExamples } from "../../../../components/ui/PlaceholderExampl
 import { MarkdownToolbar } from "../../../../components/ui/MarkdownToolbar";
 import { EmbedExtraFields } from "../../../../components/ui/EmbedExtraFields";
 import { EmojiPicker } from "../../../../components/ui/EmojiPicker";
+import { UploadPictureButton } from "../../../../components/ui/ImageUrlField";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
@@ -863,9 +864,15 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
                 </div>
               </div>
               <label className={sub2}>Big Image Link (replaces the stream preview)</label>
-              <input className={field} value={o.imageUrl ?? ""} placeholder="https://… (a banner or GIF)" onChange={(e) => set("imageUrl", e.target.value)} />
+              <div className="flex flex-wrap gap-1.5">
+                <input className={`${field} flex-1 min-w-0`} value={o.imageUrl ?? ""} placeholder="https://… (a banner or GIF)" onChange={(e) => set("imageUrl", e.target.value)} />
+                <UploadPictureButton guildId={guildId} onUploaded={(url) => set("imageUrl", url)} />
+              </div>
               <label className={sub2}>Small Corner Image Link</label>
-              <input className={field} value={o.thumbnailUrl ?? ""} placeholder="https://… (their logo; empty = their avatar)" onChange={(e) => set("thumbnailUrl", e.target.value)} />
+              <div className="flex flex-wrap gap-1.5">
+                <input className={`${field} flex-1 min-w-0`} value={o.thumbnailUrl ?? ""} placeholder="https://… (their logo; empty = their avatar)" onChange={(e) => set("thumbnailUrl", e.target.value)} />
+                <UploadPictureButton guildId={guildId} onUploaded={(url) => set("thumbnailUrl", url)} />
+              </div>
               <label className={sub2}>Footer</label>
               <DiscordEnhance kind="footer" placeholders>
               <input className={field} value={o.footerText ?? ""} placeholder={p.id === "other" ? site || "Stream" : p.name} onChange={(e) => set("footerText", e.target.value)} maxLength={2000} />

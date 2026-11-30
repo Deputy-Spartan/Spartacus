@@ -3720,3 +3720,18 @@ model GuildPlan {
   @@index([guildId])
   @@index([ownerDiscordId])
 }
+
+// A picture uploaded from the dashboard (embed pictures, panels…). Served
+// publicly at /img/<id>.<ext> so the link never expires, unlike Discord
+// attachment links.
+model UploadedImage {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String?
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([guildId, createdAt])
+}

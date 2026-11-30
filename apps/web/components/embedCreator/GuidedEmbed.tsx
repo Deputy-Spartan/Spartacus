@@ -8,6 +8,7 @@ import { ChannelSelect } from "../ui/ChannelSelect";
 import { MentionTextarea } from "../ui/MentionTextarea";
 import { DiscordInput } from "../ui/DiscordTextBox";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { UploadPictureButton } from "../ui/ImageUrlField";
 import { StepFlow, type FlowStep, type StepTone } from "../ui/StepFlow";
 
 // Embed Creator › Step by step: one small step at a time, for the first embed
@@ -233,12 +234,23 @@ export function GuidedEmbed({
           </div>
           <div>
             <label className={label}>Small picture link (top right)</label>
-            <DiscordInput guildId={guildId} kind="url" required={false} className={field} value={e.thumbnailUrl} placeholder="https://…" onChange={(v) => setE({ thumbnailUrl: v })} />
+            <div className="flex flex-wrap items-start gap-1.5">
+              <div className="flex-1 min-w-0">
+                <DiscordInput guildId={guildId} kind="url" required={false} className={field} value={e.thumbnailUrl} placeholder="https://… or tap Upload" onChange={(v) => setE({ thumbnailUrl: v })} />
+              </div>
+              <UploadPictureButton guildId={guildId} className="h-[42px]" onUploaded={(url) => setE({ thumbnailUrl: url })} />
+            </div>
           </div>
           <div>
             <label className={label}>Big picture link (bottom)</label>
-            <DiscordInput guildId={guildId} kind="url" required={false} className={field} value={e.imageUrl} placeholder="https://…" onChange={(v) => setE({ imageUrl: v })} />
+            <div className="flex flex-wrap items-start gap-1.5">
+              <div className="flex-1 min-w-0">
+                <DiscordInput guildId={guildId} kind="url" required={false} className={field} value={e.imageUrl} placeholder="https://… or tap Upload" onChange={(v) => setE({ imageUrl: v })} />
+              </div>
+              <UploadPictureButton guildId={guildId} className="h-[42px]" onUploaded={(url) => setE({ imageUrl: url })} />
+            </div>
           </div>
+          <p className="text-[11px] text-slate-500 -mt-1">📤 Upload takes a picture from your phone or computer. Its link never expires.</p>
         </>
       ),
     },

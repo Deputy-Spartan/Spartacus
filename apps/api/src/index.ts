@@ -56,7 +56,7 @@ import roleManagerRouter from "./routes/roleManager";
 import tempChannelsRouter from "./routes/tempChannels";
 import ticketsRouter from "./routes/tickets";
 import rolePanelsRouter from "./routes/rolePanels";
-import uploadsRouter from "./routes/uploads";
+import uploadsRouter, { publicImagesRouter } from "./routes/uploads";
 import announcementsRouter from "./routes/announcements";
 import autoPurgeRouter from "./routes/autoPurge";
 import slowModeRouter from "./routes/slowMode";
@@ -155,6 +155,7 @@ app.use((req, _res, next) => {
 // monitors (UptimeRobot etc.) can hit it without credentials.
 app.use(healthRouter);
 app.use(publicStatsRouter);
+app.use(publicImagesRouter); // dashboard-uploaded pictures, public so Discord can load them
 app.use(activityRouter);
 
 app.use(planGate); // paid plans for overlays and the chat bot (Streamer Kit)

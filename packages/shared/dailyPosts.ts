@@ -215,3 +215,59 @@ export const BUILT_IN_QUESTIONS: DailyPostItem[] = [
 export function builtInDailyPosts(kind: DailyPostKind): DailyPostItem[] {
   return kind === "QUOTE" ? BUILT_IN_QUOTES : BUILT_IN_QUESTIONS;
 }
+
+// ---- New ones from the internet ----
+// With "Get new ones from the internet" on, a feed never runs out: quotes come
+// from free quote sites, and questions are written by AI (or come from a free
+// "Would you rather" site). Every post is remembered by its key, so nothing
+// ever posts twice in a server.
+
+/** The same words in any case or punctuation give the same key. */
+export function dailyPostKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+function cleanText(v: unknown, max = 1500): string {
+  return typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+/** ZenQuotes (/api/quotes or /api/random): [{ q, a }]. */
+export function parseZenQuotes(json: unknown): DailyPostItem[] {
+  if (!Array.isArray(json)) return [];
+  return json
+    .map((r) => ({ text: cleanText((r as { q?: unknown })?.q), author: cleanText((r as { a?: unknown })?.a, 150) || null }))
+    .filter((i) => i.text && !/too many requests/i.test(i.text) && i.author !== "zenquotes.io");
+}
+
+/** DummyJSON (/quotes/random): { quote, author }. */
+export function parseDummyQuote(json: unknown): DailyPostItem[] {
+  const r = json as { quote?: unknown; author?: unknown } | null;
+  const text = cleanText(r?.quote);
+  return text ? [{ text, author: cleanText(r?.author, 150) || null }] : [];
+}
+
+/** Truth or Dare bot (/v1/wyr): { question }. */
+export function parseWouldYouRather(json: unknown): DailyPostItem[] {
+  const text = cleanText((json as { question?: unknown } | null)?.question, 500);
+  return text ? [{ text }] : [];
+}
+
+/** The AI's answer, cut down to the one question. */
+export function cleanAiQuestion(raw: string): string | null {
+  const line = raw
+    .split("\n")
+    .map((l) => l.replace(/^\s*(?:[-*\d.)\s]+|question(?: of the day)?:\s*)/i, "").replace(/^["\u201c]|["\u201d]$/g, "").trim())
+    .find((l) => l.length > 0);
+  if (!line || line.length < 10 || line.length > 300 || !line.includes("?")) return null;
+  return line;
+}
+
+/** The first item whose key hasn't been posted yet. */
+export function firstUnseen(items: DailyPostItem[], seen: Set<string>): DailyPostItem | null {
+  return items.find((i) => !seen.has(dailyPostKey(i.text))) ?? null;
+}

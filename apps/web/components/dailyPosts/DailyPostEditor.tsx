@@ -173,7 +173,7 @@ export function DailyPostEditor({ guildId, kind }: { guildId: string; kind: Dail
   const sample: DailyPostItem = entries[0] ?? (config.useBuiltIn ? builtInDailyPosts(kind)[0] : null) ?? { text: isQuote ? "Your quote shows here." : "Your question shows here.", author: "Author" };
   const sampleTokens = dailyPostTokenValues(kind, sample, { date: zonedClock(config.timeZone).longDate, number: config.postCount + 1, server: "Your Server" });
   const unusedCustom = entries.filter((e) => !e.usedAt).length;
-  const nothingToPost = entries.length === 0 && !config.useBuiltIn;
+  const nothingToPost = entries.length === 0 && !config.useBuiltIn && !config.useInternet;
 
   return (
     <div>
@@ -287,8 +287,21 @@ export function DailyPostEditor({ guildId, kind }: { guildId: string; kind: Dail
           </button>
         </div>
         <p className="text-xs text-slate-500 mb-4">
-          Nothing repeats until every {noun} has posted once. {entries.length > 0 ? `${unusedCustom} of your ${entries.length} ${unusedCustom === 1 && entries.length === 1 ? noun : `${noun}s`} haven't posted yet.` : ""}
+          {config.useInternet ? "With new ones from the internet on, nothing ever repeats." : `Nothing repeats until every ${noun} has posted once.`} {entries.length > 0 ? `${unusedCustom} of your ${entries.length} ${unusedCustom === 1 && entries.length === 1 ? noun : `${noun}s`} haven't posted yet.` : ""}
         </p>
+
+        <div className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 mb-3 ${config.useInternet ? "border-emerald-500/40 bg-emerald-500/5" : "border-white/5"}`}>
+          <div>
+            <p className="text-sm font-medium">🌐 Get new ones from the internet</p>
+            <p className="text-xs text-slate-500">
+              {isQuote
+                ? "Never runs out. Each day gets a new quote from free quote websites."
+                : "Never runs out. Each day AI writes a new question (a tiny cost, shown in AI Usage). If AI isn't available, it uses a free \"Would you rather\" website."}{" "}
+              Nothing that has posted here before ever posts again. Your own {noun}s that haven&apos;t posted yet still go first.
+            </p>
+          </div>
+          <ToggleSwitch enabled={config.useInternet} onChange={(v) => patch({ useInternet: v })} label="Get new ones from the internet" />
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-white/5 px-3 py-2.5">
@@ -310,7 +323,7 @@ export function DailyPostEditor({ guildId, kind }: { guildId: string; kind: Dail
         </div>
         {nothingToPost && (
           <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 mb-4">
-            There's nothing to post yet. Add a {noun} below, or turn the built-in list on.
+            There's nothing to post yet. Add a {noun} below, or turn on the built-in list or new ones from the internet.
           </p>
         )}
 
@@ -347,7 +360,7 @@ export function DailyPostEditor({ guildId, kind }: { guildId: string; kind: Dail
 
         {entries.length === 0 ? (
           <p className="text-sm text-slate-500 py-2">
-            You haven't added any {noun}s yet. {config.useBuiltIn ? "The built-in list covers you until you do." : ""}
+            You haven't added any {noun}s yet. {config.useInternet ? "New ones from the internet cover you." : config.useBuiltIn ? "The built-in list covers you until you do." : ""}
           </p>
         ) : (
           <div className="divide-y divide-white/5 max-h-[28rem] overflow-y-auto">

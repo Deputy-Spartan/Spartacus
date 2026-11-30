@@ -16,6 +16,7 @@ import { prisma } from "../lib/prisma";
 import { isSendableChannel } from "../lib/channels";
 import { isModuleEnabled } from "../lib/moduleGate";
 import { resolveSavedEmbed, buildSavedEmbedPayload, type SavedEmbedData } from "../lib/savedEmbedRender";
+import { pickFromInternet, rememberDailyPost } from "../lib/dailyPostSources";
 
 type Result = { ok: boolean; error?: string };
 
@@ -27,10 +28,41 @@ interface Pick {
 
 // Chooses the next quote or question. Nothing repeats until every entry
 // (the server's own, plus the built-in list when it's on) has had a turn.
-async function pickItem(config: DailyPostConfig): Promise<Pick | null> {
+// With "Get new ones from the internet" on, the server's own unused entries
+// still go first, then a new one that has never posted here comes from the
+// internet (or AI for questions), so the list never has to start over.
+async function pickItem(client: Client, config: DailyPostConfig): Promise<Pick | null> {
   const kind = config.kind as DailyPostKind;
   const entries = await prisma.dailyPostEntry.findMany({ where: { guildId: config.guildId, kind }, orderBy: { createdAt: "asc" } });
-  const builtIns = config.useBuiltIn ? builtInDailyPosts(kind) : [];
+
+  if (config.useInternet) {
+    const unusedOwn = entries.filter((e) => !e.usedAt);
+    if (unusedOwn.length > 0) {
+      const e = config.order === "IN_ORDER" ? unusedOwn[0] : unusedOwn[Math.floor(Math.random() * unusedOwn.length)];
+      const item = { text: e.text, author: e.author };
+      return {
+        item,
+        markUsed: async () => {
+          await prisma.dailyPostEntry.update({ where: { id: e.id }, data: { usedAt: new Date() } }).catch(() => null);
+          await prisma.dailyPostConfig.update({ where: { id: config.id }, data: { postCount: { increment: 1 } } });
+          await rememberDailyPost(config.guildId, kind, item, "own");
+        },
+      };
+    }
+    const online = await pickFromInternet(client, config.guildId, kind).catch(() => null);
+    if (online) {
+      return {
+        item: online.item,
+        markUsed: async () => {
+          await prisma.dailyPostConfig.update({ where: { id: config.id }, data: { postCount: { increment: 1 } } });
+          await rememberDailyPost(config.guildId, kind, online.item, online.source);
+        },
+      };
+    }
+    // Every site failed today: fall back to the lists below.
+  }
+
+  const builtIns = config.useBuiltIn || config.useInternet ? builtInDailyPosts(kind) : [];
   if (entries.length === 0 && builtIns.length === 0) return null;
 
   const usedBuiltIn = new Set(Array.isArray(config.usedBuiltIn) ? (config.usedBuiltIn as number[]) : []);
@@ -52,6 +84,7 @@ async function pickItem(config: DailyPostConfig): Promise<Pick | null> {
       if (chosen.builtInIndex !== undefined) nextUsedBuiltIn.push(chosen.builtInIndex);
       if (chosen.entryId) await prisma.dailyPostEntry.update({ where: { id: chosen.entryId }, data: { usedAt: new Date() } }).catch(() => null);
       await prisma.dailyPostConfig.update({ where: { id: config.id }, data: { usedBuiltIn: nextUsedBuiltIn, postCount: { increment: 1 } } });
+      await rememberDailyPost(config.guildId, kind, chosen.item, chosen.entryId ? "own" : "builtin");
     },
   };
 }
@@ -67,8 +100,8 @@ export async function postDailyPost(client: Client, config: DailyPostConfig, opt
   const channel = await client.channels.fetch(config.channelId).catch(() => null);
   if (!isSendableChannel(channel)) return { ok: false, error: "I can't post in that channel. Check that it still exists and that I can see it." };
 
-  const pick = await pickItem(config);
-  if (!pick) return { ok: false, error: kind === "QUOTE" ? "There are no quotes to post. Add one, or turn the built-in list on." : "There are no questions to post. Add one, or turn the built-in list on." };
+  const pick = await pickItem(client, config);
+  if (!pick) return { ok: false, error: kind === "QUOTE" ? "There are no quotes to post. Add one, or turn on the built-in list or new ones from the internet." : "There are no questions to post. Add one, or turn on the built-in list or new ones from the internet." };
 
   const clock = zonedClock(config.timeZone);
   const tokens = dailyPostTokenValues(kind, pick.item, {

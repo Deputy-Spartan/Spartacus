@@ -1279,6 +1279,7 @@ export interface DailyPostConfigRow {
   days: number[]; // 0 = Sunday .. 6 = Saturday
   order: "RANDOM" | "IN_ORDER";
   useBuiltIn: boolean;
+  useInternet: boolean;
   createThread: boolean;
   creatorData: DailyPostCreatorData | null;
   savedEmbedId: string | null;

@@ -37,7 +37,7 @@ export async function aiBudgetState(): Promise<"ok" | "fast" | "pause"> {
   return settings.onEmpty === "keep" ? "ok" : settings.onEmpty;
 }
 
-async function addDay(guildId: string, kind: "chat" | "mod", add: { count?: number; failed?: number; flagged?: number; usage?: AiUsage }) {
+async function addDay(guildId: string, kind: "chat" | "mod" | "daily", add: { count?: number; failed?: number; flagged?: number; usage?: AiUsage }) {
   const cost = add.usage ? aiCostMicros(add.usage) : { total: 0, search: 0 };
   const inc = {
     count: add.count ?? 0,
@@ -109,6 +109,16 @@ export async function recordAiModeration(client: Client, guildId: string, usage:
     if (cost > 0) await checkAlerts(client);
   } catch (err) {
     console.error("[ai-usage] couldn't record a moderation check:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** One Question of the Day written by AI. Counted per day, in the monthly total. Never throws. */
+export async function recordAiDailyPost(client: Client, guildId: string, usage: AiUsage | undefined, failed: boolean) {
+  try {
+    const cost = await addDay(guildId, "daily", { count: 1, failed: failed ? 1 : 0, usage });
+    if (cost > 0) await checkAlerts(client);
+  } catch (err) {
+    console.error("[ai-usage] couldn't record a daily question:", err instanceof Error ? err.message : err);
   }
 }
 

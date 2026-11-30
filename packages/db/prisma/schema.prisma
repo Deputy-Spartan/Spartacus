@@ -2996,6 +2996,7 @@ model DailyPostConfig {
   days         Json    @default("[0,1,2,3,4,5,6]") // 0 = Sunday .. 6 = Saturday
   order        String  @default("RANDOM") // RANDOM | IN_ORDER
   useBuiltIn   Boolean @default(true)
+  useInternet  Boolean @default(false) // never run out: new ones from the internet (quotes) or AI (questions)
   usedBuiltIn  Json    @default("[]") // built-in list positions already posted this time through
   createThread Boolean @default(false)
   creatorData  Json? // { content, embeds, components }, or null for the default message
@@ -3734,4 +3735,20 @@ model UploadedImage {
   createdAt DateTime @default(now())
 
   @@index([guildId, createdAt])
+}
+
+// Every quote or question a server's feed has posted, by its key (see
+// dailyPostKey), so ones from the internet are never posted twice.
+model DailyPostHistory {
+  id       String   @id @default(cuid())
+  guildId  String
+  kind     String // QUOTE | QUESTION
+  key      String
+  text     String
+  author   String?
+  source   String // own | builtin | internet | ai
+  postedAt DateTime @default(now())
+
+  @@unique([guildId, kind, key])
+  @@index([guildId, kind, postedAt])
 }

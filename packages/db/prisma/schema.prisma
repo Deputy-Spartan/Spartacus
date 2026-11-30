@@ -292,6 +292,8 @@ model WelcomeConfig {
   embedExtra          Json? // author/thumbnail/image/footer-icon/timestamp/fields — see apps/web/lib/embedExtra.ts for the shared shape
   savedEmbedId        String? // when set, overrides embedTitle/embedExtra/etc. with an EmbedCreatorPreset's content at send time
   goodbyeSavedEmbedId String? // the goodbye message's own embed; unset = the plain/legacy goodbye
+  leaveEnabled        Boolean @default(true) // off: nothing posts when someone leaves
+  waveLabel           String? // a wave button under the welcome (when no random greeting adds its own); null = none
 }
 
 // A pool of alternate join messages — when at least one is enabled, the bot

@@ -23,7 +23,7 @@ export async function execute(member: GuildMember | PartialGuildMember) {
   const config = await prisma.welcomeConfig.findUnique({ where: { guildId: member.guild.id } });
   // Goodbyes can go to their own channel, like a staff log, instead of the welcome one.
   const channelId = config?.leaveChannelId ?? config?.channelId;
-  if (!config || !channelId) return;
+  if (!config || !channelId || config.leaveEnabled === false) return;
 
   const channel = await member.guild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased()) return;

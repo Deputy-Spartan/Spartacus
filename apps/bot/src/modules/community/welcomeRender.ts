@@ -5,17 +5,32 @@ import { resolveSavedEmbed } from "../../lib/savedEmbedRender";
 import { isSendableChannel } from "../../lib/channels";
 import type { WelcomeConfig, WelcomeGreeting } from "@prisma/client";
 
+// Placeholders for pictures and numbers: {avatar} (their profile picture),
+// {server_icon} and {count} (members now).
+function extraTokens(guild: Guild, member: GuildMember | PartialGuildMember): Record<string, string> {
+  return {
+    "{avatar}": member.user.displayAvatarURL(),
+    "{server_icon}": guild.iconURL() ?? "",
+    "{count}": guild.memberCount.toLocaleString("en-US"),
+  };
+}
+
+// Every {placeholder} in the words, not just the first of each.
+function fillWords(text: string, tokens: Record<string, string>): string {
+  let out = text;
+  for (const [k, v] of Object.entries(tokens)) if (!k.includes("avatar") && !k.includes("icon")) out = out.split(k).join(v);
+  return out;
+}
+
 // Shared by guildMemberAdd.ts (a real join) and sendWelcomeTest below (the
 // dashboard's "Send Test" button) so both produce byte-identical output.
 export async function buildWelcomePayload(guild: Guild, config: WelcomeConfig, member: GuildMember) {
-  const tokens = { "{user}": `<@${member.id}>`, "{server}": guild.name };
+  const tokens = { "{user}": `<@${member.id}>`, "{server}": guild.name, ...extraTokens(guild, member) };
 
   const greetings = await prisma.welcomeGreeting.findMany({ where: { guildId: guild.id, enabled: true } });
   const greeting: WelcomeGreeting | null = greetings.length > 0 ? greetings[Math.floor(Math.random() * greetings.length)] : null;
 
-  const text = (greeting?.text ?? config.welcomeText ?? "Welcome to {server}, {user}!")
-    .replace("{user}", tokens["{user}"])
-    .replace("{server}", tokens["{server}"]);
+  const text = fillWords(greeting?.text ?? config.welcomeText ?? "Welcome to {server}, {user}!", tokens);
 
   const saved = await resolveSavedEmbed(config.savedEmbedId);
   // {message} is the greeting text (a random greeting, or the Welcome Message),
@@ -30,7 +45,7 @@ export async function buildWelcomePayload(guild: Guild, config: WelcomeConfig, m
       buttons: config.buttons,
       embedExtra: config.embedExtra,
     },
-    { thumbnailUrl: member.user.displayAvatarURL(), savedEmbed: saved, guildId: guild.id, tokens: { ...tokens, "{message}": text, "{avatar}": member.user.displayAvatarURL() } }
+    { thumbnailUrl: member.user.displayAvatarURL(), savedEmbed: saved, guildId: guild.id, tokens: { ...tokens, "{message}": text } }
   );
 
   // Discord never delivers a ping notification for a mention that only
@@ -41,9 +56,11 @@ export async function buildWelcomePayload(guild: Guild, config: WelcomeConfig, m
     payload.content = [tokens["{user}"], payload.content].filter(Boolean).join(" ");
   }
 
-  if (greeting) {
+  // A random greeting brings its own wave button; otherwise the welcome's own, when it has one.
+  const waveLabel = greeting ? greeting.buttonLabel : config.waveLabel?.trim();
+  if (waveLabel) {
     const waveRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(`welcomewave:${greeting.id}:${member.id}`).setLabel(greeting.buttonLabel.slice(0, 80)).setStyle(ButtonStyle.Secondary)
+      new ButtonBuilder().setCustomId(`welcomewave:${greeting?.id ?? "main"}:${member.id}`).setLabel(waveLabel.slice(0, 80)).setStyle(ButtonStyle.Secondary)
     );
     payload.components = [...(payload.components ?? []), waveRow];
   }
@@ -58,8 +75,8 @@ export async function buildWelcomePayload(guild: Guild, config: WelcomeConfig, m
 // mentioning them (and getting the same real ping Welcome's test gets) is
 // what actually proves the message works.
 export async function buildGoodbyePayload(guild: Guild, config: WelcomeConfig, member: GuildMember | PartialGuildMember, asMention = false) {
-  const tokens = { "{user}": asMention ? `<@${member.id}>` : member.user.username, "{server}": guild.name };
-  const text = (config.goodbyeText ?? "{user} has left {server}.").replace("{user}", tokens["{user}"]).replace("{server}", tokens["{server}"]);
+  const tokens = { "{user}": asMention ? `<@${member.id}>` : member.user.username, "{server}": guild.name, ...extraTokens(guild, member) };
+  const text = fillWords(config.goodbyeText ?? "{user} has left {server}.", tokens);
 
   // The goodbye has its own embed now; before that it shared the welcome's.
   const saved = await resolveSavedEmbed(config.goodbyeSavedEmbedId);
@@ -95,6 +112,7 @@ export async function sendWelcomeTest(client: Client, guildId: string, callerId:
   const guild = await client.guilds.fetch(guildId).catch(() => null);
   if (!guild) return { ok: false, error: "Couldn't load this server." };
 
+  if (kind === "goodbye" && config.leaveEnabled === false) return { ok: false, error: "Leave messages are off. Turn them on in the Channels step." };
   const channelId = kind === "goodbye" ? config.leaveChannelId ?? config.channelId : config.channelId;
   const channel = await guild.channels.fetch(channelId).catch(() => null);
   if (!isSendableChannel(channel)) return { ok: false, error: "The configured channel isn't postable." };

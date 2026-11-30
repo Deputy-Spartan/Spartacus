@@ -23,6 +23,8 @@ router.get("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, asyn
       channelId: null,
       leaveChannelId: null,
       pingAboveEmbed: true,
+      leaveEnabled: true,
+      waveLabel: null,
       welcomeText: "Welcome to {server}, {user}!",
       goodbyeText: "{user} has left {server}.",
       embedColor: "#00E5FF",
@@ -34,8 +36,10 @@ router.get("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, asyn
 });
 
 router.put("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, async (req, res) => {
-  const { channelId, leaveChannelId, pingAboveEmbed, welcomeText, goodbyeText, embedColor, embedEnabled, embedTitle, buttons, embedExtra, savedEmbedId, goodbyeSavedEmbedId } = req.body as {
+  const { leaveEnabled, waveLabel, channelId, leaveChannelId, pingAboveEmbed, welcomeText, goodbyeText, embedColor, embedEnabled, embedTitle, buttons, embedExtra, savedEmbedId, goodbyeSavedEmbedId } = req.body as {
     goodbyeSavedEmbedId?: string | null;
+    leaveEnabled?: boolean;
+    waveLabel?: string | null;
     channelId?: string;
     leaveChannelId?: string | null;
     pingAboveEmbed?: boolean;
@@ -53,6 +57,8 @@ router.put("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, asyn
     channelId,
     leaveChannelId: leaveChannelId || null,
     pingAboveEmbed: pingAboveEmbed !== false,
+    leaveEnabled: leaveEnabled !== false,
+    waveLabel: typeof waveLabel === "string" && waveLabel.trim() ? waveLabel.trim().slice(0, 80) : null,
     welcomeText,
     goodbyeText,
     embedColor,

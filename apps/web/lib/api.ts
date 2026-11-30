@@ -3013,6 +3013,7 @@ export const api = {
 
   getErrors: (guildId: string) => request<ErrorLogRow[]>(`/guilds/${guildId}/errors`),
   clearErrors: (guildId: string) => request(`/guilds/${guildId}/errors`, { method: "DELETE" }),
+  reportPageCrash: (guildId: string, body: { message: string; stack?: string; page: string }) => request(`/guilds/${guildId}/errors/page`, { method: "POST", body: JSON.stringify(body) }),
 
   getAlertSettings: (guildId: string) => request<AlertSettingsRow>(`/guilds/${guildId}/alert-settings`),
   updateAlertSettings: (guildId: string, input: Partial<AlertSettingsRow>) =>

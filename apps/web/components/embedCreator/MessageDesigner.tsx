@@ -24,7 +24,10 @@ function emptyRow(): EmbedCreatorComponentRow {
 // Delivery fields don't apply to a module's own message, which the bot
 // always posts to that module's channel.
 export function toCreatorState(data: DesignedMessage): EmbedCreatorState {
-  return { deliveryMode: "bot", channelId: "", webhookUrl: "", profileName: "", profileAvatar: "", content: data.content ?? "", embeds: data.embeds ?? [], components: data.components ?? [] };
+  // Older saved messages can be missing an embed's fields or a row's items.
+  const embeds = (data.embeds ?? []).filter(Boolean).map((e) => ({ ...e, fields: Array.isArray(e.fields) ? e.fields.filter(Boolean) : [] }));
+  const components = (data.components ?? []).filter(Boolean).map((r) => ({ ...r, items: Array.isArray(r.items) ? r.items.filter(Boolean) : [] })) as EmbedCreatorState["components"];
+  return { deliveryMode: "bot", channelId: "", webhookUrl: "", profileName: "", profileAvatar: "", content: data.content ?? "", embeds, components };
 }
 
 function fill(text: string | undefined, tokens: Record<string, string>): string | undefined {

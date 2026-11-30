@@ -96,7 +96,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   COUNTING_GAME: "Counting Game",
   TRIVIA: "Trivia",
   CASINO: "Casino",
-  INVITE_TRACKING: "Invite Tracking",
+  INVITE_TRACKING: "Invite Tracker",
   MODMAIL: "Modmail",
   PLAYER_REPORTS: "Player Reports",
   PERM_WATCH: "Perm Watch",

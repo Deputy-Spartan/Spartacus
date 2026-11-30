@@ -49,6 +49,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/stream-alerts": ["getStreamSubscriptions"],
   "/stream-extras": ["getStreamExtras"],
   "/stream-schedule": ["getStreamSchedule"],
+  "/invite-tracker": ["getInviteTracker"],
   "/pre-stream": ["getStreamGrowth"],
   "/overlays/socials": ["getSocialsOverlay"],
   "/overlays/money": ["getMoneyCounter"],

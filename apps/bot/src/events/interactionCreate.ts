@@ -356,6 +356,22 @@ async function route(interaction: Interaction) {
       return;
     }
 
+    // The Invite Tracker's command (its name is set on the dashboard).
+    const invites = await prisma.inviteTrackerConfig.findUnique({ where: { guildId: interaction.guildId } });
+    if (invites && invites.commandName === interaction.commandName) {
+      try {
+        const { handleInviteCommand } = await import("../modules/community/inviteTracking");
+        await handleInviteCommand(interaction, invites);
+      } catch (err) {
+        console.error(`[invites:${interaction.commandName}] failed:`, err);
+        logError("bot", err, interaction.guildId ?? undefined);
+        const payload = { content: "Something went wrong running that command.", ephemeral: true };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload);
+        else await interaction.reply(payload);
+      }
+      return;
+    }
+
     // Not a built-in command — check the dashboard-created custom commands
     // for this guild before giving up.
     const custom = await prisma.customSlashCommand.findUnique({

@@ -94,6 +94,7 @@ export const NAV_SECTIONS: NavSection[] = [
     description: "Giveaways, polls, games, events, coins and levels.",
     items: [
       { href: "/giveaways", label: "Giveaways", icon: "🎁", moduleKey: "GIVEAWAYS" },
+      { href: "/invite-tracker", label: "Invite Tracker", icon: "📨", moduleKey: "INVITE_TRACKING" },
       { href: "/polls", label: "Polls", icon: "🗳️", moduleKey: "POLLS" },
       { href: "/economy-hub", label: "Economy Hub", icon: "💰", moduleKey: "ECONOMY" },
       { href: "/starboard", label: "Starboard", icon: "⭐", moduleKey: "STARBOARD" },
@@ -181,7 +182,6 @@ export const UNLISTED_MODULES: Array<{ key: ModuleKey; description: string }> = 
   { key: "TRIVIA", description: "/trivia" },
   { key: "CASINO", description: "/coinflip and /slots" },
   { key: "ROLE_PERSISTENCE", description: "Gives members their roles back when they rejoin" },
-  { key: "INVITE_TRACKING", description: "Counts who invited each new member" },
 ];
 
 export const NAV_MODULE_KEYS: Record<string, ModuleKey> = Object.fromEntries(

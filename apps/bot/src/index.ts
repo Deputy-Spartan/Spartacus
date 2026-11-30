@@ -319,8 +319,10 @@ export function startBot() {
     startMessageActivityJob();
     startEconomyJobs(c);
 
-    const { primeAllGuildInvites } = await import("./modules/community/inviteTracking");
+    const { primeAllGuildInvites, loadLinkOwners, startInviteRewardJob } = await import("./modules/community/inviteTracking");
+    await loadLinkOwners().catch(() => null);
     await primeAllGuildInvites(c);
+    startInviteRewardJob(c);
 
     await applyBotPresence(c);
     setInterval(() => applyBotPresence(c), 30_000);
@@ -349,6 +351,8 @@ export function startBot() {
   client.on(antiRaid.name, antiRaid.execute);
   client.on(Events.GuildMemberAdd, rolePersistence.onRejoin);
   client.on(inviteTracking.name, inviteTracking.execute);
+  client.on(Events.GuildMemberRemove, inviteTracking.onMemberLeave);
+  client.on(Events.InviteCreate, inviteTracking.onInviteCreate);
   client.on(guildMemberRemove.name, guildMemberRemove.execute);
   client.on(Events.GuildMemberRemove, rolePersistence.onLeave);
 

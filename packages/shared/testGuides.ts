@@ -182,7 +182,11 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     prepared: "A test giveaway that ends in 10 minutes is posted here.",
     tryIt: ["Tap Enter.", "Wait for it to end and announce a winner.", "Run /giveaway-reroll with the giveaway's message ID."],
   },
-  "/polls": {
+  "/invite-tracker": {
+    prepared: "Invite tracking is on, with a test goal: 1 person who stays 0 days gives 50 coins. /invites works in this channel.",
+    tryIt: ["Run /invites link and copy your link.", "Join with a second account using that link.", "Wait up to 10 minutes, then run /invites me to see the goal reached.", "Check Activity on the dashboard for the join and the command uses."],
+    needs: "A second account.",
+  },  "/polls": {
     prepared: "A test poll with 3 options is posted here.",
     tryIt: ["React to vote, then switch your vote.", "Tap Stop Now under Active Polls on the dashboard to see the final results."],
   },

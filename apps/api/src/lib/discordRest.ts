@@ -496,6 +496,16 @@ export async function createGuildApplicationCommand(guildId: string, def: AppCom
   return { id: data.id };
 }
 
+// The bot's own built-in slash command names, so a dashboard command can't take one.
+let globalNames: { at: number; names: Set<string> } | null = null;
+export async function getGlobalCommandNames(): Promise<Set<string>> {
+  if (globalNames && Date.now() - globalNames.at < 10 * 60_000) return globalNames.names;
+  const res = await fetch(`${DISCORD_API}/applications/${process.env.DISCORD_CLIENT_ID}/commands`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } }).catch(() => null);
+  const names = new Set<string>(res?.ok ? ((await res.json()) as Array<{ name: string }>).map((c) => c.name) : []);
+  globalNames = { at: Date.now(), names };
+  return names;
+}
+
 export async function deleteGuildApplicationCommand(guildId: string, commandId: string): Promise<void> {
   await fetch(`${DISCORD_API}/applications/${process.env.DISCORD_CLIENT_ID}/guilds/${guildId}/commands/${commandId}`, {
     method: "DELETE",

@@ -1,3 +1,4 @@
+import { pickWeightedWinners } from "@spartacus/shared";
 import { giveawayTokens } from "../../lib/giveawayTokens";
 import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, type BaseMessageOptions } from "discord.js";
 import type { CommandModule } from "../types";
@@ -48,8 +49,8 @@ const command: CommandModule = {
       return;
     }
 
-    const entrants = giveaway.entries.map((e) => e.userId);
-    const winners = pickWinners(entrants, giveaway.winnerCount);
+    // Bonus tickets (Invite Tracker rewards) make a member more likely to win.
+    const winners = pickWeightedWinners(giveaway.entries, giveaway.winnerCount);
 
     const channel = await interaction.client.channels.fetch(giveaway.channelId).catch(() => null);
     if (isSendableChannel(channel)) {

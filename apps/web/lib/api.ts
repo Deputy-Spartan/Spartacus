@@ -2279,6 +2279,65 @@ export interface ChatCommandsData {
   accounts: Array<{ id: string; platform: "twitch" | "kick"; login: string; displayName?: string | null; canChat: boolean }>;
   overlayOpened: boolean;
 }
+// ---- Invite Tracker ----
+export type InviteSubKey = "me" | "user" | "leaderboard" | "link";
+export interface InviteTrackerSettings {
+  commandName: string;
+  commandDesc: string;
+  discordCommandId: string | null;
+  subs: Record<InviteSubKey, boolean>;
+  lockChannelId: string | null;
+  linkChannelId: string | null;
+  whoCanUse: "everyone" | "roles" | "staff";
+  useRoleIds: string[];
+  staffRoleIds: string[];
+  leaderboardAccess: "everyone" | "staff";
+  replyPrivate: boolean;
+  cooldownSec: number;
+  replyText: string;
+  minAccountDays: number;
+  countLeft: boolean;
+  countRejoins: boolean;
+  staffReview: boolean;
+  logChannelId: string | null;
+  announceChannelId: string | null;
+}
+export interface InviteGoalRow {
+  id: string;
+  name: string;
+  count: number;
+  stayDays: number;
+  repeat: boolean;
+  roleId: string | null;
+  coins: number;
+  entries: number;
+  giveawayId: string | null;
+  dm: boolean;
+  enabled: boolean;
+}
+export interface InviteTallyRow {
+  joins: number;
+  counts: number;
+  waiting: number;
+  left: number;
+  fake: number;
+  rejoins: number;
+}
+export interface InviteTrackerData {
+  on: boolean;
+  commandNote: string | null;
+  config: InviteTrackerSettings;
+  goals: InviteGoalRow[];
+  reached: Record<string, number>;
+  stayDays: number;
+  totals: InviteTallyRow;
+  unknownJoins: number;
+  leaderboard: Array<InviteTallyRow & { userId: string; next: { goalId: string; name: string; have: number; need: number } | null }>;
+  joins: Array<{ id: string; memberId: string; memberName: string | null; inviterId: string | null; code: string | null; joinedAt: string; leftAt: string | null; status: "counts" | "waiting" | "left" | "fake" | "rejoin" }>;
+  uses: Array<{ id: string; userId: string; sub: string; target: string | null; channelId: string | null; allowed: boolean; createdAt: string }>;
+  rewards: Array<{ id: string; goalId: string; inviterId: string; round: number; status: string; entriesWaiting: number; createdAt: string }>;
+  giveaways: Array<{ id: string; prize: string; endsAt: string; ended: boolean }>;
+}
 export const api = {
   getTournaments: (guildId: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments`),
   createTournament: (guildId: string, t: import("@spartacus/shared").TournamentInput) => request<TournamentsView>(`/guilds/${guildId}/tournaments`, { method: "POST", body: JSON.stringify(t) }),
@@ -2577,6 +2636,15 @@ export const api = {
     if (!res.ok) throw new Error("Couldn't load the preview.");
     return res.text();
   },
+  getInviteTracker: (guildId: string) => request<InviteTrackerData>(`/guilds/${guildId}/invite-tracker`),
+  saveInviteTracker: (guildId: string, body: Partial<InviteTrackerSettings>) =>
+    request<{ ok: boolean; commandNote: string | null }>(`/guilds/${guildId}/invite-tracker`, { method: "PUT", body: JSON.stringify(body) }),
+  addInviteGoal: (guildId: string, goal: Omit<InviteGoalRow, "id">) => request<InviteGoalRow>(`/guilds/${guildId}/invite-tracker/goals`, { method: "POST", body: JSON.stringify(goal) }),
+  updateInviteGoal: (guildId: string, id: string, goal: Omit<InviteGoalRow, "id">) =>
+    request<InviteGoalRow>(`/guilds/${guildId}/invite-tracker/goals/${id}`, { method: "PUT", body: JSON.stringify(goal) }),
+  deleteInviteGoal: (guildId: string, id: string) => request<{ ok: boolean }>(`/guilds/${guildId}/invite-tracker/goals/${id}`, { method: "DELETE" }),
+  reviewInviteReward: (guildId: string, id: string, action: "approve" | "deny") =>
+    request<{ ok: boolean }>(`/guilds/${guildId}/invite-tracker/rewards/${id}/${action}`, { method: "POST" }),
   getStreamSchedule: (guildId: string) => request<StreamScheduleData>(`/guilds/${guildId}/stream-schedule`),
   addScheduleStreamer: (guildId: string, body: ScheduleStreamerInput) =>
     request<{ streamer: ScheduleStreamerRow }>(`/guilds/${guildId}/stream-schedule/streamers`, { method: "POST", body: JSON.stringify(body) }),

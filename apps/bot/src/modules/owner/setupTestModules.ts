@@ -589,6 +589,14 @@ SEEDERS["/stream-extras"] = async ({ guild, channel, sibling }) => {
   await prisma.streamExtrasConfig.upsert({ where: { guildId: guild.id }, create: { guildId: guild.id, ...data }, update: data });
 };
 
+// /invites locked to this channel, with a goal anyone can reach quickly.
+SEEDERS["/invite-tracker"] = async ({ guild, channel }) => {
+  await prisma.inviteTrackerConfig.upsert({ where: { guildId: guild.id }, create: { guildId: guild.id, lockChannelId: channel.id, linkChannelId: channel.id }, update: { lockChannelId: channel.id, linkChannelId: channel.id } });
+  if (!(await prisma.inviteGoal.count({ where: { guildId: guild.id } }))) {
+    await prisma.inviteGoal.create({ data: { guildId: guild.id, name: "🧪 Test goal", count: 1, stayDays: 0, coins: 50 } });
+  }
+};
+
 // A posted schedule with a test streamer and two weekly streams.
 SEEDERS["/stream-schedule"] = async ({ client, guild, channel }) => {
   const data = { scheduleChannelId: channel.id, scheduleTimezone: "America/New_York" };

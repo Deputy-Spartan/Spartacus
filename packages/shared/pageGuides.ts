@@ -619,7 +619,24 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["Members tap Enter. Staff can run /giveaway-reroll with the message ID to pick a new winner."],
     tips: ["There's no edit option once a giveaway starts, so check the end time first."],
   },
-  "/polls": {
+  "/invite-tracker": {
+    title: "Invite Tracker",
+    purpose: "See who brings people in and who stays, and reward members automatically when the people they invite stay.",
+    steps: [
+      "Turn the module on at the top. Spartacus adds the /invites command to your server.",
+      "Goals & rewards: tap Add a goal. Pick how many invited people must stay, and for how many days.",
+      "Pick the rewards: a role, economy coins, giveaway entries, or a mix. Turn on Repeat to pay out every time.",
+      "Command: rename it if you like, lock it to one channel, and pick who can use it and who sees the leaderboard.",
+      "Rules: ignore brand-new accounts, and pick channels for the join log and goal announcements.",
+      "Tap Save at the bottom.",
+    ],
+    members: ["Members run /invites link to get their own invite link, and /invites me to see how close they are to the next goal."],
+    tips: [
+      "Members should use /invites link, so every join is counted for them.",
+      "Giveaway entries go into your Giveaways module. Each entry is one more ticket in the draw.",
+      "Rewards are checked every 10 minutes. Turn on Staff approve rewards first to check them yourself.",
+    ],
+  },  "/polls": {
     title: "Polls",
     purpose: "Posts a colored poll with emoji options and live results.",
     steps: [

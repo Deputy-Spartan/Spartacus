@@ -1,3 +1,4 @@
+import { pickWeightedWinners } from "@spartacus/shared";
 import { giveawayTokens } from "../lib/giveawayTokens";
 import cron from "node-cron";
 import { Client, EmbedBuilder, type BaseMessageOptions } from "discord.js";
@@ -20,14 +21,8 @@ export function startGiveawayEnderJob(client: Client) {
 
     for (const giveaway of ended) {
       const channel = await client.channels.fetch(giveaway.channelId).catch(() => null);
-      const entrants = giveaway.entries.map((e) => e.userId);
-      const winners: string[] = [];
-      const pool = [...entrants];
-
-      for (let i = 0; i < giveaway.winnerCount && pool.length > 0; i++) {
-        const idx = Math.floor(Math.random() * pool.length);
-        winners.push(pool.splice(idx, 1)[0]);
-      }
+      // Bonus tickets (Invite Tracker rewards) make a member more likely to win.
+      const winners = pickWeightedWinners(giveaway.entries, giveaway.winnerCount);
 
       if (isSendableChannel(channel)) {
         const saved = await resolveSavedEmbed(giveaway.savedEmbedId);

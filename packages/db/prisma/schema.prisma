@@ -908,6 +908,7 @@ model GiveawayEntry {
   giveaway   Giveaway @relation(fields: [giveawayId], references: [id])
   giveawayId String
   userId     String
+  bonus      Int      @default(0) // extra tickets (e.g. Invite Tracker rewards)
 
   @@unique([giveawayId, userId])
 }
@@ -1353,6 +1354,105 @@ model InviteStat {
   uses      Int    @default(0)
 
   @@unique([guildId, inviterId])
+}
+
+// Invite Tracker: the /invites command, goals and rewards.
+model InviteTrackerConfig {
+  guildId           String   @id
+  commandName       String   @default("invites")
+  commandDesc       String   @default("See your invites and rewards")
+  discordCommandId  String? // the per-server slash command
+  subs              Json     @default("{\"me\":true,\"user\":true,\"leaderboard\":true,\"link\":true}")
+  lockChannelId     String? // only works here (null = anywhere)
+  whoCanUse         String   @default("everyone") // everyone | roles | staff
+  useRoleIds        Json     @default("[]")
+  staffRoleIds      Json     @default("[]")
+  leaderboardAccess String   @default("everyone") // everyone | staff
+  replyPrivate      Boolean  @default(true)
+  cooldownSec       Int      @default(10)
+  replyText         String?
+  minAccountDays    Int      @default(7) // newer accounts don't count
+  countLeft         Boolean  @default(false)
+  countRejoins      Boolean  @default(false)
+  staffReview       Boolean  @default(false)
+  logChannelId      String?
+  announceChannelId String?
+  linkChannelId     String? // where /invites link makes invites (default: the locked channel)
+  updatedAt         DateTime @updatedAt
+}
+
+model InviteGoal {
+  id         String   @id @default(cuid())
+  guildId    String
+  name       String
+  count      Int      @default(3) // people who must stay
+  stayDays   Int      @default(7)
+  repeat     Boolean  @default(false)
+  roleId     String?
+  coins      Int      @default(0)
+  entries    Int      @default(0) // giveaway tickets
+  giveawayId String? // null = the running giveaway that ends first
+  dm         Boolean  @default(true)
+  enabled    Boolean  @default(true)
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([guildId])
+}
+
+// One row per member who joined: whose invite, and whether they stayed.
+model InviteJoin {
+  id          String    @id @default(cuid())
+  guildId     String
+  memberId    String
+  inviterId   String?
+  code        String?
+  joinedAt    DateTime  @default(now())
+  leftAt      DateTime?
+  accountAt   DateTime // when their Discord account was made
+  rejoin      Boolean   @default(false) // they had joined before
+  memberName  String?
+
+  @@index([guildId, inviterId])
+  @@index([guildId, memberId])
+  @@index([guildId, joinedAt])
+}
+
+model InviteReward {
+  id             String   @id @default(cuid())
+  guildId        String
+  goalId         String
+  inviterId      String
+  round          Int      @default(1) // repeating goals pay out once per round
+  status         String   @default("GIVEN") // GIVEN | PENDING | DENIED
+  entriesWaiting Int      @default(0) // giveaway tickets owed until a giveaway is running
+  createdAt      DateTime @default(now())
+
+  @@unique([goalId, inviterId, round])
+  @@index([guildId, createdAt])
+}
+
+// Links made by /invites link are created by the bot; this says whose they are.
+model InviteLinkOwner {
+  code      String   @id
+  guildId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@index([guildId, userId])
+}
+
+model InviteCommandUse {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  sub       String
+  target    String?
+  channelId String?
+  allowed   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([guildId, createdAt])
 }
 
 // ---- Modmail ----

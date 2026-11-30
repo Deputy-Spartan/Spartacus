@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 // A setup split into numbered steps, one at a time: progress dots at the top,
 // a "What this does" box, the settings, and a bar along the bottom
@@ -46,13 +46,16 @@ export function StepFlow({
 }) {
   const s = steps[Math.min(step, steps.length - 1)];
   const last = step >= steps.length - 1;
+  const top = useRef<HTMLDivElement>(null);
+  // Back to the top of the steps (not the page: a module's editor can sit lower down).
   const go = (i: number) => {
     setStep(Math.max(0, Math.min(steps.length - 1, i)));
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    const el = top.current;
+    if (el && el.getBoundingClientRect().top < 80) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
-    <div className="grid gap-3 min-w-0">
+    <div ref={top} className="grid gap-3 min-w-0 scroll-mt-20">
       <nav className="flex gap-1 overflow-x-auto pb-0.5" aria-label="Steps">
         {steps.map((x, j) => {
           const on = j === step;

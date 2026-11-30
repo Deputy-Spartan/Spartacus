@@ -8,6 +8,8 @@ import { MessageDesigner, TokenChips, toCreatorState, withTokens, type DesignedM
 import { SavedEmbedPicker } from "./SavedEmbedPicker";
 import { EmbedCreatorPreview } from "./EmbedCreatorPreview";
 import { DiscordLimitsCard } from "./DiscordLimitsCard";
+import { GuidedEmbed } from "./GuidedEmbed";
+import { PreviewSheet } from "../ui/StepFlow";
 import { checkDiscordLimits } from "../../lib/discordLimits";
 import { useAutoSave } from "../../lib/useAutoSave";
 import { api, type EmbedCreatorEmbed } from "../../lib/api";
@@ -112,6 +114,9 @@ export function ModuleMessage(props: ModuleMessageProps) {
   const [libraryData, setLibraryData] = useState<DesignedMessage | null>(null);
   const [libraryMissing, setLibraryMissing] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
+  // Step by step (like the Embed Creator) or every option at once.
+  const [guided, setGuided] = useState(true);
+  const [sheet, setSheet] = useState(false);
   const seedRef = useRef(seed);
   seedRef.current = seed;
   const savedRef = useRef(savedEmbedId);
@@ -155,6 +160,15 @@ export function ModuleMessage(props: ModuleMessageProps) {
 
   const value = inline ? inline.value : draft;
   const setValue = (next: DesignedMessage) => (inline ? inline.onChange(next) : setDraft(next));
+  // The step-by-step editor works on the Embed Creator's state shape.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const setGuidedState = (fn: (s: ReturnType<typeof toCreatorState>) => ReturnType<typeof toCreatorState>) => {
+    if (!valueRef.current) return;
+    const next = pick(fn(toCreatorState(valueRef.current)));
+    valueRef.current = next;
+    setValue(next);
+  };
 
   // Build here saves by itself a moment after each change.
   const status = useAutoSave(inline || !loaded ? null : draft, async () => {
@@ -225,6 +239,20 @@ export function ModuleMessage(props: ModuleMessageProps) {
     </div>
   ) : undefined;
 
+  const saveCard = (
+    <NeonCard>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" onClick={() => void toLibrary()} className="text-xs font-semibold text-neon-blue hover:underline">
+          Save this to my library
+        </button>
+        {!inline && <SaveStatus status={status} />}
+        {children}
+      </div>
+      {flash && <p className="text-xs text-slate-400 mt-2">{flash}</p>}
+      {!inline && <p className="text-xs text-slate-600 mt-2">Changes save by themselves.</p>}
+    </NeonCard>
+  );
+
   const tab = (m: Mode, label: string) => (
     <button type="button" aria-pressed={mode === m} onClick={() => choose(m)} className={`sp-metal rounded-lg font-semibold ${compact ? "flex-1 sm:flex-none px-2.5 py-1.5 text-xs" : "px-3.5 py-2 text-sm"} ${mode === m ? "is-active" : ""}`}>
       {label}
@@ -258,28 +286,55 @@ export function ModuleMessage(props: ModuleMessageProps) {
             {mode === "build" ? (
               <>
                 {tokens && tokens.length > 0 && <TokenChips tokens={tokens} note={note} />}
-                <MessageDesigner
-                  guildId={guildId}
-                  value={value}
-                  onChange={setValue}
-                  savedEmbedId={null}
-                  onSavedEmbedChange={() => undefined}
-                  onReset={() => setValue(seedRef.current())}
-                  hideSavedPicker
-                  embedsOnly={embedsOnly}
-                >
-                  <NeonCard>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <button type="button" onClick={() => void toLibrary()} className="text-xs font-semibold text-neon-blue hover:underline">
-                        Save this to my library
-                      </button>
-                      {!inline && <SaveStatus status={status} />}
-                      {children}
-                    </div>
-                    {flash && <p className="text-xs text-slate-400 mt-2">{flash}</p>}
-                    {!inline && <p className="text-xs text-slate-600 mt-2">Changes save by themselves.</p>}
-                  </NeonCard>
-                </MessageDesigner>
+                <div className="flex gap-1 rounded-xl bg-base-950 p-1 mb-4 max-w-md" role="group" aria-label="How to build it">
+                  {(
+                    [
+                      [true, "🪜 Step by step"],
+                      [false, "🧰 All options"],
+                    ] as const
+                  ).map(([g, name]) => (
+                    <button key={name} type="button" aria-pressed={guided === g} onClick={() => setGuided(g)} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${guided === g ? "bg-base-800 text-white" : "text-slate-500 hover:text-slate-300"}`}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                {guided && value.embeds.length > 1 && <p className="mb-3 text-xs text-amber-300">This message has {value.embeds.length} embeds. Step by step edits the first one. Use All options for the others.</p>}
+                {guided && state && limits ? (
+                  <GuidedEmbed
+                    guildId={guildId}
+                    state={state}
+                    setState={setGuidedState}
+                    limits={limits}
+                    onPreview={() => setSheet(true)}
+                    module={{
+                      onDefault: () => setValue(seedRef.current()),
+                      embedsOnly,
+                      doneBody: saveCard,
+                      doneText: "Done",
+                      onDone: () => {
+                        setFlash(inline ? "Looks good. Save the page to keep it." : "All set. It's saved and the module will post it.");
+                        setTimeout(() => setFlash(null), 5000);
+                      },
+                      previewClass: compact ? "" : "xl:hidden",
+                    }}
+                  />
+                ) : (
+                  <MessageDesigner
+                    guildId={guildId}
+                    value={value}
+                    onChange={setValue}
+                    savedEmbedId={null}
+                    onSavedEmbedChange={() => undefined}
+                    onReset={() => setValue(seedRef.current())}
+                    hideSavedPicker
+                    embedsOnly={embedsOnly}
+                  >
+                    {saveCard}
+                  </MessageDesigner>
+                )}
+                <PreviewSheet open={sheet} onClose={() => setSheet(false)}>
+                  {state && <EmbedCreatorPreview guildId={guildId} state={tokenValues ? withTokens(state, tokenValues) : state} extra={extra} />}
+                </PreviewSheet>
               </>
             ) : (
               <NeonCard>

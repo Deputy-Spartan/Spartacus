@@ -27,6 +27,22 @@ const TEMPLATES: Array<{ key: string; name: string; about: string; embed: Partia
 
 type Problem = { step: string; level: "warn" | "bad"; text: string };
 
+// A module's own message (Sticky, Welcome, Tickets…): there's no channel to
+// pick or Post button, since the module posts it. The last step is "Done".
+export interface GuidedModule {
+  // Puts the module's default design back.
+  onDefault: () => void;
+  // Panels that only post the embed, with the module's own buttons under it.
+  embedsOnly?: boolean;
+  // Shown on the last step, e.g. "Save this to my library" and the save status.
+  doneBody?: React.ReactNode;
+  doneText: string;
+  onDone: () => void;
+  previewClass?: string;
+}
+
+const BLANK_EMBED: EmbedCreatorEmbed = { id: "e0", color: "#5865F2", fields: [] };
+
 export function GuidedEmbed({
   guildId,
   state,
@@ -38,22 +54,30 @@ export function GuidedEmbed({
   sendLabel,
   saveLabel,
   onPreview,
+  module,
 }: {
   guildId: string;
   state: EmbedCreatorState;
   setState: (fn: (s: EmbedCreatorState) => EmbedCreatorState) => void;
   limits: LimitReport;
-  onSend: () => void;
-  onSaveNew: () => void;
-  sending: boolean;
-  sendLabel: string;
-  saveLabel: string;
+  onSend?: () => void;
+  onSaveNew?: () => void;
+  sending?: boolean;
+  sendLabel?: string;
+  saveLabel?: string;
   onPreview: () => void;
+  module?: GuidedModule;
 }) {
   const [step, setStep] = useState(0);
   const [tpl, setTpl] = useState<string | null>(null);
-  const e = state.embeds[0];
-  const setE = (p: Partial<EmbedCreatorEmbed>) => setState((s) => ({ ...s, embeds: s.embeds.map((x, i) => (i === 0 ? { ...x, ...p } : x)) }));
+  // A module message can start with no embed at all (text only).
+  const e = state.embeds[0] ?? BLANK_EMBED;
+  const setE = (p: Partial<EmbedCreatorEmbed>) =>
+    setState((s) =>
+      s.embeds.length
+        ? { ...s, embeds: s.embeds.map((x, i) => (i === 0 ? { ...x, ...p } : x)) }
+        : { ...s, embeds: [{ ...BLANK_EMBED, id: `e${Math.random().toString(36).slice(2, 9)}`, ...p }] }
+    );
 
   // Link buttons live in the first row of buttons.
   const rowIndex = state.components.findIndex((r) => r.type === "buttons");
@@ -102,7 +126,7 @@ export function GuidedEmbed({
     const text = issue.message;
     if (!seen.has(text)) problems.push({ step: "post", level: issue.level === "error" ? "bad" : "warn", text });
   }
-  if (state.deliveryMode === "bot" && !state.channelId) problems.push({ step: "post", level: "bad", text: "Pick a channel to post in." });
+  if (!module && state.deliveryMode === "bot" && !state.channelId) problems.push({ step: "post", level: "bad", text: "Pick a channel to post in." });
   const bad = problems.filter((p) => p.level === "bad").length;
   const tone = (id: string): StepTone | undefined => (problems.some((p) => p.step === id && p.level === "bad") ? "bad" : problems.some((p) => p.step === id) ? "warn" : undefined);
 
@@ -133,6 +157,20 @@ export function GuidedEmbed({
               <span className="text-xs text-slate-500">{t.about}</span>
             </button>
           ))}
+          {module && (
+            <button
+              type="button"
+              aria-pressed={tpl === "default"}
+              onClick={() => {
+                setTpl("default");
+                module.onDefault();
+              }}
+              className={`rounded-xl border p-3 text-left grid gap-0.5 ${tpl === "default" ? "border-neon-blue bg-neon-blue/10" : "border-white/10 bg-base-950 hover:border-white/25"}`}
+            >
+              <b className="text-sm">↩ Default</b>
+              <span className="text-xs text-slate-500">This module&apos;s own design</span>
+            </button>
+          )}
           <p className="col-span-full text-xs text-slate-500">Already have words in? Skip this step to keep them.</p>
         </div>
       ),
@@ -159,11 +197,11 @@ export function GuidedEmbed({
             <label className={label}>Text</label>
             <MentionTextarea guildId={guildId} kind="description" className={`${field} min-h-36`} value={e.description ?? ""} maxLength={4096} placeholder="Write your message…" onChange={(v) => setE({ description: v })} />
           </div>
-          <details className="rounded-lg border border-white/10 bg-base-950/60 px-3 py-2" open={!!state.content}>
+          {!module?.embedsOnly && <details className="rounded-lg border border-white/10 bg-base-950/60 px-3 py-2" open={!!state.content}>
             <summary className="cursor-pointer text-sm font-semibold">💬 Message above the embed (optional)</summary>
             <p className="mt-2 mb-2 text-xs text-slate-500">Plain message text shown above the box. Put @mentions here: they only ping from here, not from inside the embed.</p>
             <MentionTextarea guildId={guildId} kind="message" className={`${field} min-h-20`} value={state.content} maxLength={2000} placeholder="e.g. @everyone check this out!" onChange={(v) => setState((s) => ({ ...s, content: v }))} />
-          </details>
+          </details>}
         </>
       ),
     },
@@ -319,7 +357,28 @@ export function GuidedEmbed({
         </>
       ),
     },
-    {
+    module ? {
+      id: "post",
+      icon: "✅",
+      name: "Check & finish",
+      what: (
+        <span>
+          <b>Last step:</b> check the preview. This module posts the message by itself, so there&apos;s no channel to pick here. Tap a problem to jump to it.
+        </span>
+      ),
+      body: (
+        <>
+          {bad ? (
+            <ProblemBox tone="bad" title="✕ This won't post yet. Discord would refuse it." problems={problems} go={(id) => setStep(shownSteps.findIndex((s) => s.id === id))} />
+          ) : problems.length ? (
+            <ProblemBox tone="warn" title={`⚠ This will post, but ${problems.length} thing${problems.length > 1 ? "s" : ""} will look off.`} problems={problems} go={(id) => setStep(shownSteps.findIndex((s) => s.id === id))} />
+          ) : (
+            <ProblemBox tone="ok" title="✓ Everything will post to Discord correctly." problems={[]} go={() => {}} />
+          )}
+          {module.doneBody}
+        </>
+      ),
+    } : {
       id: "post",
       icon: "🚀",
       name: "Post or save",
@@ -331,9 +390,9 @@ export function GuidedEmbed({
       body: (
         <>
           {bad ? (
-            <ProblemBox tone="bad" title="✕ This won't post yet. Discord would refuse it." problems={problems} go={(id) => setStep(steps.findIndex((s) => s.id === id))} />
+            <ProblemBox tone="bad" title="✕ This won't post yet. Discord would refuse it." problems={problems} go={(id) => setStep(shownSteps.findIndex((s) => s.id === id))} />
           ) : problems.length ? (
-            <ProblemBox tone="warn" title={`⚠ This will post, but ${problems.length} thing${problems.length > 1 ? "s" : ""} will look off.`} problems={problems} go={(id) => setStep(steps.findIndex((s) => s.id === id))} />
+            <ProblemBox tone="warn" title={`⚠ This will post, but ${problems.length} thing${problems.length > 1 ? "s" : ""} will look off.`} problems={problems} go={(id) => setStep(shownSteps.findIndex((s) => s.id === id))} />
           ) : (
             <ProblemBox tone="ok" title="✓ Everything will post to Discord correctly." problems={[]} go={() => {}} />
           )}
@@ -346,7 +405,7 @@ export function GuidedEmbed({
             <p className="text-xs text-slate-500">Sending with a webhook. Change that in All options.</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onSaveNew} className="rounded-lg border border-white/15 px-3.5 py-2 text-sm font-semibold hover:border-white/30">
+            <button type="button" onClick={() => onSaveNew?.()} className="rounded-lg border border-white/15 px-3.5 py-2 text-sm font-semibold hover:border-white/30">
               💾 {saveLabel}
             </button>
           </div>
@@ -354,16 +413,22 @@ export function GuidedEmbed({
       ),
     },
   ];
+  // Embed-only panels get the module's own buttons, so there's no Buttons step.
+  const shownSteps = module?.embedsOnly ? steps.filter((s) => s.id !== "buttons") : steps;
 
   return (
     <StepFlow
-      steps={steps.map((s) => ({ ...s, tone: tone(s.id) }))}
+      steps={shownSteps.map((s) => ({ ...s, tone: tone(s.id) }))}
       step={step}
       setStep={setStep}
       status={bad ? { tone: "bad", text: `✕ Won't post: ${bad} to fix` } : problems.length ? { tone: "warn", text: `⚠ Posts, ${problems.length} heads-up` } : { tone: "ok", text: "✓ Ready to post" }}
-      finish={{ label: sending ? "Sending…" : `🚀 ${sendLabel}`, onClick: onSend, disabled: sending || bad > 0, title: bad ? "Fix the red items first" : undefined }}
+      finish={
+        module
+          ? { label: `✓ ${module.doneText}`, onClick: module.onDone, disabled: bad > 0, title: bad ? "Fix the red items first" : undefined }
+          : { label: sending ? "Sending…" : `🚀 ${sendLabel}`, onClick: () => onSend?.(), disabled: sending || bad > 0, title: bad ? "Fix the red items first" : undefined }
+      }
       onPreview={onPreview}
-      previewClass="lg:hidden"
+      previewClass={module?.previewClass ?? "lg:hidden"}
     />
   );
 }

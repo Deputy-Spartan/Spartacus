@@ -20,7 +20,27 @@ const COLORS = ["#5865F2", "#FF7A1A", "#36D399", "#E1306C", "#FFB547", "#9146FF"
 
 const TEMPLATES: Array<{ key: string; name: string; about: string; embed: Partial<EmbedCreatorEmbed> }> = [
   { key: "announce", name: "📢 Announcement", about: "News for everyone", embed: { title: "📢 Big news!", description: "Share your news here.\n\n## What's happening\nAdd the details.\n-# Thanks for being here", color: "#FF7A1A" } },
-  { key: "rules", name: "📜 Rules", about: "Server rules list", embed: { title: "📜 Server rules", description: "1. Be kind. No toxicity or drama.\n2. No spam or self-promo without asking.\n3. Keep it in the right channels.\n\n> Breaking rules = a warning, then a timeout.", color: "#5865F2" } },
+  {
+    key: "rules",
+    name: "📜 Rules",
+    about: "Server rules list",
+    embed: {
+      title: "📜 Server Rules",
+      description: "Welcome in! Read these before you jump into chat. Being here means you agree to follow them.",
+      color: "#5865F2",
+      fields: [
+        { name: "🤝 1. Be respectful", value: "No hate, harassment, slurs or personal attacks. Treat everyone like a teammate." },
+        { name: "🚫 2. No spam or self-promo", value: "No message spam, mass pings, or ads for your server, stream or socials unless staff say it's okay." },
+        { name: "🔞 3. Keep it safe for everyone", value: "No NSFW, gore or shock content. That includes names and profile pictures." },
+        { name: "📂 4. Use the right channels", value: "Post where it fits. Not sure? Check the channel topic or ask a mod." },
+        { name: "🎮 5. Play fair", value: "No cheats, exploits or account selling. No backseating unless someone asks for tips." },
+        { name: "🔒 6. Protect privacy", value: "Never share anyone's personal info, including your own. No scam or suspicious links." },
+        { name: "🗣️ 7. Listen to staff", value: "Follow staff instructions. Disagree? Open a ticket instead of arguing in chat." },
+        { name: "⚖️ If a rule is broken", value: "**1st:** a warning\n**2nd:** a timeout\n**3rd:** a kick or ban\nThreats, scams or NSFW can mean an instant ban." },
+      ],
+      footerText: "Staff have the final say · Rules can change, so check back now and then",
+    },
+  },
   { key: "welcome", name: "👋 Welcome", about: "Greet new members", embed: { title: "👋 Welcome!", description: "Glad you're here. Grab your roles and say hi.\n\nNeed help? Open a **ticket** anytime.", color: "#36D399" } },
   { key: "event", name: "🎉 Event", about: "Game night, giveaway…", embed: { title: "🎉 Game night", description: "Join us for a night of games!", color: "#9146FF" } },
   { key: "blank", name: "⬜ Blank", about: "Start from nothing", embed: { title: "", description: "", color: "#5865F2" } },
@@ -150,7 +170,8 @@ export function GuidedEmbed({
               aria-pressed={tpl === t.key}
               onClick={() => {
                 setTpl(t.key);
-                setE({ ...t.embed });
+                // A fresh start: fields and footer from another template don't carry over.
+                setE({ fields: [], footerText: "", ...t.embed });
               }}
               className={`rounded-xl border p-3 text-left grid gap-0.5 ${tpl === t.key ? "border-neon-blue bg-neon-blue/10" : "border-white/10 bg-base-950 hover:border-white/25"}`}
             >

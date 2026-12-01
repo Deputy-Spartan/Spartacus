@@ -25,6 +25,10 @@ router.get("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, asyn
       pingAboveEmbed: true,
       leaveEnabled: true,
       waveLabel: null,
+      wavePost: false,
+      waveCount: true,
+      waveDm: true,
+      waveReact: false,
       welcomeText: "Welcome to {server}, {user}!",
       goodbyeText: "{user} has left {server}.",
       embedColor: "#00E5FF",
@@ -36,8 +40,12 @@ router.get("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, asyn
 });
 
 router.put("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, async (req, res) => {
-  const { leaveEnabled, waveLabel, channelId, leaveChannelId, pingAboveEmbed, welcomeText, goodbyeText, embedColor, embedEnabled, embedTitle, buttons, embedExtra, savedEmbedId, goodbyeSavedEmbedId } = req.body as {
+  const { wavePost, waveCount, waveDm, waveReact, leaveEnabled, waveLabel, channelId, leaveChannelId, pingAboveEmbed, welcomeText, goodbyeText, embedColor, embedEnabled, embedTitle, buttons, embedExtra, savedEmbedId, goodbyeSavedEmbedId } = req.body as {
     goodbyeSavedEmbedId?: string | null;
+    wavePost?: boolean;
+    waveCount?: boolean;
+    waveDm?: boolean;
+    waveReact?: boolean;
     leaveEnabled?: boolean;
     waveLabel?: string | null;
     channelId?: string;
@@ -59,6 +67,11 @@ router.put("/guilds/:guildId/welcome", requireAuth, requireGuildPermission, asyn
     pingAboveEmbed: pingAboveEmbed !== false,
     leaveEnabled: leaveEnabled !== false,
     waveLabel: typeof waveLabel === "string" && waveLabel.trim() ? waveLabel.trim().slice(0, 80) : null,
+    // Left out of an older save = keep what's stored.
+    wavePost: typeof wavePost === "boolean" ? wavePost : undefined,
+    waveCount: typeof waveCount === "boolean" ? waveCount : undefined,
+    waveDm: typeof waveDm === "boolean" ? waveDm : undefined,
+    waveReact: typeof waveReact === "boolean" ? waveReact : undefined,
     welcomeText,
     goodbyeText,
     embedColor,

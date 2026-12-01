@@ -1,4 +1,4 @@
-import { Events, GuildMember, ButtonInteraction } from "discord.js";
+import { Events, GuildMember, ButtonInteraction, escapeMarkdown } from "discord.js";
 import { prisma } from "../lib/prisma";
 import { isModuleEnabled } from "../lib/moduleGate";
 import { buildWelcomePayload } from "../modules/community/welcomeRender";
@@ -37,16 +37,89 @@ export async function execute(member: GuildMember) {
   await channel.send(payload);
 }
 
-// A member clicks a greeting's wave button to publicly welcome whoever just
-// joined — purely social, doesn't touch roles or settings, so any member
-// can use it (not just staff). Ephemeral reply only to avoid flooding the
-// welcome channel with one message per wave.
+// The built-in Discord "Wave" sticker (Wumpus waving), the same one Discord's own wave-to-say-hi uses.
+const WAVE_STICKER_ID = "749054660769218631";
+const WAVED_LINE = /\n?-# 👋 Waved: [^\n]*$/;
+const COUNT_SUFFIX = / · \d+$/;
+const WAVE_KEEP_DAYS = 30;
+
+// A member clicks a greeting's wave button to welcome whoever just joined —
+// purely social, doesn't touch roles or settings, so any member can use it
+// (not just staff). What it does is the server's pick on the dashboard's
+// Wave button step (WelcomeConfig.wavePost/waveCount/waveDm/waveReact, any
+// mix). Each member waves once per welcome post.
 export async function handleWave(interaction: ButtonInteraction, targetUserId: string) {
   if (interaction.user.id === targetUserId) {
     await interaction.reply({ content: "You can't wave at yourself! 😄", ephemeral: true });
     return;
   }
-  await interaction.reply({ content: `👋 You waved to welcome <@${targetUserId}>!`, ephemeral: true });
+  const guildId = interaction.guildId!;
+  const message = interaction.message;
+  const config = await prisma.welcomeConfig.findUnique({ where: { guildId } });
+  const on = {
+    post: config?.wavePost ?? false,
+    count: config?.waveCount ?? true,
+    dm: config?.waveDm ?? true,
+    react: config?.waveReact ?? false,
+  };
+
+  const fresh = await prisma.welcomeWave
+    .create({ data: { guildId, messageId: message.id, userId: interaction.user.id } })
+    .then(() => true)
+    .catch(() => false);
+  if (!fresh) {
+    await interaction.reply({ content: `You already waved at <@${targetUserId}>! 👋`, ephemeral: true });
+    return;
+  }
+  if (Math.random() < 0.02) {
+    void prisma.welcomeWave.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - WAVE_KEEP_DAYS * 86_400_000) } } }).catch(() => null);
+  }
+
+  const thanks = `👋 You waved to welcome <@${targetUserId}>!`;
+  if (on.count) {
+    const waves = await prisma.welcomeWave.findMany({ where: { messageId: message.id }, orderBy: { createdAt: "asc" }, select: { userId: true } });
+    const shown = waves.slice(0, 20).map((w) => `<@${w.userId}>`).join(", ");
+    const more = waves.length > 20 ? ` +${waves.length - 20} more` : "";
+    const base = (message.content ?? "").replace(WAVED_LINE, "");
+    const content = [base, `-# 👋 Waved: ${shown}${more}`].filter(Boolean).join("\n").slice(0, 2000);
+    const components = message.components.map((row) => {
+      const json = row.toJSON() as unknown as { components: Array<Record<string, unknown>> };
+      return {
+        ...json,
+        components: json.components.map((c) =>
+          c.custom_id === interaction.customId && typeof c.label === "string"
+            ? { ...c, label: `${c.label.replace(COUNT_SUFFIX, "")} · ${waves.length}`.slice(0, 80) }
+            : c
+        ),
+      };
+    });
+    // Editing never pings, and allowedMentions keeps it that way for the names listed.
+    await interaction.update({ content, components: components as never, allowedMentions: { parse: [] } }).catch(() => null);
+    await interaction.followUp({ content: thanks, ephemeral: true }).catch(() => null);
+  } else {
+    await interaction.reply({ content: thanks, ephemeral: true });
+  }
+
+  const who = escapeMarkdown((interaction.member as GuildMember | null)?.displayName ?? interaction.user.globalName ?? interaction.user.username);
+
+  const channel = interaction.channel;
+  if (on.post && channel?.isSendable()) {
+    const post = {
+      content: `👋 **${who}** waved at <@${targetUserId}>!`,
+      reply: { messageReference: message.id, failIfNotExists: false },
+      allowedMentions: { users: [targetUserId], repliedUser: false },
+    };
+    // The sticker is a bonus: if Discord refuses it, post the words alone.
+    const sent = await channel.send({ ...post, stickers: [WAVE_STICKER_ID] }).then(() => true, () => false);
+    if (!sent) await channel.send(post).catch(() => null);
+  }
+
+  if (on.dm) {
+    const user = await interaction.client.users.fetch(targetUserId).catch(() => null);
+    await user?.send(`👋 **${who}** waved at you in **${escapeMarkdown(interaction.guild?.name ?? "the server")}**! Come say hi: ${message.url}`).catch(() => null);
+  }
+
+  if (on.react) await message.react("👋").catch(() => null);
 }
 
 // Tracks the member for the Rules reminder job (apps/bot/src/jobs/rulesGateReminder.ts)

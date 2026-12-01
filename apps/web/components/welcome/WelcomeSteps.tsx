@@ -72,6 +72,15 @@ const PARTS: Array<{ key: PartKey; name: string; about: string; on: Partial<Embe
   { key: "timestamp", name: "🕒 Time", about: "When it happened, next to the footer", on: { timestamp: true }, off: { timestamp: false }, has: (e) => !!e.timestamp },
 ];
 
+// What tapping a wave button does. byDefault matches the database defaults.
+type WaveKey = "wavePost" | "waveCount" | "waveDm" | "waveReact";
+const WAVE_ACTIONS: Array<{ key: WaveKey; name: string; about: string; byDefault: boolean }> = [
+  { key: "wavePost", name: "📣 Post a wave in the channel", about: "Everyone sees who waved, with a wave sticker", byDefault: false },
+  { key: "waveCount", name: "🔢 Count waves on the button", about: "The button shows how many waved, and the post lists who", byDefault: true },
+  { key: "waveDm", name: "✉️ DM the new member", about: "They get a private message saying who waved", byDefault: true },
+  { key: "waveReact", name: "👋 Add a reaction", about: "The bot adds a 👋 reaction to the welcome post", byDefault: false },
+];
+
 const TOKEN_BUTTONS = [
   { token: "{user}", name: "👤 Their name" },
   { token: "{server}", name: "🏠 Server name" },
@@ -351,6 +360,38 @@ export function WelcomeSteps({ guildId }: { guildId: string }) {
     );
   };
 
+  const waveOn = (key: WaveKey) => config[key] ?? WAVE_ACTIONS.find((a) => a.key === key)!.byDefault;
+  const hasWave = mixing || !!config.waveLabel;
+  const waveSummary = WAVE_ACTIONS.filter((a) => waveOn(a.key));
+  const waveStep = (
+    <>
+      {!hasWave && (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-3 py-2.5 grid gap-2">
+          <p className="text-sm text-amber-200">Your welcome has no wave button yet, so none of this happens.</p>
+          <button type="button" onClick={() => patch({ waveLabel: WAVE_DEFAULT })} className="neon-button-sm justify-self-start">
+            👋 Add a wave button
+          </button>
+        </div>
+      )}
+      <div className="grid gap-2">
+        {WAVE_ACTIONS.map((a) => switchRow(a.name, a.about, waveOn(a.key), (v) => patch({ [a.key]: v })))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => patch(Object.fromEntries(WAVE_ACTIONS.map((a) => [a.key, true])))} className="rounded-lg border border-white/10 bg-base-800 px-3 py-2 text-xs font-semibold hover:border-neon-blue/40">
+          Turn all on
+        </button>
+        <button type="button" onClick={() => patch(Object.fromEntries(WAVE_ACTIONS.map((a) => [a.key, false])))} className="rounded-lg border border-white/10 bg-base-800 px-3 py-2 text-xs font-semibold hover:border-neon-blue/40">
+          Turn all off
+        </button>
+      </div>
+      <p className="text-xs text-slate-400 rounded-lg bg-base-950 px-3 py-2">
+        {waveSummary.length
+          ? `${waveSummary.length} of ${WAVE_ACTIONS.length} on. Each member can wave once per new member.`
+          : "All off. Wave works like before: only the person who taps sees “You waved.”"}
+      </p>
+    </>
+  );
+
   const preview = (k: Kind) => {
     const d = msgs[k].design!;
     // The bot pings the new member above the message (unless turned off).
@@ -437,6 +478,7 @@ export function WelcomeSteps({ guildId }: { guildId: string }) {
     },
     { id: "joinStart", icon: "🧩", name: "Welcome start", optional: true, what: "Pick a starting design for the welcome post, so you're not facing an empty box.", body: templates("join") },
     { id: "joinLook", icon: "🎨", name: "Welcome embed", what: "Switch each part of the welcome embed on or off. The preview shows it the way Discord will.", body: builder("join") },
+    { id: "wave", icon: "👋", name: "Wave button", what: "Pick what happens when someone taps the wave button. Turn on one, a few, or all.", body: waveStep },
     { id: "leaveStart", icon: "🚪", name: "Leave start", optional: true, skip: !leaveOn, what: "Pick a starting design for the leave post. Most servers keep it short.", body: templates("leave") },
     { id: "leaveLook", icon: "🎨", name: "Leave embed", skip: !leaveOn, what: "Switch each part of the leave embed on or off.", body: builder("leave") },
     {

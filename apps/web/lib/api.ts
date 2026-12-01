@@ -175,6 +175,10 @@ export interface WelcomeConfig {
   goodbyeSavedEmbedId?: string | null;
   leaveEnabled?: boolean;
   waveLabel?: string | null;
+  wavePost?: boolean;
+  waveCount?: boolean;
+  waveDm?: boolean;
+  waveReact?: boolean;
 }
 
 export interface WelcomeGreetingRow {

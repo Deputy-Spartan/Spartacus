@@ -294,6 +294,24 @@ model WelcomeConfig {
   goodbyeSavedEmbedId String? // the goodbye message's own embed; unset = the plain/legacy goodbye
   leaveEnabled        Boolean @default(true) // off: nothing posts when someone leaves
   waveLabel           String? // a wave button under the welcome (when no random greeting adds its own); null = none
+  // What tapping a wave button does — any mix. All off = only the waver sees "You waved".
+  wavePost            Boolean @default(false) // post "X waved at @new!" with a wave sticker in the channel
+  waveCount           Boolean @default(true) // button shows "· 3" and the post lists who waved
+  waveDm              Boolean @default(true) // DM the new member who waved
+  waveReact           Boolean @default(false) // bot adds a 👋 reaction to the welcome post
+}
+
+// One row per person who waved at one welcome post, so each member waves
+// once per post and the wave counter can list who waved.
+model WelcomeWave {
+  id        String   @id @default(cuid())
+  guildId   String
+  messageId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId])
+  @@index([createdAt])
 }
 
 // A pool of alternate join messages — when at least one is enabled, the bot

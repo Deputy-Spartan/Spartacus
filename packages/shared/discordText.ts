@@ -130,3 +130,15 @@ export function discordEmbedProblems(e: DiscordEmbedLike): string[] {
   if (fields.length > 25) problems.push("An embed can have 25 fields at most.");
   return problems;
 }
+
+// A button's emoji: one normal emoji (🎮) or a server emoji (<:name:id>).
+// Anything else is left off, since Discord rejects the whole message for a
+// bad emoji. Returns the clean value, or undefined.
+export function cleanButtonEmoji(raw: string | null | undefined): string | undefined {
+  const v = (raw ?? "").trim();
+  if (!v) return undefined;
+  if (/^<a?:\w{2,32}:\d{17,20}>$/.test(v)) return v;
+  // Emoji only: no letters, numbers or spaces mixed in.
+  if (v.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(v) && !/[\p{L}\p{N}\s]/u.test(v)) return v;
+  return undefined;
+}

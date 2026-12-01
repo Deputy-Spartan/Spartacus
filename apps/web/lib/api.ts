@@ -758,8 +758,8 @@ export interface EmbedActionConfig {
   ephemeral?: boolean;
 }
 export type EmbedCreatorButtonItem =
-  | { id: string; kind: "button"; label: string; style: "primary" | "secondary" | "success" | "danger"; action?: EmbedActionConfig }
-  | { id: string; kind: "link"; label: string; url: string };
+  | { id: string; kind: "button"; label: string; style: "primary" | "secondary" | "success" | "danger"; action?: EmbedActionConfig; emoji?: string }
+  | { id: string; kind: "link"; label: string; url: string; emoji?: string };
 export interface EmbedSelectOption {
   id: string;
   label: string;

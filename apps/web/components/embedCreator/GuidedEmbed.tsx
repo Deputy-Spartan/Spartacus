@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { checkDiscordText, type DiscordTextCheck } from "@spartacus/shared";
-import type { EmbedCreatorButtonItem, EmbedCreatorComponentRow, EmbedCreatorEmbed, EmbedCreatorState } from "../../lib/api";
+import { useEffect, useState } from "react";
+import { checkDiscordText, cleanButtonEmoji, type DiscordTextCheck } from "@spartacus/shared";
+import { api, type EmbedActionConfig, type EmbedCreatorButtonItem, type EmbedCreatorComponentRow, type EmbedCreatorEmbed, type EmbedCreatorPresetRow, type EmbedCreatorState } from "../../lib/api";
+import { RoleSelect } from "../ui/RoleSelect";
 import type { LimitReport } from "../../lib/discordLimits";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { MentionTextarea } from "../ui/MentionTextarea";
@@ -100,11 +101,10 @@ export function GuidedEmbed({
         : { ...s, embeds: [{ ...BLANK_EMBED, id: `e${Math.random().toString(36).slice(2, 9)}`, ...p }] }
     );
 
-  // Link buttons live in the first row of buttons.
+  // The buttons step edits the first row of buttons: links and action buttons.
   const rowIndex = state.components.findIndex((r) => r.type === "buttons");
-  const links = rowIndex >= 0 ? state.components[rowIndex].items.filter((b): b is Extract<EmbedCreatorButtonItem, { kind: "link" }> => b.kind === "link") : [];
-  const others = rowIndex >= 0 ? state.components[rowIndex].items.length - links.length : 0;
-  function setLinks(next: typeof links) {
+  const btns: EmbedCreatorButtonItem[] = rowIndex >= 0 ? state.components[rowIndex].items : [];
+  function setBtns(next: EmbedCreatorButtonItem[]) {
     setState((s) => {
       const comps = [...s.components];
       const i = comps.findIndex((r) => r.type === "buttons");
@@ -113,10 +113,8 @@ export function GuidedEmbed({
         const row: EmbedCreatorComponentRow = { id: `r${Math.random().toString(36).slice(2, 9)}`, type: "buttons", items: next };
         return { ...s, components: [...comps, row] };
       }
-      const keep = comps[i].items.filter((b) => b.kind !== "link");
-      const items = [...keep, ...next];
-      if (!items.length) comps.splice(i, 1);
-      else comps[i] = { ...comps[i], items };
+      if (!next.length) comps.splice(i, 1);
+      else comps[i] = { ...comps[i], items: next };
       return { ...s, components: comps };
     });
   }
@@ -138,9 +136,21 @@ export function GuidedEmbed({
   });
   if (e.authorName) add("footer", "Author", checkDiscordText("author", e.authorName));
   if (e.footerText) add("footer", "Footer", checkDiscordText("footer", e.footerText));
-  links.forEach((b, i) => {
-    add("buttons", `Button ${i + 1} text`, checkDiscordText("button", b.label));
-    add("buttons", `Button ${i + 1} link`, checkDiscordText("url", b.url));
+  btns.forEach((b, i) => {
+    const n = `Button ${i + 1}`;
+    if (!(cleanButtonEmoji(b.emoji) && !b.label.trim())) add("buttons", `${n} text`, checkDiscordText("button", b.label));
+    if (b.emoji?.trim() && !cleanButtonEmoji(b.emoji)) problems.push({ step: "buttons", level: "warn", text: `${n}: that emoji won't show. Use one emoji like 🎮.` });
+    if (b.kind === "link") {
+      add("buttons", `${n} link`, checkDiscordText("url", b.url));
+      return;
+    }
+    const a = b.action;
+    const need = (text: string) => problems.push({ step: "buttons", level: "bad", text: `${n}: ${text}` });
+    if (!a || a.type === "none") need("pick what happens when someone clicks it.");
+    else if ((a.type === "give_role" || a.type === "remove_role" || a.type === "toggle_role") && !a.roleId) need("pick a role.");
+    else if (a.type === "send_message" && !a.messageText?.trim()) need("write what the bot says back.");
+    else if (a.type === "post_embed" && !a.embedPresetId) need("pick a saved embed.");
+    else if (a.type === "add_currency" && !(Number(a.currencyAmount) > 0)) need("set how many coins.");
   });
   const seen = new Set(problems.map((p) => p.text));
   for (const issue of limits.issues) {
@@ -356,39 +366,12 @@ export function GuidedEmbed({
       what: (
         <>
           <span>
-            <b>What this does:</b> link buttons under the embed, like &quot;Join the giveaway&quot; or &quot;Visit the store&quot;. Each one opens a website.
+            <b>What this does:</b> buttons under the embed. A button can <b>open a website</b>, or <b>do something</b> when someone clicks it: give or take a role, reply to them privately, show a saved embed or give coins.
           </span>
-          <span>Buttons that give roles or open menus are in <b>All options</b>.</span>
+          <span>Drop-down menus are in <b>All options</b>.</span>
         </>
       ),
-      body: (
-        <>
-          {links.map((b, i) => (
-            <div key={b.id} className="rounded-xl border border-white/10 bg-base-950/60 p-3 grid gap-3">
-              <div className="flex items-center">
-                <b className="flex-1 text-sm">Button {i + 1}</b>
-                <button type="button" aria-label={`Remove button ${i + 1}`} onClick={() => setLinks(links.filter((_, j) => j !== i))} className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-300">
-                  ✕
-                </button>
-              </div>
-              <div>
-                <label className={label}>Button text</label>
-                <DiscordInput guildId={guildId} kind="button" className={field} value={b.label} maxLength={80} placeholder="e.g. Join the giveaway" onChange={(v) => setLinks(links.map((x, j) => (j === i ? { ...x, label: v } : x)))} />
-              </div>
-              <div>
-                <label className={label}>Link it opens</label>
-                <DiscordInput guildId={guildId} kind="url" className={field} value={b.url} placeholder="https://…" onChange={(v) => setLinks(links.map((x, j) => (j === i ? { ...x, url: v } : x)))} />
-              </div>
-            </div>
-          ))}
-          {links.length + others < 5 && (
-            <button type="button" onClick={() => setLinks([...links, { id: `b${Math.random().toString(36).slice(2, 9)}`, kind: "link", label: "", url: "" }])} className="justify-self-start text-sm font-bold text-neon-blue">
-              ＋ Add a button
-            </button>
-          )}
-          {!links.length && <p className="text-xs text-slate-500">No buttons. That&apos;s fine, this step is optional.</p>}
-        </>
-      ),
+      body: <GuidedButtons guildId={guildId} btns={btns} setBtns={setBtns} />,
     },
     module ? {
       id: "post",
@@ -463,6 +446,168 @@ export function GuidedEmbed({
       onPreview={onPreview}
       previewClass={module?.previewClass ?? "lg:hidden"}
     />
+  );
+}
+
+// The Buttons step: each button opens a website or runs an action when clicked.
+type ClickKind = "link" | "give_role" | "remove_role" | "toggle_role" | "send_message" | "post_embed" | "add_currency";
+const CLICKS: Array<{ id: ClickKind; name: string; about: string }> = [
+  { id: "link", name: "🌐 Open a website", about: "Like your store or YouTube" },
+  { id: "give_role", name: "➕ Give a role", about: "Adds the role to them" },
+  { id: "remove_role", name: "➖ Take a role away", about: "Removes the role" },
+  { id: "toggle_role", name: "🔁 Give or take a role", about: "Click on, click off" },
+  { id: "send_message", name: "💬 Reply privately", about: "Only they see it" },
+  { id: "post_embed", name: "🧩 Show a saved embed", about: "Only they see it" },
+  { id: "add_currency", name: "🪙 Give coins", about: "From your economy" },
+];
+const BUTTON_COLORS: Array<{ id: "primary" | "secondary" | "success" | "danger"; name: string; bg: string }> = [
+  { id: "primary", name: "Blurple", bg: "#5865F2" },
+  { id: "secondary", name: "Grey", bg: "#4E5058" },
+  { id: "success", name: "Green", bg: "#248046" },
+  { id: "danger", name: "Red", bg: "#DA373C" },
+];
+const newId = () => `b${Math.random().toString(36).slice(2, 9)}`;
+
+function GuidedButtons({ guildId, btns, setBtns }: { guildId: string; btns: EmbedCreatorButtonItem[]; setBtns: (next: EmbedCreatorButtonItem[]) => void }) {
+  const [presets, setPresets] = useState<EmbedCreatorPresetRow[] | null>(null);
+  const usesPresets = btns.some((b) => b.kind === "button" && b.action?.type === "post_embed");
+  useEffect(() => {
+    if (usesPresets && !presets) api.getEmbedCreatorPresets(guildId).then(setPresets).catch(() => setPresets([]));
+  }, [guildId, usesPresets, presets]);
+
+  const put = (i: number, next: EmbedCreatorButtonItem) => setBtns(btns.map((x, j) => (j === i ? next : x)));
+  // Switching what a click does keeps the words and emoji.
+  function pick(i: number, kind: ClickKind) {
+    const b = btns[i];
+    const base = { id: b.id, label: b.label, emoji: b.emoji };
+    if (kind === "link") return put(i, { ...base, kind: "link", url: b.kind === "link" ? b.url : "" });
+    const style = b.kind === "button" ? b.style : "primary";
+    const old = b.kind === "button" ? b.action : undefined;
+    // Keep the role when moving between the role choices.
+    const roleId = old?.roleId && kind.endsWith("_role") ? old.roleId : undefined;
+    put(i, { ...base, kind: "button", style, action: { type: kind, ephemeral: true, ...(roleId ? { roleId } : {}), ...(kind === "add_currency" ? { currencyAmount: 100 } : {}) } });
+  }
+  const setAction = (i: number, patch: Partial<EmbedActionConfig>) => {
+    const b = btns[i];
+    if (b.kind !== "button") return;
+    put(i, { ...b, action: { type: "none", ephemeral: true, ...b.action, ...patch } });
+  };
+
+  return (
+    <>
+      {btns.map((b, i) => {
+        const kind: ClickKind | "other" = b.kind === "link" ? "link" : CLICKS.some((c) => c.id === b.action?.type) ? (b.action!.type as ClickKind) : "other";
+        const a = b.kind === "button" ? b.action : undefined;
+        return (
+          <div key={b.id} className="rounded-xl border border-white/10 bg-base-950/60 p-3 grid gap-3">
+            <div className="flex items-center">
+              <b className="flex-1 text-sm">Button {i + 1}</b>
+              <button type="button" aria-label={`Remove button ${i + 1}`} onClick={() => setBtns(btns.filter((_, j) => j !== i))} className="w-8 h-8 rounded-lg text-slate-500 hover:text-rose-300">
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <div className="min-w-0">
+                <label className={label}>Button text</label>
+                <DiscordInput guildId={guildId} kind="button" required={!cleanButtonEmoji(b.emoji)} className={field} value={b.label} maxLength={80} placeholder="e.g. Join Clan FUBAR" onChange={(v) => put(i, { ...b, label: v })} />
+              </div>
+              <div className="w-24">
+                <label className={label} htmlFor={`emoji-${b.id}`}>Emoji</label>
+                <input id={`emoji-${b.id}`} className={`${field} text-center text-lg`} value={b.emoji ?? ""} maxLength={40} placeholder="🎮" onChange={(ev) => put(i, { ...b, emoji: ev.target.value })} />
+              </div>
+            </div>
+
+            <div>
+              <span className={label}>When someone clicks it</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {CLICKS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={kind === c.id}
+                    onClick={() => pick(i, c.id)}
+                    className={`rounded-xl border p-2.5 text-left grid gap-0.5 ${kind === c.id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 bg-base-950 hover:border-white/25"}`}
+                  >
+                    <b className="text-sm">{c.name}</b>
+                    <span className="text-xs text-slate-500">{c.about}</span>
+                  </button>
+                ))}
+              </div>
+              {kind === "other" && <p className="text-xs text-amber-300 mt-2">This button does something set in All options. Pick one above to change it.</p>}
+            </div>
+
+            {b.kind === "link" && (
+              <div>
+                <label className={label}>Link it opens</label>
+                <DiscordInput guildId={guildId} kind="url" className={field} value={b.url} placeholder="https://…" onChange={(v) => put(i, { ...b, url: v })} />
+              </div>
+            )}
+            {(kind === "give_role" || kind === "remove_role" || kind === "toggle_role") && (
+              <div>
+                <span className={label}>Which role</span>
+                <RoleSelect guildId={guildId} value={a?.roleId ?? null} onChange={(id) => setAction(i, { roleId: id ?? undefined })} placeholder="Pick a role…" />
+                <p className="text-xs text-slate-500 -mt-2">The bot&apos;s own role must be above this role in Server Settings › Roles, or Discord won&apos;t let it.</p>
+              </div>
+            )}
+            {kind === "send_message" && (
+              <div>
+                <label className={label}>What the bot says back</label>
+                <MentionTextarea guildId={guildId} kind="message" className={`${field} min-h-20`} value={a?.messageText ?? ""} maxLength={2000} placeholder="e.g. Thanks for joining! Check #pick-roles next." onChange={(v) => setAction(i, { messageText: v })} />
+                <p className="text-xs text-slate-500 mt-1">Only the person who clicked sees it.</p>
+              </div>
+            )}
+            {kind === "post_embed" && (
+              <div>
+                <label className={label} htmlFor={`preset-${b.id}`}>Saved embed to show</label>
+                <select id={`preset-${b.id}`} className={field} value={a?.embedPresetId ?? ""} onChange={(ev) => setAction(i, { embedPresetId: ev.target.value || undefined })}>
+                  <option value="">{presets ? "Pick a saved embed…" : "Loading…"}</option>
+                  {(presets ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-slate-500 mt-1">Only the person who clicked sees it. Make saved embeds in the Embed Creator.</p>
+              </div>
+            )}
+            {kind === "add_currency" && (
+              <div>
+                <label className={label} htmlFor={`coins-${b.id}`}>How many coins</label>
+                <input id={`coins-${b.id}`} type="number" min={1} className={`${field} max-w-40`} value={a?.currencyAmount ?? ""} onChange={(ev) => setAction(i, { currencyAmount: Number(ev.target.value) })} />
+              </div>
+            )}
+
+            <div>
+              <span className={label}>Color</span>
+              {b.kind === "link" ? (
+                <p className="text-xs text-slate-500">Website buttons are always grey. That&apos;s a Discord rule.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {BUTTON_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={b.style === c.id}
+                      onClick={() => put(i, { ...b, style: c.id })}
+                      className={`h-9 px-3.5 rounded-lg text-sm font-semibold text-white border-2 ${b.style === c.id ? "border-white" : "border-transparent"}`}
+                      style={{ background: c.bg }}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {btns.length < 5 && (
+        <button type="button" onClick={() => setBtns([...btns, { id: newId(), kind: "link", label: "", url: "" }])} className="justify-self-start text-sm font-bold text-neon-blue">
+          ＋ Add a button
+        </button>
+      )}
+      {!btns.length && <p className="text-xs text-slate-500">No buttons. That&apos;s fine, this step is optional.</p>}
+    </>
   );
 }
 

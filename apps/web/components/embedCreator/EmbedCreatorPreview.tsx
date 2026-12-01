@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cleanButtonEmoji } from "@spartacus/shared";
 import { useBotAvatar } from "../../lib/useBotAvatar";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../ui/DiscordPreview";
 import { api, type EmbedCreatorComponentRow, type EmbedCreatorState, type DiscordRoleOption, type DiscordChannelOption } from "../../lib/api";
@@ -46,7 +47,7 @@ export function EmbedCreatorPreview({ guildId, state, extra }: { guildId: string
             row.type === "buttons" ? (
               <DiscordButtonRow key={row.id}>
                 {row.items.map((it) => (
-                  <DiscordButton key={it.id} label={it.label || (it.kind === "link" ? "Link" : "Button")} style={it.kind === "link" ? "link" : it.style} />
+                  <DiscordButton key={it.id} emoji={cleanButtonEmoji(it.emoji)} label={it.label || (cleanButtonEmoji(it.emoji) ? "" : it.kind === "link" ? "Link" : "Button")} style={it.kind === "link" ? "link" : it.style} />
                 ))}
               </DiscordButtonRow>
             ) : row.type ? (

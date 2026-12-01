@@ -12,6 +12,7 @@ import {
 } from "discord.js";
 import { prisma, createActionCustomId, type EmbedActionConfig, type EmbedSelectOption } from "@spartacus/db";
 import { applyTokens } from "./applyTokens";
+import { cleanButtonEmoji } from "@spartacus/shared";
 
 // Every embed-producing feature (Welcome, Custom Commands, Announcements,
 // Sticky Messages, Birthdays, Custom Slash Commands, Giveaways, LFG) can
@@ -46,6 +47,7 @@ interface SavedEmbedButtonItem {
   label?: string;
   style?: "primary" | "secondary" | "success" | "danger";
   url?: string;
+  emoji?: string;
   action?: EmbedActionConfig;
 }
 interface SavedEmbedRow {
@@ -135,12 +137,20 @@ export async function buildSavedEmbedPayload(guildId: string, data: SavedEmbedDa
     if (row.type === "buttons") {
       const buttons: ButtonBuilder[] = [];
       for (const it of (row.items || []).slice(0, 5)) {
+        const emoji = cleanButtonEmoji(it.emoji);
+        // With an emoji, the words can be left empty.
+        const words = (fallback: string) => (t(it.label) || (emoji ? "" : fallback)).slice(0, 80);
+        let b: ButtonBuilder;
         if (it.kind === "link") {
-          buttons.push(new ButtonBuilder().setLabel((t(it.label) || "Link").slice(0, 80)).setStyle(ButtonStyle.Link).setURL(it.url || "https://discord.com"));
-          continue;
+          b = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(it.url || "https://discord.com");
+          if (words("Link")) b.setLabel(words("Link"));
+        } else {
+          const customId = hasAction(it.action) ? await createActionCustomId(prisma, guildId, "button", it.action) : `ecnoop:${randomId()}`;
+          b = new ButtonBuilder().setStyle(BUTTON_STYLES[it.style || "primary"]).setCustomId(customId);
+          if (words("Button")) b.setLabel(words("Button"));
         }
-        const customId = hasAction(it.action) ? await createActionCustomId(prisma, guildId, "button", it.action) : `ecnoop:${randomId()}`;
-        buttons.push(new ButtonBuilder().setLabel((t(it.label) || "Button").slice(0, 80)).setStyle(BUTTON_STYLES[it.style || "primary"]).setCustomId(customId));
+        if (emoji) b.setEmoji(emoji);
+        buttons.push(b);
       }
       components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
       continue;

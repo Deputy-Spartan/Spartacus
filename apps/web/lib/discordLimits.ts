@@ -1,3 +1,4 @@
+import { cleanButtonEmoji } from "@spartacus/shared";
 import type { EmbedCreatorState } from "./api";
 
 // Discord's hard limits for one message. Anything over these and Discord
@@ -127,6 +128,7 @@ export function checkDiscordLimits(state: EmbedCreatorState): LimitReport {
         if (it.kind === "link" && (!it.url || !isValidUrl(it.url, ["http:", "https:", "discord:"]))) {
           err(`${n}, button ${j + 1}: link button needs a valid URL (https://…).`);
         }
+        if (it.emoji?.trim() && !cleanButtonEmoji(it.emoji)) warn(`${n}, button ${j + 1}: the emoji isn't one Discord knows, so it'll be left off. Use one emoji like 🎮.`);
       });
       return;
     }

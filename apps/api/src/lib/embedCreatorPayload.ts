@@ -1,4 +1,12 @@
 import { prisma, createActionCustomId, type EmbedActionConfig, type EmbedSelectOption } from "@spartacus/db";
+import { cleanButtonEmoji } from "@spartacus/shared";
+
+// Discord's emoji object for a button: { name } or, for a server emoji, { id, name, animated }.
+function emojiJson(e: string | undefined): Record<string, unknown> | undefined {
+  if (!e) return undefined;
+  const custom = /^<(a?):(\w+):(\d+)>$/.exec(e);
+  return custom ? { id: custom[3], name: custom[2], animated: custom[1] === "a" } : { name: e };
+}
 
 // Converts the Embed Creator's builder-friendly shape (one object per
 // embed/row, arrays of plain fields) into the raw Discord message-body JSON
@@ -30,6 +38,7 @@ export interface BuilderButtonItem {
   label?: string;
   style?: "primary" | "secondary" | "success" | "danger";
   url?: string;
+  emoji?: string;
   action?: EmbedActionConfig;
 }
 export interface BuilderComponentRow {
@@ -95,12 +104,15 @@ export async function buildComponentsJson(guildId: string, rows: BuilderComponen
     if (row.type === "buttons") {
       const items: Array<Record<string, unknown>> = [];
       for (const it of (row.items || []).slice(0, 5)) {
+        const emoji = emojiJson(cleanButtonEmoji(it.emoji));
+        // With an emoji, the words can be left empty.
+        const label = (fallback: string) => ((it.label || (emoji ? "" : fallback)).slice(0, 80) || undefined);
         if (it.kind === "link") {
-          items.push({ type: 2, style: 5, label: (it.label || "Link").slice(0, 80), url: it.url || "https://discord.com" });
+          items.push({ type: 2, style: 5, label: label("Link"), emoji, url: it.url || "https://discord.com" });
           continue;
         }
         const customId = hasAction(it.action) ? await createActionCustomId(prisma, guildId, "button", it.action) : `ecnoop:${randomId()}`;
-        items.push({ type: 2, style: BUTTON_STYLES[it.style || "primary"], label: (it.label || "Button").slice(0, 80), custom_id: customId });
+        items.push({ type: 2, style: BUTTON_STYLES[it.style || "primary"], label: label("Button"), emoji, custom_id: customId });
       }
       result.push({ type: 1, components: items });
       continue;

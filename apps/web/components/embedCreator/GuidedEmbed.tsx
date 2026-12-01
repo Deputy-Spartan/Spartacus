@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { checkDiscordText, cleanButtonEmoji, type DiscordTextCheck } from "@spartacus/shared";
 import { api, type EmbedActionConfig, type EmbedCreatorButtonItem, type EmbedCreatorComponentRow, type EmbedCreatorEmbed, type EmbedCreatorPresetRow, type EmbedCreatorState } from "../../lib/api";
 import { RoleSelect } from "../ui/RoleSelect";
+import { EmojiPicker } from "../ui/EmojiPicker";
 import type { LimitReport } from "../../lib/discordLimits";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { MentionTextarea } from "../ui/MentionTextarea";
@@ -506,15 +507,13 @@ function GuidedButtons({ guildId, btns, setBtns }: { guildId: string; btns: Embe
                 ✕
               </button>
             </div>
-            <div className="grid grid-cols-[1fr_auto] gap-2">
-              <div className="min-w-0">
-                <label className={label}>Button text</label>
-                <DiscordInput guildId={guildId} kind="button" required={!cleanButtonEmoji(b.emoji)} className={field} value={b.label} maxLength={80} placeholder="e.g. Join Clan FUBAR" onChange={(v) => put(i, { ...b, label: v })} />
-              </div>
-              <div className="w-24">
-                <label className={label} htmlFor={`emoji-${b.id}`}>Emoji</label>
-                <input id={`emoji-${b.id}`} className={`${field} text-center text-lg`} value={b.emoji ?? ""} maxLength={40} placeholder="🎮" onChange={(ev) => put(i, { ...b, emoji: ev.target.value })} />
-              </div>
+            <div>
+              <label className={label}>Button text</label>
+              <DiscordInput guildId={guildId} kind="button" required={!cleanButtonEmoji(b.emoji)} className={field} value={b.label} maxLength={80} placeholder="e.g. Join Clan FUBAR" onChange={(v) => put(i, { ...b, label: v })} />
+            </div>
+            <div className="max-w-xs">
+              <span className={label}>Emoji (optional)</span>
+              <EmojiPicker guildId={guildId} popover value={b.emoji ?? ""} onChange={(v) => put(i, { ...b, emoji: v })} placeholder="Pick an emoji…" />
             </div>
 
             <div>

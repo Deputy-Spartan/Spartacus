@@ -5,6 +5,8 @@ import { useState } from "react";
 import { RoleSelect } from "../ui/RoleSelect";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { ActionConfigEditor } from "./ActionConfigEditor";
+import { EmojiPicker } from "../ui/EmojiPicker";
+import { cleanButtonEmoji } from "@spartacus/shared";
 import type { EmbedActionConfig, EmbedActionType, EmbedCreatorButtonItem, EmbedCreatorComponentRow, EmbedSelectOption } from "../../lib/api";
 
 const COMPONENT_TYPES: Array<{ key: string; label: string }> = [
@@ -145,7 +147,7 @@ export function ComponentRowEditor({ guildId, row, index, onChange, onRemove }: 
     });
   }
 
-  function updateItem(id: string, patch: Partial<{ label: string; url: string; style: ButtonStyle; action: EmbedActionConfig | undefined }>) {
+  function updateItem(id: string, patch: Partial<{ label: string; url: string; style: ButtonStyle; emoji: string; action: EmbedActionConfig | undefined }>) {
     onChange({ ...row, items: row.items.map((it) => (it.id === id ? ({ ...it, ...patch } as EmbedCreatorButtonItem) : it)) });
   }
   function removeItem(id: string) {
@@ -227,7 +229,10 @@ export function ComponentRowEditor({ guildId, row, index, onChange, onRemove }: 
                   ✕
                 </button>
               </div>
-              <DiscordTextCheck kind="button" value={it.label} />
+              <div className="mt-1.5 max-w-xs">
+                <EmojiPicker guildId={guildId} popover value={it.emoji ?? ""} onChange={(v) => updateItem(it.id, { emoji: v })} placeholder="Emoji (optional)" />
+              </div>
+              {!(cleanButtonEmoji(it.emoji) && !it.label.trim()) && <DiscordTextCheck kind="button" value={it.label} />}
               {it.kind === "link" && <DiscordTextCheck kind="url" value={it.url} />}
               {it.kind === "button" && openActionId === it.id && (
                 <ActionConfigEditor guildId={guildId} action={it.action} onChange={(next) => updateItem(it.id, { action: next })} allowedTypes={BUTTON_ACTION_TYPES} />

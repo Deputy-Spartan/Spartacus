@@ -467,6 +467,42 @@ export async function getGuildCounts(guildId: string): Promise<GuildCounts | nul
   return { memberCount: data.approximate_member_count ?? 0, onlineCount: data.approximate_presence_count ?? 0, boostCount: data.premium_subscription_count ?? 0 };
 }
 
+// Pictures Discord already has for this server: icon, banner, invite
+// background, emojis and stickers, as links an embed can use.
+export interface GuildPicture {
+  name: string;
+  url: string;
+}
+export async function getGuildPictures(guildId: string): Promise<{ server: GuildPicture[]; emojis: GuildPicture[]; stickers: GuildPicture[] } | null> {
+  const res = await fetch(`${DISCORD_API}/guilds/${guildId}`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
+  if (!res.ok) return null;
+  const g = (await res.json()) as {
+    icon?: string | null;
+    banner?: string | null;
+    splash?: string | null;
+    discovery_splash?: string | null;
+    emojis?: Array<{ id: string | null; name: string | null; animated?: boolean }>;
+    stickers?: Array<{ id: string; name: string; format_type: number }>;
+  };
+  const cdn = "https://cdn.discordapp.com";
+  const ext = (hash: string) => (hash.startsWith("a_") ? "gif" : "png");
+  const server: GuildPicture[] = [];
+  if (g.icon) server.push({ name: "Server icon", url: `${cdn}/icons/${guildId}/${g.icon}.${ext(g.icon)}?size=512` });
+  if (g.banner) server.push({ name: "Server banner", url: `${cdn}/banners/${guildId}/${g.banner}.${ext(g.banner)}?size=1024` });
+  if (g.splash) server.push({ name: "Invite background", url: `${cdn}/splashes/${guildId}/${g.splash}.png?size=1024` });
+  if (g.discovery_splash) server.push({ name: "Discovery background", url: `${cdn}/discovery-splashes/${guildId}/${g.discovery_splash}.png?size=1024` });
+  const bot = await getBotUser().catch(() => null);
+  if (bot?.avatar) server.push({ name: "Bot picture", url: `${cdn}/avatars/${bot.id}/${bot.avatar}.${ext(bot.avatar)}?size=512` });
+  const emojis = (g.emojis ?? [])
+    .filter((e): e is { id: string; name: string; animated?: boolean } => !!e.id && !!e.name)
+    .map((e) => ({ name: e.name, url: `${cdn}/emojis/${e.id}.${e.animated ? "gif" : "png"}?size=256` }));
+  // Format 3 is an animated Lottie file, which embeds can't show.
+  const stickers = (g.stickers ?? [])
+    .filter((s) => s.format_type !== 3)
+    .map((s) => ({ name: s.name, url: `https://media.discordapp.net/stickers/${s.id}.${s.format_type === 4 ? "gif" : "png"}?size=320` }));
+  return { server, emojis, stickers };
+}
+
 export interface AppCommandOption {
   type: number; // 6 = USER
   name: string;

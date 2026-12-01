@@ -13,7 +13,7 @@ import { PlaceholderExamples } from "../../../../components/ui/PlaceholderExampl
 import { MarkdownToolbar } from "../../../../components/ui/MarkdownToolbar";
 import { EmbedExtraFields } from "../../../../components/ui/EmbedExtraFields";
 import { EmojiPicker } from "../../../../components/ui/EmojiPicker";
-import { UploadPictureButton } from "../../../../components/ui/ImageUrlField";
+import { PickPictureButton, UploadPictureButton } from "../../../../components/ui/ImageUrlField";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
@@ -866,11 +866,13 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
               <label className={sub2}>Big Image Link (replaces the stream preview)</label>
               <div className="flex flex-wrap gap-1.5">
                 <input className={`${field} flex-1 min-w-0`} value={o.imageUrl ?? ""} placeholder="https://… (a banner or GIF)" onChange={(e) => set("imageUrl", e.target.value)} />
+                <PickPictureButton guildId={guildId} onPick={(url) => set("imageUrl", url)} />
                 <UploadPictureButton guildId={guildId} onUploaded={(url) => set("imageUrl", url)} />
               </div>
               <label className={sub2}>Small Corner Image Link</label>
               <div className="flex flex-wrap gap-1.5">
                 <input className={`${field} flex-1 min-w-0`} value={o.thumbnailUrl ?? ""} placeholder="https://… (their logo; empty = their avatar)" onChange={(e) => set("thumbnailUrl", e.target.value)} />
+                <PickPictureButton guildId={guildId} onPick={(url) => set("thumbnailUrl", url)} />
                 <UploadPictureButton guildId={guildId} onUploaded={(url) => set("thumbnailUrl", url)} />
               </div>
               <label className={sub2}>Footer</label>

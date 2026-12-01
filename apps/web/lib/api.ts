@@ -1111,6 +1111,14 @@ export interface JoinRoleRow {
   roleId: string;
 }
 
+// The picture picker: each list is { name, url } with a link Discord can show.
+export interface PictureLibrary {
+  server: Array<{ name: string; url: string }>;
+  uploads: Array<{ name: string; url: string }>;
+  used: Array<{ name: string; url: string }>;
+  emojis: Array<{ name: string; url: string }>;
+  stickers: Array<{ name: string; url: string }>;
+}
 export interface StickyButton {
   label: string;
   url: string;
@@ -2422,6 +2430,7 @@ export const api = {
   getRoleHistory: (guildId: string) => request<RoleChangeRow[]>(`/guilds/${guildId}/role-manager/history`),
 
   uploadImage: (guildId: string, file: File) => uploadFile(`/guilds/${guildId}/upload-image`, file),
+  getPictureLibrary: (guildId: string) => request<PictureLibrary>(`/guilds/${guildId}/picture-library`),
 
   getMe: () => request<CurrentUser>("/me"),
   getMyPrefs: () => request<UserPrefs>("/me/prefs"),

@@ -11,7 +11,7 @@ import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { FormError } from "../../../../components/ui/FormError";
 import { MarkdownToolbar } from "../../../../components/ui/MarkdownToolbar";
-import { UploadPictureButton } from "../../../../components/ui/ImageUrlField";
+import { PickPictureButton, UploadPictureButton } from "../../../../components/ui/ImageUrlField";
 import { TournamentsTab } from "../../../../components/matchmaking/TournamentsTab";
 import { MatchmakingGuide } from "../../../../components/matchmaking/MatchmakingGuide";
 import { DateTimeZoneField } from "../../../../components/ui/DateTimeZoneField";
@@ -1208,6 +1208,7 @@ function MessagesTab({ guildId, startKey }: { guildId: string; startKey?: MatchT
                         <Label>Thumbnail link</Label>
                         <div className="flex flex-wrap gap-1.5">
                           <input className={`${inputClass} flex-1 min-w-0`} placeholder="https://" value={value("thumbnail")} onChange={(e) => change("thumbnail", e.target.value)} />
+                          <PickPictureButton guildId={guildId} onPick={(url) => change("thumbnail", url)} />
                           <UploadPictureButton guildId={guildId} onUploaded={(url) => change("thumbnail", url)} />
                         </div>
                       </div>
@@ -1215,6 +1216,7 @@ function MessagesTab({ guildId, startKey }: { guildId: string; startKey?: MatchT
                         <Label>Large image link</Label>
                         <div className="flex flex-wrap gap-1.5">
                           <input className={`${inputClass} flex-1 min-w-0`} placeholder="https://" value={value("image")} onChange={(e) => change("image", e.target.value)} />
+                          <PickPictureButton guildId={guildId} onPick={(url) => change("image", url)} />
                           <UploadPictureButton guildId={guildId} onUploaded={(url) => change("image", url)} />
                         </div>
                       </div>

@@ -6,7 +6,7 @@ import { useAutoSave, type AutoSaveStatus } from "../../lib/useAutoSave";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { DiscordTextarea } from "../ui/DiscordTextBox";
-import { UploadPictureButton } from "../ui/ImageUrlField";
+import { PickPictureButton, UploadPictureButton } from "../ui/ImageUrlField";
 import { StepFlow, PreviewSheet, type FlowStep, type StepTone } from "../ui/StepFlow";
 import { DiscordButton, DiscordButtonRow } from "../ui/DiscordPreview";
 import { EmbedCreatorPreview } from "../embedCreator/EmbedCreatorPreview";
@@ -312,6 +312,7 @@ export function WelcomeSteps({ guildId }: { guildId: string }) {
                     {p.key === "imageUrl" && (
                       <div className="flex flex-wrap gap-1.5">
                         <input className={`${field} flex-1`} value={e.imageUrl ?? ""} placeholder="https://… or tap Upload" onChange={(ev) => setEmbed(k, { imageUrl: ev.target.value })} />
+                        <PickPictureButton guildId={guildId} onPick={(url) => setEmbed(k, { imageUrl: url })} />
                         <UploadPictureButton guildId={guildId} onUploaded={(url) => setEmbed(k, { imageUrl: url })} />
                       </div>
                     )}

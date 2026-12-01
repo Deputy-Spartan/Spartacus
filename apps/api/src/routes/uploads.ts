@@ -4,6 +4,7 @@ import { prisma } from "@spartacus/db";
 import { requireAuth, type AuthedRequest } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { publicApiBase } from "./publicSchedule";
+import { getGuildPictures } from "../lib/discordRest";
 
 const router = Router();
 
@@ -48,6 +49,44 @@ router.post("/guilds/:guildId/upload-image", requireAuth, requireGuildPermission
     select: { id: true },
   });
   res.status(201).json({ url: `${publicApiBase(req)}/img/${row.id}.${kind.ext}` });
+});
+
+// The "Pick" library next to every picture link: this server's pictures on
+// Discord, everything uploaded here, and pictures its saved embeds use.
+router.get("/guilds/:guildId/picture-library", requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const [discord, uploads, presets] = await Promise.all([
+    getGuildPictures(guildId).catch(() => null),
+    prisma.uploadedImage.findMany({ where: { guildId }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, mime: true, createdAt: true } }),
+    prisma.embedCreatorPreset.findMany({ where: { guildId }, select: { name: true, data: true }, take: 200 }),
+  ]);
+  const extOf = (mime: string) => KINDS.find((k) => k.mime === mime)?.ext ?? "png";
+  const base = publicApiBase(req);
+  const uploaded = uploads.map((u) => ({ name: `Uploaded ${u.createdAt.toISOString().slice(0, 10)}`, url: `${base}/img/${u.id}.${extOf(u.mime)}` }));
+
+  // Picture links already in saved embeds (not placeholders like {avatar}).
+  const seen = new Set(uploaded.map((u) => u.url));
+  const used: Array<{ name: string; url: string }> = [];
+  for (const p of presets) {
+    const embeds = ((p.data as { embeds?: Array<Record<string, unknown>> } | null)?.embeds ?? []).slice(0, 10);
+    for (const e of embeds) {
+      for (const key of ["thumbnailUrl", "imageUrl", "authorIconUrl", "footerIconUrl"]) {
+        const url = typeof e[key] === "string" ? (e[key] as string).trim() : "";
+        if (/^https:\/\/\S+$/i.test(url) && !seen.has(url)) {
+          seen.add(url);
+          used.push({ name: p.name, url });
+        }
+      }
+    }
+  }
+
+  res.json({
+    server: discord?.server ?? [],
+    uploads: uploaded,
+    used: used.slice(0, 80),
+    emojis: discord?.emojis ?? [],
+    stickers: discord?.stickers ?? [],
+  });
 });
 
 // Public: Discord (and anyone with the link) loads the picture from here.

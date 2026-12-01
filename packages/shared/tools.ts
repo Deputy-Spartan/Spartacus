@@ -503,7 +503,9 @@ export const TOOLS: Record<ToolKind, ToolInfo> = {
   afk: {
     kind: "afk", title: "AFK popups", icon: "☕", section: "tools", line: "!brb, !coffee, !bathroom… show a popup with a countdown over your game. The stream stays live.",
     settings: {
-      style: "card", pos: "bl", font: "teko", textColor: "#ffffff", bg: "#111418", bgOpacity: 94, eachColor: true, color: "#d4a24c",
+      // px/py: where you dragged it in the preview (% of the canvas, top-left
+      // corner of the popup). -1 = use the corner picked in pos.
+      style: "card", pos: "bl", px: -1, py: -1, font: "teko", textColor: "#ffffff", bg: "#111418", bgOpacity: 94, eachColor: true, color: "#d4a24c",
       radius: 14, scale: 100, showIcon: true, showSub: true, showTimer: true, showBar: true, dim: true,
       who: "mods", chatPost: true, backCmd: "back", backWords: "WELCOME BACK", sound: "whoosh", volume: 0.6,
       list: JSON.stringify(AFK_DEFAULTS),
@@ -511,7 +513,7 @@ export const TOOLS: Record<ToolKind, ToolInfo> = {
     state: { cur: null, t0: 0, len: 0 },
     groups: {
       style: { title: "Style", kind: "small", items: [["card", "Corner card"], ["banner", "Banner"], ["full", "Full screen"]] },
-      pos: { title: "Where (card and banner)", kind: "four", items: SPOTS4 },
+      pos: { title: "Where (card and banner). Or drag it in the preview", kind: "four", items: SPOTS4 },
       font: G.font,
       who: { title: "Who can use them in chat", kind: "small", items: [["mods", "Me and mods"], ["me", "Only me"]] },
       sound: sound("Sound when it pops up", [["off", "Off"], ["whoosh", "Whoosh"], ["ding", "Ding"], ["pop", "Pop"]]),

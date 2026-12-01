@@ -1,0 +1,1 @@
+ALTER TABLE "StickyMessage" ADD COLUMN "repostAfter" INTEGER NOT NULL DEFAULT 1;

@@ -1076,6 +1076,42 @@
       w.innerHTML = `<div class="afk-dim"></div><div class="afk-pop afk-${style}">${inner}</div><div class="afk-back"><small></small><span></span></div>`;
       layer.appendChild(w);
       const pop = w.querySelector(".afk-pop"), dim = w.querySelector(".afk-dim"), back = w.querySelector(".afk-back");
+      // Dragged to a spot in the preview (card and banner): % of the canvas.
+      // The banner is full width, so only its height moves.
+      function place(x, y) {
+        if (style === "card") { pop.style.left = x + "%"; pop.style.right = "auto"; }
+        pop.style.top = y + "%"; pop.style.bottom = "auto";
+        pop.style.transform = "translateY(calc(var(--w) * 3))";
+      }
+      const px = Number(s.px), py = Number(s.py);
+      if (style !== "full" && px >= 0 && py >= 0) place(Math.min(100, px), Math.min(100, py));
+      if (preview && style !== "full") {
+        pop.classList.add("afk-drag");
+        pop.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const r = pop.getBoundingClientRect(), box = root.getBoundingClientRect();
+          const ox = e.clientX - r.left, oy = e.clientY - r.top;
+          let x = ((r.left - box.left) / box.width) * 100, y = ((r.top - box.top) / box.height) * 100;
+          const clamp = (v, max) => Math.max(0, Math.min(max, v));
+          const move = (ev) => {
+            x = style === "card" ? clamp(((ev.clientX - box.left - ox) / box.width) * 100, 100 - (r.width / box.width) * 100) : 0;
+            y = clamp(((ev.clientY - box.top - oy) / box.height) * 100, 100 - (r.height / box.height) * 100);
+            place(x, y);
+          };
+          const up = () => {
+            pop.removeEventListener("pointermove", move);
+            pop.removeEventListener("pointerup", up);
+            pop.removeEventListener("pointercancel", up);
+            pop.classList.remove("grabbing");
+            parent.postMessage({ type: "tool-move", px: Math.round(x * 10) / 10, py: Math.round(y * 10) / 10 }, location.origin);
+          };
+          pop.setPointerCapture(e.pointerId);
+          pop.classList.add("grabbing");
+          pop.addEventListener("pointermove", move);
+          pop.addEventListener("pointerup", up);
+          pop.addEventListener("pointercancel", up);
+        });
+      }
       const fam = FONTS[s.font] || FONTS.teko;
       for (const el of pop.querySelectorAll(".t, .clock")) el.style.fontFamily = fam;
       back.querySelector("span").style.fontFamily = fam;

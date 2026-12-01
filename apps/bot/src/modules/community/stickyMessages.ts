@@ -28,6 +28,10 @@ const inFlight = new Set<string>(); // channelId currently mid-repost, guards ag
 const REPOST_SUPPRESS_MS = 5000;
 const suppressUntil = new Map<string, number>();
 
+// "Repost after X messages": messages counted in each channel since the
+// sticky last posted. Kept in memory; a restart starts the count again.
+const sinceRepost = new Map<string, number>();
+
 // Runs alongside the other messageCreate handler (automod/XP/custom
 // commands) — discord.js supports multiple listeners on the same event,
 // so this stays a separate, focused module rather than one giant handler.
@@ -48,6 +52,14 @@ export async function execute(message: Message) {
     if (Date.now() < until || message.id === sticky.lastMessageId) return;
   }
   if (!isSendableChannel(message.channel)) return;
+
+  // Wait until enough messages have been sent since the last repost.
+  const count = (sinceRepost.get(message.channelId) ?? 0) + 1;
+  if (count < Math.max(1, sticky.repostAfter ?? 1)) {
+    sinceRepost.set(message.channelId, count);
+    return;
+  }
+  sinceRepost.delete(message.channelId);
 
   const channel = message.channel;
   const existing = pendingTimers.get(message.channelId);
@@ -80,6 +92,7 @@ export async function forceRepost(client: Client, stickyId: string): Promise<{ o
 async function repost(channelId: string, channel: Message["channel"]) {
   if (inFlight.has(channelId)) return; // a repost is already running for this channel; the debounce will catch anything newer
   inFlight.add(channelId);
+  sinceRepost.delete(channelId); // a fresh post (or Resend) starts the count again
 
   // Set before anything Discord-facing even starts — by the time delete()
   // and send() run (and any echo of either could reach the gateway),

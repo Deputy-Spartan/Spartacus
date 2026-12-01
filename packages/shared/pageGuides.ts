@@ -275,9 +275,15 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   "/sticky-messages": {
     title: "Sticky Messages",
     purpose: "Keeps a message at the bottom of a channel by reposting it after new messages.",
-    steps: ["Tap + Create New.", "Pick the channel and write the message, or use a saved embed.", "Add buttons if you want them.", "Check the preview and tap Set Sticky."],
+    steps: [
+      "Tap + Create New.",
+      "Pick the channel and write the message, or use a saved embed.",
+      "Set Repost after: how many messages people send before it moves back to the bottom. Every message, or 3, 5, 10…",
+      "Add buttons if you want them.",
+      "Check the preview and tap Set Sticky.",
+    ],
     members: ["Staff can also use /sticky set, remove, list and preview."],
-    tips: ["Sticky messages suit quieter channels, because they repost after new messages."],
+    tips: ["Busy channel? Set Repost after to 5 or 10 so the sticky doesn't fill the chat."],
   },
   "/starboard": {
     title: "Starboard",

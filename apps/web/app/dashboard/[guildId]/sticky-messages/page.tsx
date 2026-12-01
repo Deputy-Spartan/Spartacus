@@ -15,6 +15,7 @@ type Tab = "active" | "create";
 
 const EMPTY_FORM: StickyMessageInput = {
   label: "",
+  repostAfter: 1,
   content: "",
   embedEnabled: false,
   embedTitle: "",
@@ -28,6 +29,59 @@ const EMPTY_FORM: StickyMessageInput = {
 // A saved embed is a whole message by itself, so the text is optional then.
 function hasMessage(f: StickyMessageInput) {
   return !!f.savedEmbedId || !!f.content.trim() || !!f.embedTitle?.trim() || !!f.embedDescription?.trim();
+}
+
+// "Repost after": how many messages people send before the sticky moves
+// back to the bottom. 1 = after every message.
+const REPOST_PICKS = [1, 3, 5, 10, 20];
+function RepostAfter({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const set = (n: number) => onChange(Math.max(1, Math.min(100, Math.round(n) || 1)));
+  const step = "w-11 h-11 shrink-0 rounded-lg border border-white/10 bg-base-950 text-lg text-slate-200 hover:border-neon-blue/50 disabled:opacity-40";
+  return (
+    <div className="mb-4">
+      <label htmlFor="sticky-repost-after" className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
+        Repost after
+      </label>
+      <div className="flex items-center gap-2 max-w-xs">
+        <button type="button" className={step} aria-label="Fewer messages" disabled={value <= 1} onClick={() => set(value - 1)}>
+          −
+        </button>
+        <div className="flex-1 flex items-center justify-center gap-2 h-11 rounded-lg border border-white/10 bg-base-950">
+          <input
+            id="sticky-repost-after"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={100}
+            className="w-12 bg-transparent text-center text-lg font-semibold tabular-nums outline-none"
+            value={value}
+            onChange={(e) => set(Number(e.target.value))}
+          />
+          <span className="text-sm text-slate-400">{value === 1 ? "message" : "messages"}</span>
+        </div>
+        <button type="button" className={step} aria-label="More messages" disabled={value >= 100} onClick={() => set(value + 1)}>
+          +
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2 mt-2">
+        {REPOST_PICKS.map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => set(n)}
+            className={`min-h-[36px] px-3 rounded-full border text-sm ${n === value ? "border-neon-blue bg-neon-blue/15 text-neon-blue" : "border-white/10 text-slate-300 hover:border-white/25"}`}
+          >
+            {n === 1 ? "Every message" : n}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-600 mt-2">
+        {value === 1
+          ? "Reposts at the bottom after every message."
+          : `Waits until ${value} messages have been sent, then reposts at the bottom. Good for busy channels.`}
+      </p>
+    </div>
+  );
 }
 
 // The full field set — shared by the Active tab's inline editor and the
@@ -74,6 +128,8 @@ function StickyFields({
         onChange={(e) => onChange({ label: e.target.value })}
       />
       <p className="text-xs text-slate-600 mt-1 mb-4">Only shows here in the list. It's never posted in Discord.</p>
+
+      <RepostAfter value={form.repostAfter ?? 1} onChange={(n) => onChange({ repostAfter: n })} />
 
       <ModuleMessage
         key={ownKey}
@@ -147,6 +203,7 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
     setChannelId(row.channelId);
     setForm({
       label: row.label ?? "",
+      repostAfter: row.repostAfter ?? 1,
       content: row.content,
       embedEnabled: row.embedEnabled,
       embedTitle: row.embedTitle ?? "",
@@ -203,7 +260,7 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
         guildId={params.guildId}
         moduleKey="STICKY_MESSAGES"
         title="Sticky Messages"
-        description="The bot reposts this message to the bottom of the channel every time someone else sends a message there."
+        description="The bot reposts this message to the bottom of the channel after people send messages there. You pick how many."
       />
 
       <div className="flex gap-1 mb-5 border-b border-white/5">
@@ -253,6 +310,7 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
                         channelNames[r.channelId] ? `#${channelNames[r.channelId].name}` : null,
                         r.savedEmbedId ? "Saved embed" : r.embedEnabled ? "Embed" : "Text",
                         r.buttons.length > 0 ? `${r.buttons.length} button${r.buttons.length === 1 ? "" : "s"}` : null,
+                        (r.repostAfter ?? 1) > 1 ? `Every ${r.repostAfter} messages` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}

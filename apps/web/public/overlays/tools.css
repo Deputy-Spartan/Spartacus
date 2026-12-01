@@ -263,6 +263,8 @@
 .afk-banner .s { font-size: calc(var(--w) * 1.8 * var(--k)); }
 .afk-banner .clock { font-size: calc(var(--w) * 5.4 * var(--k)); }
 .afk-banner .bar { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--w) * .5); border-radius: 0; }
+.afk-pop.afk-drag { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
+.afk-pop.afk-drag.grabbing { cursor: grabbing; outline: calc(var(--w) * .3) dashed rgba(255,255,255,.6); outline-offset: calc(var(--w) * .5); }
 .afk-dim { position: absolute; inset: 0; background: var(--pbg); opacity: 0; transition: opacity .5s; }
 .afk-dim.on { opacity: 1; }
 .afk-full { inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(var(--w) * 1.2); text-align: center; transform: scale(1.06); }

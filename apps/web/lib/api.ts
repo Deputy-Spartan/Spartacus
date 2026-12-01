@@ -1127,9 +1127,12 @@ export interface StickyMessageRow {
   buttons: StickyButton[];
   embedExtra?: EmbedExtra;
   savedEmbedId?: string | null;
+  repostAfter?: number;
 }
 export interface StickyMessageInput {
   label?: string | null;
+  // Messages to wait for before reposting (1 = every message).
+  repostAfter?: number;
   content: string;
   embedEnabled: boolean;
   embedTitle: string | null;

@@ -20,6 +20,11 @@ function sanitizeButtons(input: unknown): Prisma.InputJsonValue {
 }
 
 const cleanLabel = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : null);
+// Messages to wait for before reposting: 1 (every message) to 100.
+const cleanRepostAfter = (v: unknown) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(1, Math.min(100, n)) : 1;
+};
 
 router.get("/guilds/:guildId/sticky-messages", requireAuth, requireGuildPermission, async (req, res) => {
   const rows = await prisma.stickyMessage.findMany({ where: { guildId: req.params.guildId } });
@@ -27,11 +32,12 @@ router.get("/guilds/:guildId/sticky-messages", requireAuth, requireGuildPermissi
 });
 
 router.post("/guilds/:guildId/sticky-messages", requireAuth, requireGuildPermission, async (req, res) => {
-  const { channelId, label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId } = req.body;
+  const { channelId, label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId, repostAfter } = req.body;
   const data = {
     guildId: req.params.guildId,
     channelId,
     label: cleanLabel(label),
+    repostAfter: cleanRepostAfter(repostAfter),
     content: typeof content === "string" ? content : "",
     embedEnabled: Boolean(embedEnabled),
     embedTitle: embedTitle || null,
@@ -55,11 +61,12 @@ router.put("/guilds/:guildId/sticky-messages/:id", requireAuth, requireGuildPerm
     return res.status(404).json({ error: "Sticky message not found" });
   }
 
-  const { label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId } = req.body;
+  const { label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId, repostAfter } = req.body;
   const row = await prisma.stickyMessage.update({
     where: { id: req.params.id },
     data: {
       label: cleanLabel(label),
+      repostAfter: cleanRepostAfter(repostAfter),
       content: typeof content === "string" ? content : "",
       embedEnabled: Boolean(embedEnabled),
       embedTitle: embedTitle || null,

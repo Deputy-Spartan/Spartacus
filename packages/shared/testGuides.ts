@@ -121,7 +121,12 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
   },
   "/sticky-messages": {
     prepared: "A sticky message is set in this channel.",
-    tryIt: ["Send a message here.", "The sticky reposts itself below your message.", "Run /sticky preview to see it, or /sticky list."],
+    tryIt: [
+      "Send a message here.",
+      "The sticky reposts itself below your message.",
+      "On the dashboard, set this sticky's Repost after to 3 and save. Send 2 messages: it stays put. Send a 3rd: it moves to the bottom.",
+      "Run /sticky preview to see it, or /sticky list.",
+    ],
   },
   "/starboard": {
     prepared: "This is the starboard channel. The threshold is set to 1 so you can test alone.",

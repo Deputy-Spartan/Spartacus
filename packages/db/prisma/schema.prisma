@@ -656,6 +656,8 @@ model StickyMessage {
   label            String?
   content          String
   lastMessageId    String?
+  // How many messages must be sent before it reposts (1 = after every message).
+  repostAfter      Int     @default(1)
   embedEnabled     Boolean @default(false)
   embedTitle       String?
   embedDescription String?

@@ -236,7 +236,9 @@ export function PreviewPane({
   note = "The checkered part is see-through on stream.",
   children,
   canvas,
+  interactive = false,
 }: {
+  interactive?: boolean;
   src: string;
   w: number;
   h: number;
@@ -274,7 +276,7 @@ export function PreviewPane({
           src={src}
           onLoad={onLoad}
           title="Overlay preview"
-          className="absolute left-0 top-0 border-0 pointer-events-none"
+          className={`absolute left-0 top-0 border-0 ${interactive ? "" : "pointer-events-none"}`}
           style={{ width: w, height: h, transform: `scale(${scale})`, transformOrigin: "0 0" }}
         />
       </div>

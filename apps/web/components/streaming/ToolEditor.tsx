@@ -84,10 +84,23 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guildId, kind, settings]);
+  // AFK popups: dragging the popup in the preview saves where it goes.
+  useEffect(() => {
+    if (kind !== "afk") return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || e.data?.type !== "tool-move") return;
+      const px = Number(e.data.px), py = Number(e.data.py);
+      if (Number.isFinite(px) && Number.isFinite(py)) setSettings((s) => (s ? { ...s, px, py } : s));
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [kind]);
   if (failed) return <p className="text-rose-300">Couldn&apos;t load this tool. Refresh the page to try again.</p>;
   if (!settings || !row) return <p className="text-slate-400">Loading…</p>;
 
-  const update = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch } as Settings);
+  // Picking a corner for the AFK popup undoes a dragged spot.
+  const update = (patch: Partial<Settings>) =>
+    setSettings({ ...settings, ...(kind === "afk" && "pos" in patch ? { px: -1, py: -1 } : {}), ...patch } as Settings);
   async function act(label: string, a: Record<string, unknown>) {
     setBusy(label);
     setMsg(null);
@@ -137,7 +150,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
             frameRef={frame}
             onLoad={send}
             status={autoSave}
-            note="The checkered part is see-through on stream. Buttons play here too."
+            interactive={kind === "afk"}
+            note={kind === "afk" ? "Drag the popup to move it. The checkered part is see-through on stream." : "The checkered part is see-through on stream. Buttons play here too."}
             canvas={
               <CanvasPicker
                 w={W}

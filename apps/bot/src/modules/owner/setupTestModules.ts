@@ -225,7 +225,7 @@ const SEEDERS: Record<string, (ctx: Ctx) => Promise<void>> = {
     const sticky = await prisma.stickyMessage.upsert({
       where: { channelId: channel.id },
       create: { guildId: guild.id, channelId: channel.id, content: "📌 This is a test sticky message. Send something here and watch it move back to the bottom." },
-      update: {},
+      update: { repostAfter: 1 }, // the test guide starts at every message, then tries 3
     });
     const { forceRepost } = await import("../community/stickyMessages");
     await forceRepost(client, sticky.id);

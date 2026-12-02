@@ -1,0 +1,2 @@
+ALTER TABLE "Event" ADD COLUMN "rsvpOptions" JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE "EventSignup" ADD COLUMN "choice" TEXT;

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
+import { sanitizeRsvpOptions } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import {
@@ -47,7 +48,7 @@ router.get("/guilds/:guildId/events", requireAuth, requireGuildPermission, async
 
 router.post("/guilds/:guildId/events", requireAuth, requireGuildPermission, async (req: any, res) => {
   const { guildId } = req.params;
-  const { title, description, channelId, startTime, reminderMinutesBefore, embedEnabled, embedColor, buttons, enabledRoles, embedExtra, savedEmbedId } =
+  const { title, description, channelId, startTime, reminderMinutesBefore, embedEnabled, embedColor, buttons, enabledRoles, rsvpOptions, embedExtra, savedEmbedId } =
     req.body;
 
   const settings = await prisma.eventSettings.findUnique({ where: { guildId } });
@@ -64,6 +65,7 @@ router.post("/guilds/:guildId/events", requireAuth, requireGuildPermission, asyn
       embedColor: embedColor ?? "#00E5FF",
       buttons: sanitizeButtons(buttons),
       enabledRoles: sanitizeRoles(enabledRoles),
+      rsvpOptions: sanitizeRsvpOptions(rsvpOptions) as unknown as Prisma.InputJsonValue,
       embedExtra: (embedExtra ?? Prisma.JsonNull) as Prisma.InputJsonValue,
       savedEmbedId: typeof savedEmbedId === "string" && savedEmbedId ? savedEmbedId : null,
       createdById: req.user.id,
@@ -91,7 +93,7 @@ router.put("/guilds/:guildId/events/:id", requireAuth, requireGuildPermission, a
     return res.status(404).json({ error: "Event not found" });
   }
 
-  const { title, description, startTime, reminderMinutesBefore, embedEnabled, embedColor, buttons, enabledRoles, embedExtra, savedEmbedId } = req.body;
+  const { title, description, startTime, reminderMinutesBefore, embedEnabled, embedColor, buttons, enabledRoles, rsvpOptions, embedExtra, savedEmbedId } = req.body;
 
   const event = await prisma.event.update({
     where: { id: req.params.id },
@@ -104,6 +106,7 @@ router.put("/guilds/:guildId/events/:id", requireAuth, requireGuildPermission, a
       embedColor,
       buttons: buttons !== undefined ? sanitizeButtons(buttons) : undefined,
       enabledRoles: enabledRoles !== undefined ? sanitizeRoles(enabledRoles) : undefined,
+      rsvpOptions: rsvpOptions !== undefined ? (sanitizeRsvpOptions(rsvpOptions) as unknown as Prisma.InputJsonValue) : undefined,
       embedExtra: embedExtra !== undefined ? ((embedExtra ?? Prisma.JsonNull) as Prisma.InputJsonValue) : undefined,
       savedEmbedId: savedEmbedId !== undefined ? (typeof savedEmbedId === "string" && savedEmbedId ? savedEmbedId : null) : undefined,
       needsSync: true, // re-sync the already-posted message with the new content

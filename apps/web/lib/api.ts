@@ -1,4 +1,4 @@
-import type { ChatCommandsConfig, ChatCommandsState, TempGameChoice, TextOverrides } from "@spartacus/shared";
+import type { ChatCommandsConfig, ChatCommandsState, RsvpOption, TempGameChoice, TextOverrides } from "@spartacus/shared";
 import type { EmbedExtra } from "./embedExtra";
 import { cacheable, cachedGet, clearApiCache, forgetArea } from "./apiCache";
 
@@ -471,7 +471,8 @@ export interface EventRow {
   embedColor: string | null;
   buttons: StickyButton[];
   enabledRoles: RsvpRole[];
-  signups: Array<{ userId: string; role: string }>;
+  rsvpOptions?: RsvpOption[];
+  signups: Array<{ userId: string; role: string; choice?: string | null }>;
   embedExtra?: EmbedExtra;
   savedEmbedId?: string | null;
 }
@@ -485,6 +486,7 @@ export interface EventInput {
   embedColor: string;
   buttons: StickyButton[];
   enabledRoles: RsvpRole[];
+  rsvpOptions: RsvpOption[];
   embedExtra?: EmbedExtra;
   savedEmbedId?: string | null;
 }

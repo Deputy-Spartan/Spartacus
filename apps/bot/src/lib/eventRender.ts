@@ -1,4 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type BaseMessageOptions } from "discord.js";
+import { rsvpOptionName, sanitizeRsvpOptions, type RsvpOption, type RsvpOptionColor } from "@spartacus/shared";
 import { applyEmbedExtra } from "./embedExtra";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "./savedEmbedRender";
 
@@ -26,6 +27,7 @@ export interface EventLike {
   embedColor: string | null;
   buttons: unknown;
   enabledRoles: unknown;
+  rsvpOptions?: unknown;
   embedExtra?: unknown;
   guildId?: string;
   savedEmbedId?: string | null;
@@ -46,6 +48,32 @@ function rsvpRow(eventId: string, roles: RsvpRole[]) {
   );
 }
 
+const OPTION_STYLE: Record<RsvpOptionColor, ButtonStyle> = {
+  blue: ButtonStyle.Primary,
+  grey: ButtonStyle.Secondary,
+  green: ButtonStyle.Success,
+  red: ButtonStyle.Danger,
+};
+
+// One custom button. A server emoji (<:name:id>) goes in the emoji slot; a
+// normal emoji goes in the label text, so a mistyped emoji can never stop
+// the event from posting.
+function optionButton(eventId: string, o: RsvpOption) {
+  const button = new ButtonBuilder().setCustomId(`event:${eventId}:OPT:${o.key}`).setStyle(OPTION_STYLE[o.color]);
+  const server = /^<(a?):(\w{2,32}):(\d{15,25})>$/.exec(o.emoji);
+  if (server) return button.setEmoji({ id: server[3], name: server[2], animated: server[1] === "a" }).setLabel(o.label.slice(0, 80));
+  return button.setLabel(rsvpOptionName(o));
+}
+
+// Custom buttons, five to a row.
+function optionRows(eventId: string, options: RsvpOption[]) {
+  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
+  for (let i = 0; i < options.length; i += 5) {
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(options.slice(i, i + 5).map((o) => optionButton(eventId, o))));
+  }
+  return rows;
+}
+
 function linkButtonsRow(buttons: unknown) {
   const list = Array.isArray(buttons) ? (buttons as LinkButton[]) : [];
   if (list.length === 0) return null;
@@ -59,10 +87,21 @@ function linkButtonsRow(buttons: unknown) {
 // plus an optional second row of link buttons. The embed toggle controls
 // only whether the decorative info card renders vs a plain-text summary;
 // RSVP still works either way.
-export async function buildEventPayload(event: EventLike, signups: Array<{ userId: string; role: string }> = []): Promise<BaseMessageOptions> {
-  const roles = parseEnabledRoles(event.enabledRoles);
-  const signedUp = (role: RsvpRole) => signups.filter((s) => s.role === role).map((s) => `<@${s.userId}>`).join("\n").slice(0, 1024) || "—";
-  const rows = [rsvpRow(event.id, roles), linkButtonsRow(event.buttons)].filter(
+// Custom RSVP buttons (event.rsvpOptions) replace the built-in role buttons
+// when there are any.
+export async function buildEventPayload(
+  event: EventLike,
+  signups: Array<{ userId: string; role: string; choice?: string | null }> = []
+): Promise<BaseMessageOptions> {
+  const options = sanitizeRsvpOptions(event.rsvpOptions);
+  const custom = options.length > 0;
+  const roles = custom ? [] : parseEnabledRoles(event.enabledRoles);
+  const list = (match: (s: { role: string; choice?: string | null }) => boolean) =>
+    signups.filter(match).map((s) => `<@${s.userId}>`).join("\n").slice(0, 1024) || "—";
+  const signupFields = custom
+    ? options.map((o) => ({ name: rsvpOptionName(o), value: list((s) => s.choice === o.key), inline: true }))
+    : roles.map((role) => ({ name: RSVP_ROLE_META[role].fieldName, value: list((s) => !s.choice && s.role === role), inline: true }));
+  const rows = [...(custom ? optionRows(event.id, options) : [rsvpRow(event.id, roles)]), linkButtonsRow(event.buttons)].filter(
     (r): r is ActionRowBuilder<ButtonBuilder> => r !== null
   );
 
@@ -78,10 +117,10 @@ export async function buildEventPayload(event: EventLike, signups: Array<{ userI
       "{starts_in}": `<t:${ts}:R>`,
     });
     const embeds = [...(built.embeds ?? [])];
-    if (embeds.length && roles.length) {
+    if (embeds.length && signupFields.length) {
       const first = EmbedBuilder.from(embeds[0] as EmbedBuilder);
       const room = 25 - (first.data.fields?.length ?? 0);
-      first.addFields(roles.slice(0, Math.max(0, room)).map((role) => ({ name: RSVP_ROLE_META[role].fieldName, value: signedUp(role), inline: true })));
+      first.addFields(signupFields.slice(0, Math.max(0, room)));
       embeds[0] = first;
     }
     return { content: built.content ?? "", embeds, components: [...(built.components ?? []).slice(0, 5 - rows.length), ...rows] };
@@ -98,7 +137,7 @@ export async function buildEventPayload(event: EventLike, signups: Array<{ userI
     .setDescription(event.description ?? "No description provided.")
     .addFields(
       { name: "🕒 Starts", value: `<t:${Math.floor(event.startTime.getTime() / 1000)}:F>`, inline: true },
-      ...roles.map((role) => ({ name: RSVP_ROLE_META[role].fieldName, value: signedUp(role), inline: true }))
+      ...signupFields
     )
     .setFooter({ text: "Spartacus Event Coordination" });
   applyEmbedExtra(embed, event.embedExtra);

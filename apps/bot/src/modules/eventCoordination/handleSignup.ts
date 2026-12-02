@@ -1,6 +1,7 @@
 import { ButtonInteraction, EmbedBuilder } from "discord.js";
 import { prisma } from "../../lib/prisma";
-import type { SignupRole } from "@spartacus/shared";
+import { buildEventPayload } from "../../lib/eventRender";
+import { rsvpOptionName, sanitizeRsvpOptions, type SignupRole } from "@spartacus/shared";
 
 const ROLE_FIELD_LABELS: Record<SignupRole, string> = {
   TANK: "🛡️ Tank",
@@ -12,7 +13,8 @@ const ROLE_FIELD_LABELS: Record<SignupRole, string> = {
 };
 
 export async function handleEventSignupInteraction(interaction: ButtonInteraction) {
-  const [, eventId, role] = interaction.customId.split(":") as [string, string, SignupRole];
+  const [, eventId, role, optionKey] = interaction.customId.split(":") as [string, string, string, string | undefined];
+  if (role === "OPT") return handleCustomOption(interaction, eventId, optionKey ?? "");
 
   const event = await prisma.event.findUnique({ where: { id: eventId }, include: { signups: true } });
   if (!event) {
@@ -20,20 +22,21 @@ export async function handleEventSignupInteraction(interaction: ButtonInteractio
     return;
   }
 
+  const signupRole = role as SignupRole;
   await prisma.eventSignup.upsert({
     where: { eventId_userId: { eventId, userId: interaction.user.id } },
-    create: { eventId, userId: interaction.user.id, role },
-    update: { role },
+    create: { eventId, userId: interaction.user.id, role: signupRole },
+    update: { role: signupRole, choice: null },
   });
 
   if (interaction.message.embeds.length === 0) {
     // Embed disabled for this event — RSVP is still recorded, there's just
     // no info card to update the role counts on.
-    await interaction.reply({ content: `Marked you as **${ROLE_FIELD_LABELS[role]}**.`, ephemeral: true });
+    await interaction.reply({ content: `Marked you as **${ROLE_FIELD_LABELS[signupRole]}**.`, ephemeral: true });
     return;
   }
 
-  const signups = await prisma.eventSignup.findMany({ where: { eventId } });
+  const signups = await prisma.eventSignup.findMany({ where: { eventId, choice: null } });
   const grouped = signups.reduce<Record<SignupRole, string[]>>(
     (acc, s) => {
       acc[s.role as SignupRole] = [...(acc[s.role as SignupRole] ?? []), `<@${s.userId}>`];
@@ -55,4 +58,36 @@ export async function handleEventSignupInteraction(interaction: ButtonInteractio
   );
 
   await interaction.update({ embeds: [embed] });
+}
+
+// A custom RSVP button (dashboard "RSVP buttons" list). Re-renders the
+// whole post from the database so every sign-up list stays correct.
+async function handleCustomOption(interaction: ButtonInteraction, eventId: string, key: string) {
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event) {
+    await interaction.reply({ content: "This event no longer exists.", ephemeral: true });
+    return;
+  }
+  const option = sanitizeRsvpOptions(event.rsvpOptions).find((o) => o.key === key);
+  if (!option) {
+    await interaction.reply({ content: "That button was removed from this event.", ephemeral: true });
+    return;
+  }
+
+  const role: SignupRole = option.going ? "ATTENDING" : "ABSENT";
+  await prisma.eventSignup.upsert({
+    where: { eventId_userId: { eventId, userId: interaction.user.id } },
+    create: { eventId, userId: interaction.user.id, role, choice: option.key },
+    update: { role, choice: option.key },
+  });
+
+  if (interaction.message.embeds.length === 0) {
+    await interaction.reply({ content: `Marked you as **${rsvpOptionName(option)}**.`, ephemeral: true });
+    return;
+  }
+
+  await interaction.deferUpdate();
+  const signups = await prisma.eventSignup.findMany({ where: { eventId } });
+  const payload = await buildEventPayload(event, signups);
+  await interaction.editReply(payload);
 }

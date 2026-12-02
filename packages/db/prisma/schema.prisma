@@ -452,7 +452,10 @@ model Event {
   // stat fields the embed shows) — e.g. a simple meetup might only want
   // Attending/Absent, not the raid roles.
   enabledRoles          Json          @default("[\"TANK\",\"DPS\",\"HEALER\",\"ATTENDING\",\"ABSENT\"]")
-  needsSync             Boolean       @default(true) // true = bot must (re)post/edit the Discord message
+  // Custom RSVP buttons ({ key, emoji, label, color, going }) — when any are
+  // set they replace the built-in role buttons above. See packages/shared/rsvpOptions.ts.
+  rsvpOptions           Json          @default("[]")
+  needsSync            Boolean       @default(true) // true = bot must (re)post/edit the Discord message
   discordEventId        String? // native Discord "Scheduled Event" (Events tab) mirroring this — separate from messageId's RSVP embed
   signups               EventSignup[]
   createdAt             DateTime      @default(now())
@@ -475,7 +478,8 @@ model EventSignup {
   eventId    String
   userId     String
   role       SignupRole
-  reminded   Boolean    @default(false)
+  choice     String? // which custom RSVP button (Event.rsvpOptions key); null = a built-in role button
+  reminded  Boolean    @default(false)
   signedUpAt DateTime   @default(now())
 
   @@unique([eventId, userId])

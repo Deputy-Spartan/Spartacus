@@ -231,7 +231,6 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
     setEditingId(null);
     setForm(EMPTY_EVENT);
     setFormKey(`new-${Date.now().toString(36)}`);
-    setFormKey(`new-${Date.now().toString(36)}`);
     setError(null);
     setView("create");
   }
@@ -256,8 +255,9 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
     setView("create");
   }
 
-  // Fills the whole form from pasted event code. Starts the post design
-  // fresh so it picks up the new title, text and color.
+  // Fills the whole form from pasted event code. Keeps the same post design
+  // (it fills in {title}/{description} itself) so no leftover "Event post"
+  // copies pile up in the library; the color only applies to a new design.
   function loadEventCode(text: string): boolean {
     const code = parseEventCode(text);
     if (!code) return false;
@@ -270,9 +270,7 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
       embedEnabled: true,
       embedColor: code.embedColor ?? prev.embedColor,
       rsvpOptions: code.rsvpOptions,
-      savedEmbedId: null,
     }));
-    if (!editingId) setFormKey(`new-${Date.now().toString(36)}`);
     return true;
   }
 

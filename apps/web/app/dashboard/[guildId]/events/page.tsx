@@ -11,7 +11,7 @@ import { RoleSelect } from "../../../../components/ui/RoleSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
 import { ModuleMessage, designFrom, type ModuleButton } from "../../../../components/embedCreator/ModuleMessage";
 import { EmojiPicker } from "../../../../components/ui/EmojiPicker";
-import { MAX_RSVP_OPTIONS, type RsvpOption, type RsvpOptionColor } from "@spartacus/shared";
+import { MAX_RSVP_OPTIONS, parseEventCode, type RsvpOption, type RsvpOptionColor } from "@spartacus/shared";
 import { StickyPreview } from "../../../../components/ui/StickyPreview";
 import { ButtonsEditor } from "../../../../components/ui/ButtonsEditor";
 import { EmbedExtraFields } from "../../../../components/ui/EmbedExtraFields";
@@ -170,6 +170,42 @@ function RsvpOptionsEditor({ guildId, options, onChange }: { guildId: string; op
   );
 }
 
+function PasteEventCode({ onLoad }: { onLoad: (text: string) => boolean }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <div className="mb-4 pb-4 border-b border-white/5">
+      <button type="button" onClick={() => setOpen(!open)} className="text-xs font-semibold text-neon-blue hover:underline">
+        {open ? "▾" : "▸"} Paste event code
+      </button>
+      {open && (
+        <div className="mt-2">
+          <p className="text-xs text-slate-600 mb-2">Got event code (from Claude or a copied event)? Paste it here to fill in everything below. You can still change anything after.</p>
+          <textarea
+            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-xs font-mono min-h-20 mb-2"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder='{"title": "…", "description": "…", "rsvpOptions": […]}'
+          />
+          <button
+            type="button"
+            className="neon-button-sm"
+            onClick={() => {
+              const ok = onLoad(text);
+              setNote(ok ? { ok, text: "Filled in. Check it over, pick a channel, then press Create Event." } : { ok, text: "That code didn't work. Copy it again and paste the whole thing." });
+              if (ok) setText("");
+            }}
+          >
+            Fill in event
+          </button>
+          {note && <p className={`text-xs mt-2 ${note.ok ? "text-emerald-400" : "text-rose-400"}`}>{note.text}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function EventsPage({ params }: { params: { guildId: string } }) {
   const confirm = useConfirm();
   const [view, setView] = useState<View>("root");
@@ -218,6 +254,26 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
     });
     setError(null);
     setView("create");
+  }
+
+  // Fills the whole form from pasted event code. Starts the post design
+  // fresh so it picks up the new title, text and color.
+  function loadEventCode(text: string): boolean {
+    const code = parseEventCode(text);
+    if (!code) return false;
+    setForm((prev) => ({
+      ...prev,
+      title: code.title,
+      description: code.description,
+      startTime: code.startTime ?? prev.startTime,
+      reminderMinutesBefore: code.reminderMinutesBefore ?? prev.reminderMinutesBefore,
+      embedEnabled: true,
+      embedColor: code.embedColor ?? prev.embedColor,
+      rsvpOptions: code.rsvpOptions,
+      savedEmbedId: null,
+    }));
+    if (!editingId) setFormKey(`new-${Date.now().toString(36)}`);
+    return true;
   }
 
   async function saveEvent() {
@@ -319,6 +375,8 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
                   </select>
                 </div>
               )}
+
+              {!editingId && <PasteEventCode onLoad={loadEventCode} />}
 
               <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
                 Title

@@ -21,6 +21,40 @@ export function rsvpOptionName(o: Pick<RsvpOption, "emoji" | "label">): string {
   return `${o.emoji ? `${o.emoji} ` : ""}${o.label}`.trim().slice(0, 80);
 }
 
+// "Event code": a whole event as JSON text, made outside the dashboard
+// (e.g. by Claude) and pasted into Create Event to fill the form.
+export interface EventCode {
+  title: string;
+  description: string;
+  startTime: string | null; // ISO time
+  reminderMinutesBefore: number | null;
+  embedColor: string | null;
+  rsvpOptions: RsvpOption[];
+}
+
+export function parseEventCode(text: string): EventCode | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.trim());
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const title = typeof r.title === "string" ? r.title.slice(0, 200) : "";
+  if (!title) return null;
+  const start = typeof r.startTime === "string" ? new Date(r.startTime) : null;
+  const mins = Number(r.reminderMinutesBefore);
+  return {
+    title,
+    description: typeof r.description === "string" ? r.description.slice(0, 4000) : "",
+    startTime: start && !Number.isNaN(start.getTime()) ? start.toISOString() : null,
+    reminderMinutesBefore: Number.isFinite(mins) && mins >= 0 ? Math.round(mins) : null,
+    embedColor: typeof r.embedColor === "string" && /^#[0-9a-f]{6}$/i.test(r.embedColor) ? r.embedColor : null,
+    rsvpOptions: sanitizeRsvpOptions(r.rsvpOptions),
+  };
+}
+
 export function sanitizeRsvpOptions(input: unknown): RsvpOption[] {
   if (!Array.isArray(input)) return [];
   const seen = new Set<string>();

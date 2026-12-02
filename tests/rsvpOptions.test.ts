@@ -1,7 +1,7 @@
 // Custom RSVP buttons on events.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_RSVP_OPTIONS, rsvpOptionName, sanitizeRsvpOptions } from "../packages/shared";
+import { MAX_RSVP_OPTIONS, parseEventCode, rsvpOptionName, sanitizeRsvpOptions } from "../packages/shared";
 
 test("rsvp options: keeps good buttons, drops junk", () => {
   const out = sanitizeRsvpOptions([
@@ -31,6 +31,30 @@ test("rsvp options: fixes keys and colors, caps the count", () => {
   const many = sanitizeRsvpOptions(Array.from({ length: 15 }, (_, i) => ({ label: `B${i}` })));
   assert.equal(many.length, MAX_RSVP_OPTIONS);
   assert.equal(new Set(many.map((o) => o.key)).size, MAX_RSVP_OPTIONS);
+});
+
+test("event code: fills the form, rejects junk", () => {
+  const code = parseEventCode(
+    JSON.stringify({
+      title: "Raid",
+      description: "Go",
+      startTime: "2026-12-05T03:00:00Z",
+      reminderMinutesBefore: 15,
+      embedColor: "#D63C3C",
+      rsvpOptions: [{ key: "front", emoji: "⚔️", label: "Frontline", color: "red" }],
+    })
+  );
+  assert.ok(code);
+  assert.equal(code.startTime, "2026-12-05T03:00:00.000Z");
+  assert.equal(code.reminderMinutesBefore, 15);
+  assert.equal(code.embedColor, "#D63C3C");
+  assert.equal(code.rsvpOptions[0].label, "Frontline");
+  assert.equal(parseEventCode("not json"), null);
+  assert.equal(parseEventCode("[]"), null);
+  assert.equal(parseEventCode('{"description":"no title"}'), null);
+  const loose = parseEventCode('{"title":"T","startTime":"soon","embedColor":"red"}');
+  assert.equal(loose?.startTime, null);
+  assert.equal(loose?.embedColor, null);
 });
 
 test("rsvp options: button name", () => {

@@ -405,6 +405,7 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
                 onChange={(channelId) => setForm({ ...form, channelId })}
                 placeholder="Select a channel…"
               />
+              {editingId && <p className="text-xs text-slate-500 -mt-2 mb-4">Pick a new channel to move the post there. Everyone who signed up stays signed up.</p>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                 <div>

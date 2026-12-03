@@ -93,11 +93,17 @@ router.put("/guilds/:guildId/events/:id", requireAuth, requireGuildPermission, a
     return res.status(404).json({ error: "Event not found" });
   }
 
-  const { title, description, startTime, reminderMinutesBefore, embedEnabled, embedColor, buttons, enabledRoles, rsvpOptions, embedExtra, savedEmbedId } = req.body;
+  const { title, description, startTime, reminderMinutesBefore, embedEnabled, embedColor, buttons, enabledRoles, rsvpOptions, embedExtra, savedEmbedId, channelId } = req.body;
+
+  // Moving to another channel: take the old post down; the sync job posts it
+  // again in the new channel with everyone's sign-ups, which live on the event.
+  const moved = typeof channelId === "string" && /^\d{15,25}$/.test(channelId) && channelId !== existing.channelId;
+  if (moved && existing.messageId) await deleteChannelMessage(existing.channelId, existing.messageId).catch(() => null);
 
   const event = await prisma.event.update({
     where: { id: req.params.id },
     data: {
+      ...(moved ? { channelId, messageId: null } : {}),
       title,
       description,
       startTime: startTime ? new Date(startTime) : undefined,
@@ -119,6 +125,7 @@ router.put("/guilds/:guildId/events/:id", requireAuth, requireGuildPermission, a
       description: event.description ?? undefined,
       scheduledStartTime: event.startTime.toISOString(),
       scheduledEndTime: new Date(event.startTime.getTime() + NATIVE_EVENT_DURATION_MS).toISOString(),
+      ...(moved ? { location: await channelLocation(req.params.guildId, event.channelId) } : {}),
     });
   }
 

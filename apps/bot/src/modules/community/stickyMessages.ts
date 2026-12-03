@@ -54,9 +54,17 @@ export async function execute(message: Message) {
   }
   if (!isSendableChannel(message.channel)) return;
 
-  // Wait until enough messages have been sent since the last repost.
-  const count = (sinceRepost.get(message.channelId) ?? 0) + 1;
-  if (count < Math.max(1, sticky.repostAfter ?? 1)) {
+  // Wait until enough messages have been sent since the last repost. After a
+  // restart the in-memory count is gone, so count from Discord instead of
+  // starting over (otherwise every deploy pushes the repost further away).
+  const need = Math.max(1, sticky.repostAfter ?? 1);
+  let before = sinceRepost.get(message.channelId);
+  if (before === undefined && need > 1 && sticky.lastMessageId) {
+    const after = await message.channel.messages.fetch({ after: sticky.lastMessageId, limit: 50 }).catch(() => null);
+    before = after ? after.filter((m) => m.id !== message.id).size : 0;
+  }
+  const count = (before ?? 0) + 1;
+  if (count < need) {
     sinceRepost.set(message.channelId, count);
     return;
   }

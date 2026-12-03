@@ -3,6 +3,7 @@ import {
   ComponentType,
   ContextMenuCommandBuilder,
   PermissionFlagsBits,
+  type ChatInputCommandInteraction,
   type Message,
   type MessageContextMenuCommandInteraction,
 } from "discord.js";
@@ -79,12 +80,17 @@ export function copyPayload(message: Message): SavedEmbedData {
 }
 
 export async function handleMakeSticky(interaction: MessageContextMenuCommandInteraction) {
+  await makeStickyFrom(interaction, interaction.targetMessage);
+}
+
+// Shared by the "Make Sticky" menu and `/sticky make`. Every reply is
+// ephemeral, so only the person using it sees anything but the sticky itself.
+export async function makeStickyFrom(interaction: MessageContextMenuCommandInteraction | ChatInputCommandInteraction, message: Message) {
   const guildId = interaction.guildId!;
   if (!(await isModuleEnabled(guildId, "STICKY_MESSAGES"))) {
     await interaction.reply({ content: "⚠️ Sticky Messages is turned off for this server. Turn it on in the dashboard first.", ephemeral: true });
     return;
   }
-  const message = interaction.targetMessage;
   const live = isLive(message);
   const data = live ? linkPayload(message) : copyPayload(message);
   if (!live && !data.content && !data.embeds?.length) {

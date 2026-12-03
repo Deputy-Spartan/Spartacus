@@ -27,6 +27,14 @@ const command: CommandModule = {
           o.setName("channel").setDescription("Channel to remove the sticky from").addChannelTypes(ChannelType.GuildText).setRequired(true)
         )
     )
+    .addSubcommand((sub) =>
+      sub
+        .setName("make")
+        .setDescription("Turn a message into this channel's sticky (only you see the reply)")
+        .addStringOption((o) =>
+          o.setName("message").setDescription("Message link or ID. Leave empty for the newest message in this channel")
+        )
+    )
     .addSubcommand((sub) => sub.setName("list").setDescription("List all sticky messages in this server"))
     .addSubcommand((sub) =>
       sub
@@ -52,6 +60,41 @@ const command: CommandModule = {
       });
 
       await interaction.reply({ content: `📌 Sticky message set for <#${channel.id}>.`, ephemeral: true });
+      return;
+    }
+
+    if (sub === "make") {
+      const raw = interaction.options.getString("message")?.trim() ?? "";
+      // A message link (…/channels/<guild>/<channel>/<message>) or a bare ID from this channel.
+      const link = /channels\/(\d+)\/(\d+)\/(\d+)/.exec(raw);
+      const channelId = link ? link[2] : interaction.channelId;
+      if (link && link[1] !== interaction.guildId) {
+        await interaction.reply({ content: "That message link is from a different server.", ephemeral: true });
+        return;
+      }
+      const ch = await interaction.guild?.channels.fetch(channelId).catch(() => null);
+      if (!ch || !isSendableChannel(ch)) {
+        await interaction.reply({ content: "I can't post in that channel.", ephemeral: true });
+        return;
+      }
+      let target = null;
+      if (link || /^\d{15,25}$/.test(raw)) {
+        target = await ch.messages.fetch(link ? link[3] : raw).catch(() => null);
+      } else if (!raw) {
+        // Newest message here that isn't the current sticky post.
+        const current = await prisma.stickyMessage.findUnique({ where: { channelId } });
+        const recent = await ch.messages.fetch({ limit: 10 }).catch(() => null);
+        target = recent?.find((m) => m.id !== current?.lastMessageId) ?? null;
+      }
+      if (!target) {
+        await interaction.reply({
+          content: "Couldn't find that message. Long-press it → **Copy Message Link**, then paste the link into `message`.",
+          ephemeral: true,
+        });
+        return;
+      }
+      const { makeStickyFrom } = await import("../../modules/community/makeSticky");
+      await makeStickyFrom(interaction, target);
       return;
     }
 

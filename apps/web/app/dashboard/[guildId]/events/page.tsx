@@ -516,12 +516,18 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
               reservedRows={
                 (form.rsvpOptions.length > 0 ? Math.ceil(form.rsvpOptions.length / 5) : form.enabledRoles.length > 0 ? 1 : 0) + (form.buttons.length > 0 ? 1 : 0)
               }
-            >
-              <button onClick={saveEvent} disabled={saving} className="neon-button">
+            />
+            {/* Always in plain view (not tucked inside the post designer's
+                last step), so it's easy to find on a phone. */}
+            <NeonCard className="max-w-3xl">
+              <button onClick={saveEvent} disabled={saving} className="neon-button w-full sm:w-auto">
                 {saving ? "Saving…" : editingId ? "Save Changes" : "Create Event"}
               </button>
+              <p className="text-xs text-slate-500 mt-2">
+                {editingId ? "Updates the post in Discord." : "Posts the event in the channel you picked, within about 15 seconds."}
+              </p>
               <FormError message={error} />
-            </ModuleMessage>
+            </NeonCard>
           </div>
         </div>
       )}

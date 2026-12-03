@@ -277,6 +277,12 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  if (interaction.isMessageContextMenuCommand() && interaction.commandName === "Make Sticky") {
+    const { handleMakeSticky } = await import("../modules/community/makeSticky");
+    await handleMakeSticky(interaction);
+    return;
+  }
+
   if (interaction.isChatInputCommand()) {
     // A Channel Lock restricted to specific slash commands refuses anything
     // else here — interactions can't be "deleted" the way a plain message

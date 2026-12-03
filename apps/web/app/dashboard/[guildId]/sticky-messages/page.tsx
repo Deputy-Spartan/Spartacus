@@ -8,6 +8,7 @@ import { ModuleMessage, designFrom } from "../../../../components/embedCreator/M
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { Required } from "../../../../components/ui/Required";
 import { FormError } from "../../../../components/ui/FormError";
+import { DateTimeZoneField } from "../../../../components/ui/DateTimeZoneField";
 import { useDiscordNames } from "../../../../components/ui/DiscordMarkdown";
 import { api, type StickyMessageInput, type StickyMessageRow } from "../../../../lib/api";
 
@@ -16,6 +17,7 @@ type Tab = "active" | "create";
 const EMPTY_FORM: StickyMessageInput = {
   label: "",
   repostAfter: 1,
+  stopAt: null,
   content: "",
   embedEnabled: false,
   embedTitle: "",
@@ -25,6 +27,8 @@ const EMPTY_FORM: StickyMessageInput = {
   embedExtra: {},
   savedEmbedId: null,
 };
+
+const stopIsPast = (f: StickyMessageInput) => !!f.stopAt && new Date(f.stopAt).getTime() <= Date.now();
 
 // A saved embed is a whole message by itself, so the text is optional then.
 function hasMessage(f: StickyMessageInput) {
@@ -84,6 +88,52 @@ function RepostAfter({ value, onChange }: { value: number; onChange: (n: number)
   );
 }
 
+// "Stop after": when the sticky removes itself. Quick picks count from now;
+// "Pick a date" sets an exact time.
+const STOP_PICKS: Array<[string, number]> = [
+  ["1 hour", 60],
+  ["6 hours", 360],
+  ["1 day", 1440],
+  ["3 days", 4320],
+  ["1 week", 10080],
+];
+function StopAfter({ value, onChange }: { value: string | null; onChange: (iso: string | null) => void }) {
+  const [custom, setCustom] = useState(false);
+  const chip = (on: boolean) =>
+    `min-h-[36px] px-3 rounded-full border text-sm ${on ? "border-neon-blue bg-neon-blue/15 text-neon-blue" : "border-white/10 text-slate-300 hover:border-white/25"}`;
+  const past = value ? new Date(value).getTime() <= Date.now() : false;
+  return (
+    <div className="mb-4">
+      <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Stop after</label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={chip(!value && !custom)} onClick={() => { setCustom(false); onChange(null); }}>
+          Never
+        </button>
+        {STOP_PICKS.map(([name, mins]) => (
+          <button key={name} type="button" className={chip(false)} onClick={() => { setCustom(false); onChange(new Date(Date.now() + mins * 60_000).toISOString()); }}>
+            {name}
+          </button>
+        ))}
+        <button type="button" className={chip(custom)} onClick={() => setCustom(true)}>
+          Pick a date
+        </button>
+      </div>
+      {custom && (
+        <div className="mt-3">
+          <DateTimeZoneField value={value ?? ""} onChange={(iso) => onChange(iso || null)} clearable />
+        </div>
+      )}
+      <p className={`text-xs mt-2 ${past ? "text-rose-400" : "text-slate-600"}`}>
+        {!value
+          ? "Stays until you remove it."
+          : past
+            ? "That time has already passed. Pick a later one, or Never."
+            : `Stops ${new Date(value).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. The bot deletes the post and removes the sticky then.`}
+      </p>
+    </div>
+  );
+}
+
 // The full field set — shared by the Active tab's inline editor and the
 // Create tab's fresh draft, wired to whichever value/onChange the caller
 // passes in.
@@ -130,6 +180,8 @@ function StickyFields({
       <p className="text-xs text-slate-600 mt-1 mb-4">Only shows here in the list. It's never posted in Discord.</p>
 
       <RepostAfter value={form.repostAfter ?? 1} onChange={(n) => onChange({ repostAfter: n })} />
+
+      <StopAfter value={form.stopAt ?? null} onChange={(stopAt) => onChange({ stopAt })} />
 
       <ModuleMessage
         key={ownKey}
@@ -204,6 +256,7 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
     setForm({
       label: row.label ?? "",
       repostAfter: row.repostAfter ?? 1,
+      stopAt: row.stopAt ?? null,
       content: row.content,
       embedEnabled: row.embedEnabled,
       embedTitle: row.embedTitle ?? "",
@@ -222,6 +275,10 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
       setError("Write a message or pick a saved embed before saving.");
       return;
     }
+    if (stopIsPast(form)) {
+      setError("The stop time has already passed. Pick a later one, or Never.");
+      return;
+    }
     setError(null);
     await api.updateStickyMessage(params.guildId, editingId, form);
     setEditingId(null);
@@ -231,6 +288,10 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
   async function create() {
     if (!draftChannelId || !hasMessage(draft)) {
       setCreateError("Select a channel, then write a message or pick a saved embed.");
+      return;
+    }
+    if (stopIsPast(draft)) {
+      setCreateError("The stop time has already passed. Pick a later one, or Never.");
       return;
     }
     setCreateError(null);
@@ -311,6 +372,7 @@ export default function StickyMessagesPage({ params }: { params: { guildId: stri
                         r.savedEmbedId ? "Saved embed" : r.embedEnabled ? "Embed" : "Text",
                         r.buttons.length > 0 ? `${r.buttons.length} button${r.buttons.length === 1 ? "" : "s"}` : null,
                         (r.repostAfter ?? 1) > 1 ? `Every ${r.repostAfter} messages` : null,
+                        r.stopAt ? `Stops ${new Date(r.stopAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}

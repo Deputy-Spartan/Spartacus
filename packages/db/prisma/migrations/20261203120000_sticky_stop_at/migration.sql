@@ -1,0 +1,1 @@
+ALTER TABLE "StickyMessage" ADD COLUMN "stopAt" TIMESTAMP(3);

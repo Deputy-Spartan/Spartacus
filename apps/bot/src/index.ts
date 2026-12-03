@@ -17,6 +17,7 @@ import { startStreamPollerJob } from "./jobs/streamPoller";
 import { startStreamExtrasJobs } from "./jobs/streamExtras";
 import { startStreamGrowthJobs } from "./jobs/streamGrowth";
 import { startGiveawayEnderJob } from "./jobs/giveawayEnder";
+import { startStickyStopperJob } from "./jobs/stickyStopper";
 import { startGiveawayPosterJob } from "./jobs/giveawayPoster";
 import { startTicketPanelPosterJob } from "./jobs/ticketPanelPoster";
 import { startRolePanelPosterJob } from "./jobs/rolePanelPoster";
@@ -283,6 +284,7 @@ export function startBot() {
     startStreamExtrasJobs(c);
     startStreamGrowthJobs(c);
     startGiveawayEnderJob(c);
+    startStickyStopperJob(c);
     startGiveawayPosterJob(c);
     startTicketPanelPosterJob(c);
     import("./modules/community/tempChannelPanel").then((m) => m.syncAllTempPanels(c)).catch(() => null);

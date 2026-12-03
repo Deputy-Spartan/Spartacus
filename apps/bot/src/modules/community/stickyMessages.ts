@@ -42,6 +42,7 @@ export async function execute(message: Message) {
 
   const sticky = await prisma.stickyMessage.findUnique({ where: { channelId: message.channelId } });
   if (!sticky) return;
+  if (sticky.stopAt && sticky.stopAt.getTime() <= Date.now()) return; // stopping; the stickyStopper job removes it
 
   // Only the bot's own messages can ever be the sticky's own echo — a real
   // member's message always falls through to the debounce below regardless

@@ -4,6 +4,21 @@ import { isSendableChannel } from "../../lib/channels";
 import { buildStickyPayload } from "../../lib/stickyRender";
 import type { CommandModule } from "../types";
 
+// /sticky make's "stop_after" picks: [shown name, minutes].
+const STOP_CHOICES: Array<[string, string]> = [
+  ["30 minutes", "30"],
+  ["1 hour", "60"],
+  ["3 hours", "180"],
+  ["6 hours", "360"],
+  ["12 hours", "720"],
+  ["1 day", "1440"],
+  ["2 days", "2880"],
+  ["3 days", "4320"],
+  ["1 week", "10080"],
+  ["2 weeks", "20160"],
+  ["Never", "0"],
+];
+
 const command: CommandModule = {
   moduleKey: "STICKY_MESSAGES",
   data: new SlashCommandBuilder()
@@ -33,6 +48,15 @@ const command: CommandModule = {
         .setDescription("Turn a message into this channel's sticky (only you see the reply)")
         .addStringOption((o) =>
           o.setName("message").setDescription("Message link or ID. Leave empty for the newest message in this channel")
+        )
+        .addIntegerOption((o) =>
+          o.setName("every").setDescription("Repost after this many messages (1 = every message)").setMinValue(1).setMaxValue(100)
+        )
+        .addStringOption((o) =>
+          o
+            .setName("stop_after")
+            .setDescription("Remove the sticky after this long (default: never)")
+            .addChoices(...STOP_CHOICES.map(([name, value]) => ({ name, value })))
         )
     )
     .addSubcommand((sub) => sub.setName("list").setDescription("List all sticky messages in this server"))
@@ -94,7 +118,11 @@ const command: CommandModule = {
         return;
       }
       const { makeStickyFrom } = await import("../../modules/community/makeSticky");
-      await makeStickyFrom(interaction, target);
+      const minutes = Number(interaction.options.getString("stop_after") ?? "0");
+      await makeStickyFrom(interaction, target, {
+        repostAfter: interaction.options.getInteger("every") ?? undefined,
+        stopAt: minutes > 0 ? new Date(Date.now() + minutes * 60_000) : null,
+      });
       return;
     }
 

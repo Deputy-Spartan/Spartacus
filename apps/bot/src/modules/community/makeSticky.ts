@@ -85,7 +85,12 @@ export async function handleMakeSticky(interaction: MessageContextMenuCommandInt
 
 // Shared by the "Make Sticky" menu and `/sticky make`. Every reply is
 // ephemeral, so only the person using it sees anything but the sticky itself.
-export async function makeStickyFrom(interaction: MessageContextMenuCommandInteraction | ChatInputCommandInteraction, message: Message) {
+export async function makeStickyFrom(
+  interaction: MessageContextMenuCommandInteraction | ChatInputCommandInteraction,
+  message: Message,
+  // repostAfter: undefined keeps the channel's setting. stopAt: null = never.
+  opts: { repostAfter?: number; stopAt?: Date | null } = {}
+) {
   const guildId = interaction.guildId!;
   if (!(await isModuleEnabled(guildId, "STICKY_MESSAGES"))) {
     await interaction.reply({ content: "⚠️ Sticky Messages is turned off for this server. Turn it on in the dashboard first.", ephemeral: true });
@@ -123,6 +128,8 @@ export async function makeStickyFrom(interaction: MessageContextMenuCommandInter
     where: { id: sticky.id },
     data: {
       label: sticky.label || headline(message).slice(0, 80),
+      repostAfter: opts.repostAfter ?? undefined,
+      stopAt: opts.stopAt ?? null, // a new sticky starts with no old stop time
       content: data.content ?? "",
       embedEnabled: false,
       embedTitle: null,
@@ -142,6 +149,7 @@ export async function makeStickyFrom(interaction: MessageContextMenuCommandInter
       ? "📌 Done. That message has its own buttons, so the sticky is a short **Jump to it** link. The original keeps working."
       : "📌 Done. A copy of that message is now the sticky here and stays at the bottom.") +
       (existing ? " It replaced this channel's old sticky." : "") +
-      "\nEdit or remove it in Dashboard → Sticky Messages."
+      (opts.stopAt ? `\n⏱️ It stops <t:${Math.floor(opts.stopAt.getTime() / 1000)}:R>.` : "") +
+      "\nChange how often it reposts or when it stops in Dashboard → Sticky Messages."
   );
 }

@@ -1142,11 +1142,14 @@ export interface StickyMessageRow {
   embedExtra?: EmbedExtra;
   savedEmbedId?: string | null;
   repostAfter?: number;
+  stopAt?: string | null;
 }
 export interface StickyMessageInput {
   label?: string | null;
   // Messages to wait for before reposting (1 = every message).
   repostAfter?: number;
+  // When the sticky stops and is removed (UTC ISO); null = never.
+  stopAt?: string | null;
   content: string;
   embedEnabled: boolean;
   embedTitle: string | null;

@@ -680,6 +680,8 @@ model StickyMessage {
   lastMessageId    String?
   // How many messages must be sent before it reposts (1 = after every message).
   repostAfter      Int     @default(1)
+  // When set, the sticky stops then: the bot deletes its post and removes it.
+  stopAt           DateTime?
   embedEnabled     Boolean @default(false)
   embedTitle       String?
   embedDescription String?

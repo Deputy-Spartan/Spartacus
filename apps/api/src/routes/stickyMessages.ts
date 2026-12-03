@@ -26,18 +26,26 @@ const cleanRepostAfter = (v: unknown) => {
   return Number.isFinite(n) ? Math.max(1, Math.min(100, n)) : 1;
 };
 
+// When the sticky stops: a future time, or null for never.
+const cleanStopAt = (v: unknown) => {
+  if (typeof v !== "string" || !v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
 router.get("/guilds/:guildId/sticky-messages", requireAuth, requireGuildPermission, async (req, res) => {
   const rows = await prisma.stickyMessage.findMany({ where: { guildId: req.params.guildId } });
   res.json(rows);
 });
 
 router.post("/guilds/:guildId/sticky-messages", requireAuth, requireGuildPermission, async (req, res) => {
-  const { channelId, label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId, repostAfter } = req.body;
+  const { channelId, label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId, repostAfter, stopAt } = req.body;
   const data = {
     guildId: req.params.guildId,
     channelId,
     label: cleanLabel(label),
     repostAfter: cleanRepostAfter(repostAfter),
+    stopAt: cleanStopAt(stopAt),
     content: typeof content === "string" ? content : "",
     embedEnabled: Boolean(embedEnabled),
     embedTitle: embedTitle || null,
@@ -61,12 +69,13 @@ router.put("/guilds/:guildId/sticky-messages/:id", requireAuth, requireGuildPerm
     return res.status(404).json({ error: "Sticky message not found" });
   }
 
-  const { label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId, repostAfter } = req.body;
+  const { label, content, embedEnabled, embedTitle, embedDescription, embedColor, buttons, embedExtra, savedEmbedId, repostAfter, stopAt } = req.body;
   const row = await prisma.stickyMessage.update({
     where: { id: req.params.id },
     data: {
       label: cleanLabel(label),
       repostAfter: cleanRepostAfter(repostAfter),
+      stopAt: stopAt !== undefined ? cleanStopAt(stopAt) : undefined,
       content: typeof content === "string" ? content : "",
       embedEnabled: Boolean(embedEnabled),
       embedTitle: embedTitle || null,

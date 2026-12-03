@@ -5,7 +5,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Spartacus",
     short_name: "Spartacus",
     description: "Community management, stream alerts, and event coordination for your Discord server.",
-    start_url: "/",
+    // Home-screen icons open the phone app (it has a "Full dashboard" link).
+    start_url: "/app",
+    scope: "/",
     display: "standalone",
     background_color: "#1C1D20",
     theme_color: "#7B99BC",

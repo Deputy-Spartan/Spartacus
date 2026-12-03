@@ -1,0 +1,20 @@
+{
+  "name": "spartacus-mobile",
+  "private": true,
+  "description": "The Spartacus iPhone app: a native shell that opens spartc.us/app. Built in the cloud by .github/workflows/ios-testflight.yml. Kept outside the npm workspaces on purpose.",
+  "scripts": {
+    "ios:add": "cap add ios",
+    "ios:assets": "capacitor-assets generate --ios --iconBackgroundColor \"#0e0f12\" --splashBackgroundColor \"#1C1D20\" --splashBackgroundColorDark \"#1C1D20\"",
+    "ios:sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.3.7",
+    "@capacitor/ios": "8.3.7",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "8.3.7"
+  }
+}

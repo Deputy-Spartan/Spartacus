@@ -1,0 +1,30 @@
+{
+  "appId": "us.spartc.app",
+  "appName": "Spartacus",
+  "webDir": "www",
+  "backgroundColor": "#1C1D20",
+  "appendUserAgent": "SpartacusApp",
+  "server": {
+    "url": "https://spartc.us/app",
+    "allowNavigation": ["spartc.us", "*.spartc.us", "discord.com", "*.discord.com"],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#1C1D20",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 700,
+      "launchAutoHide": true,
+      "backgroundColor": "#1C1D20",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK",
+      "backgroundColor": "#00000000"
+    }
+  }
+}

@@ -24,7 +24,14 @@ export default function AuthCallbackPage() {
       .getAccessStatus()
       .then((s) => {
         // ?auto=1 lets the server list jump straight to your last server.
-        router.replace(s.status === "owner" || s.status === "approved" ? "/dashboard?auto=1" : "/access-required");
+        // Signed in from the phone app (spartc.us/app or the iPhone app): go back there.
+        let inApp = /SpartacusApp/.test(navigator.userAgent);
+        try {
+          inApp ||= localStorage.getItem("spartacus_in_app") === "1";
+          localStorage.removeItem("spartacus_in_app");
+        } catch {}
+        const home = inApp ? "/app" : "/dashboard?auto=1";
+        router.replace(s.status === "owner" || s.status === "approved" ? home : "/access-required");
       })
       .catch((err) => {
         // Most likely cause: NEXTAUTH_URL on the API doesn't exactly match

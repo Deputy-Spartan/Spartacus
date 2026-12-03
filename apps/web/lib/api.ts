@@ -112,8 +112,10 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   // pages caught it, most didn't).
   if (res.status === 401) {
     clearToken();
-    if (typeof window !== "undefined" && window.location.pathname !== "/") {
-      window.location.href = "/?expired=1";
+    if (typeof window !== "undefined" && window.location.pathname !== "/" && window.location.pathname !== "/app") {
+      // The phone app has its own sign-in screen.
+      const inApp = window.location.pathname.startsWith("/app/") || /SpartacusApp/.test(navigator.userAgent);
+      window.location.href = inApp ? "/app" : "/?expired=1";
     }
     throw new Error("Session expired");
   }

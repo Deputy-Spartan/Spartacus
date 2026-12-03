@@ -21,6 +21,7 @@ import { HubTabs } from "../../../components/nav/HubTabs";
 import { EditModeProvider } from "../../../lib/editMode";
 import { PageEditor } from "../../../components/edit/PageEditor";
 import { NavGestures } from "../../../components/nav/NavGestures";
+import { BackToApp } from "../../../components/mobileApp/BackToApp";
 
 export default function DashboardLayout({
   children,
@@ -145,6 +146,7 @@ export default function DashboardLayout({
           </main>
         </div>
         <PhoneTabBar guildId={params.guildId} />
+        <BackToApp guildId={params.guildId} />
         <PageEditor />
         <NavGestures guildId={params.guildId} />
       </div>

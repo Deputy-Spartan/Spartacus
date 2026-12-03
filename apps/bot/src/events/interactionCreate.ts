@@ -119,6 +119,16 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && /^raid(ask)?:/.test(interaction.customId)) {
+    if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "RAID_ALERTS"))) {
+      await interaction.reply({ content: "⚠️ Raid Alerts is turned off in this server.", ephemeral: true });
+      return;
+    }
+    const { handleRaidAlert } = await import("../modules/community/raidAlerts");
+    await handleRaidAlert(interaction);
+    return;
+  }
+
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && /^(pn|pnset|pnnote)(:|$)/.test(interaction.customId)) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "PLAYING_NOW"))) {
       await interaction.reply({ content: "⚠️ Playing Now is turned off in this server.", ephemeral: true });

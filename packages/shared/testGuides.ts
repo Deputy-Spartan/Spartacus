@@ -183,6 +183,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "A second account to join the post.",
   },
+  "/raid-alerts": {
+    prepared: "The raid buttons are posted here, and alerts go to the alerts channel you picked.",
+    tryIt: [
+      "Tap one of the base buttons and check the role is pinged in the alerts channel.",
+      "Tap 3-5 in the reply and check the alert shows the raiders.",
+      "Tap 🛡️ On my way, then ✅ Raid over, and check the alert turns grey.",
+    ],
+    needs: "Nothing extra.",
+  },
   "/giveaways": {
     prepared: "A test giveaway that ends in 10 minutes is posted here.",
     tryIt: ["Tap Enter.", "Wait for it to end and announce a winner.", "Run /giveaway-reroll with the giveaway's message ID."],

@@ -187,6 +187,7 @@ enum ModuleKey {
   STREAM_GROWTH
   PRE_STREAM
   STREAM_SCHEDULE
+  RAID_ALERTS
 }
 
 model GrowthSnapshot {
@@ -3779,4 +3780,40 @@ model DailyPostHistory {
 
   @@unique([guildId, kind, key])
   @@index([guildId, kind, postedAt])
+}
+// ---- Raid Alerts: base buttons that ping defenders ----
+model RaidAlertConfig {
+  id              String  @id @default(cuid())
+  guildId         String  @unique
+  style           String  @default("tap") // tap | ask
+  panelChannelId  String?
+  panelMessageId  String?
+  bases           Json    @default("[\"Main Base\",\"North Outpost\",\"Farm Base\"]")
+  roleId          String?
+  alertChannelId  String?
+  panelTitle      String  @default("🚨 Base Under Attack?")
+  panelText       String  @default("Tap a button to alert the team. Only use it for real raids.")
+  embedColor      String  @default("#da373c")
+  buttonColor     String  @default("red")
+  savedEmbedId    String?
+  cooldownSeconds Int     @default(60)
+  undo            Boolean @default(true)
+  onMyWay         Boolean @default(true)
+  pressRoleId     String?
+}
+
+model RaidAlert {
+  id         String   @id @default(cuid())
+  guildId    String
+  base       String
+  count      String?
+  note       String?
+  reporterId String
+  coming     Json     @default("[]")
+  over       Boolean  @default(false)
+  channelId  String
+  messageId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, createdAt])
 }

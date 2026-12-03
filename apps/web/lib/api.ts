@@ -2244,6 +2244,13 @@ export interface TournamentsView {
   names: Record<string, string>;
   tournaments: TournamentRow[];
 }
+export interface RaidAlertsView {
+  settings: import("@spartacus/shared").RaidAlertSettings;
+  posted: boolean;
+  panelError: string | null;
+  recent: number;
+}
+
 export interface PlayingNowView {
   settings: import("@spartacus/shared").PlayingNowSettings;
   posted: boolean;
@@ -2373,6 +2380,9 @@ export const api = {
   removeTournamentEntry: (guildId: string, id: string, entryId: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}/entries/${entryId}/remove`, { method: "POST", body: "{}" }),
   deleteTournament: (guildId: string, id: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}`, { method: "DELETE" }),
   getPlayingNow: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`),
+  getRaidAlerts: (guildId: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts`),
+  saveRaidAlerts: (guildId: string, s: import("@spartacus/shared").RaidAlertSettings) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts`, { method: "PUT", body: JSON.stringify(s) }),
+  postRaidAlertPanel: (guildId: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/post`, { method: "POST", body: "{}" }),
   savePlayingNow: (guildId: string, s: import("@spartacus/shared").PlayingNowSettings) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`, { method: "PUT", body: JSON.stringify(s) }),
   makePlayingNowRoles: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now/roles`, { method: "POST", body: "{}" }),
   getEconomyHub: (guildId: string) => request<EconomyHubView>(`/guilds/${guildId}/economy-hub`),

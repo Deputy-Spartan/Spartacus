@@ -11,7 +11,7 @@ const router = Router();
 router.get("/guilds/:guildId/setup-status", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
   const guildId = req.params.guildId;
   const where = { where: { guildId } };
-  const [verify, star, streams, streamCount, lobbies, counting, welcome, mm, playing, ticketPanels, bump, birthdays, rules, rolePanels] = await Promise.all([
+  const [verify, star, streams, streamCount, lobbies, counting, welcome, mm, playing, ticketPanels, bump, birthdays, rules, rolePanels, raid] = await Promise.all([
     prisma.verificationConfig.findUnique(where),
     prisma.starboardConfig.findUnique(where),
     prisma.streamAlertSettings.findUnique(where),
@@ -27,6 +27,7 @@ router.get("/guilds/:guildId/setup-status", requireAuth, requireGuildPermission,
     prisma.rulesGateSettings.findUnique(where),
     // Panels come in two kinds: the older reaction panels and the button/dropdown ones.
     Promise.all([prisma.reactionRolePanel.count(where), prisma.rolePanel.count(where)]).then(([a, b]) => a + b),
+    prisma.raidAlertConfig.findUnique(where),
   ]);
   const need = (...items: Array<[boolean, string]>) => items.filter(([missing]) => missing).map(([, text]) => text);
   const games = Array.isArray(mm?.games) ? mm.games : [];
@@ -40,6 +41,7 @@ router.get("/guilds/:guildId/setup-status", requireAuth, requireGuildPermission,
     WELCOME: need([!welcome?.channelId, "Pick the welcome channel"]),
     MATCHES: need([!mm?.channelId, "Pick the Matchmaking board channel"], [games.length === 0, "Add the game people play"]),
     PLAYING_NOW: need([!playing?.channelId, "Pick the Playing Now channel"]),
+    RAID_ALERTS: need([!raid?.panelChannelId, "Pick the channel for the raid buttons"], [!raid?.alertChannelId, "Pick the alerts channel"], [!raid?.roleId, "Pick the role to ping"]),
     TICKETS: need([ticketPanels === 0, "Post a ticket panel"]),
     BUMP_REMINDER: need([!bump?.channelId, "Pick the channel where you bump"]),
     BIRTHDAYS: need([!birthdays?.channelId, "Pick the birthday announcements channel"]),

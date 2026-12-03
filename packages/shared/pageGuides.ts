@@ -737,6 +737,23 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["Ended posts are deleted after 15 minutes, so the channel stays clean.", "When 5 or more people are on, a Queue in Matchmaking button shows on the panel."],
   },
+  "/raid-alerts": {
+    title: "Raid Alerts",
+    purpose: "Buttons members tap when their base is being raided. One tap pings your defenders role in the alerts channel with which base it is.",
+    before: ["A channel for the buttons, like #raid-panel.", "A channel for the alerts, like #raid-alerts.", "A role to ping, like @Defenders."],
+    steps: [
+      "Turn it on and pick the channel for the buttons.",
+      "Add your bases. Each one gets its own button.",
+      "Pick the role to ping and the alerts channel.",
+      "Style the message above the buttons, set the rules, then tap Post the panel.",
+    ],
+    members: [
+      "Tap the button for the base being raided. The role is pinged right away.",
+      "Then tap how many raiders (1-2, 3-5, 6+), or ↩ Undo within 15 seconds if it was a mistake.",
+      "Defenders tap 🛡️ On my way on the alert. Anyone taps ✅ Raid over when it's done.",
+    ],
+    tips: ["The cooldown stops the same base being alerted twice in a row.", "Prefer a form? Switch the style to 📝 Ask first: one button that asks which base, how many and a note."],
+  },
   "/counting-game": {
     title: "Counting Game",
     purpose: "Members count upward together, one number per message.",

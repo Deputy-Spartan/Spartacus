@@ -337,6 +337,14 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "A real stream for recaps and Viewer of the Week. A connected Twitch or Kick account for /title and follower counts.",
   },
+  "/follow-reminder": {
+    prepared: "Nothing is set up here: the reminder posts in your Kick and Twitch chat, not in Discord.",
+    tryIt: [
+      "Open Follow Reminder, pick a wording and press Play to see the chat preview.",
+      "Turn it on, go live, and after a few chat messages the reminder posts in your chat.",
+    ],
+    needs: "A connected Kick or Twitch account that can post in chat.",
+  },
   "/chat-commands": {
     prepared: "Nothing is set up here: chat commands answer in your Kick and Twitch chat, not in Discord.",
     tryIt: [

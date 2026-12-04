@@ -541,6 +541,21 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "The icons in the post are Spartacus's own emojis, so nothing needs uploading.",
     ],
   },
+  "/follow-reminder": {
+    title: "Follow Reminder",
+    purpose: "Asks your Kick and Twitch chat to follow every so often while you're live. It's one of your Chat Commands timed messages, with a chat preview and ready wordings.",
+    steps: [
+      "Connect Kick and/or Twitch on Stream Growth › Accounts, so Spartacus can post in your chat.",
+      "Pick a wording or write your own. Press Play to see it in the chat preview.",
+      "Pick how often, then flip the switch on.",
+    ],
+    members: ["Viewers see the reminder in your chat, posted as your channel."],
+    tips: [
+      "It waits for a few chat messages first, so it never talks to an empty chat. 2 is good for a small chat.",
+      "Every 15 to 20 minutes is plenty. More often feels spammy.",
+      "It's the same message as on Chat Commands › Timed messages, so changing one changes both.",
+    ],
+  },
   "/chat-commands": {
     title: "Chat Commands",
     purpose: "Commands like !discord, !uptime and !so in your Kick and Twitch chat. Spartacus answers as your own channel, can play a sound, show a pop-up, change your overlays, and set off Lumia Stream, Streamer.bot or OBS. Timed messages post by themselves while you're live.",

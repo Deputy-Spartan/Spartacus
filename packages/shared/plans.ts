@@ -69,6 +69,7 @@ export const PAGE_TIER: Record<string, PlanTier> = {
   "/partnerships": "pro",
   "/overlays": "kit",
   "/chat-commands": "kit",
+  "/follow-reminder": "kit", // a Chat Commands timer
   "/stream-deck": "deck",
 };
 
@@ -177,7 +178,7 @@ export function featureForPath(path: string, moduleKeyForHref?: (href: string) =
     return { feature: "o:*", tier: "kit" };
   }
   if (path === "/overlays") return { feature: "o:*", tier: "kit" };
-  if (path === "/chat-commands" || path.startsWith("/chat-commands/")) return { feature: "cc", tier: "kit" };
+  if (path === "/chat-commands" || path.startsWith("/chat-commands/") || path === "/follow-reminder") return { feature: "cc", tier: "kit" };
   if (path === "/partnerships" || path.startsWith("/partnerships/")) return { feature: "p:partnerships", tier: "pro" };
   const tier = tierForPath(path, moduleKeyForHref);
   if (!tier) return null;

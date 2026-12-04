@@ -664,7 +664,7 @@ function AfkCommands({ guildId, settings, update, busy, act }: { guildId: string
   return (
     <NeonCard>
       <p className="font-medium">☕ Your AFK commands</p>
-      <p className={hint}>Press Show to try one. In chat, add a number to set the minutes, like !coffee 8. !{back} clears it.</p>
+      <p className={hint}>Press Show to try one. In chat, add a number to set the minutes, like !coffee 8. !{back} clears it, and so does the same command again (one Stream Deck key turns it on and off).</p>
       <div className="space-y-3 mt-3">
         {items.map((it, i) => (
           <div key={i} className="rounded-lg border border-white/10 p-2.5 space-y-2" style={{ borderLeft: `4px solid ${it.c}` }}>

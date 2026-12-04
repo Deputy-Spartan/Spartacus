@@ -137,9 +137,13 @@ async function runToolCommand(input: RunInput): Promise<{ ok: boolean; message: 
     if ((item || (isBack && row.state.cur)) && rank >= (s.who === "me" ? 3 : 2)) {
       if (!(await guildHasFeature(guildId, "t:afk", "kit"))) return { ok: false, message: "AFK popups need the Streamer Kit." };
       const minutes = parseInt(m[2], 10);
-      const next = await changeTool(guildId, "afk", isBack && !item ? { op: "back" } : { op: "start", cmd: name, min: minutes > 0 ? minutes : undefined });
+      // The same command again (no new minutes) hides it, so one Stream Deck
+      // key works as on/off.
+      const up = row.state.cur as { cmd?: string } | null;
+      const off = (isBack && !item) || (!!item && !(minutes > 0) && up?.cmd === item.cmd);
+      const next = await changeTool(guildId, "afk", off ? { op: "back" } : { op: "start", cmd: name, min: minutes > 0 ? minutes : undefined });
       if ("error" in next) return { ok: false, message: next.error };
-      if (isBack && !item) {
+      if (off) {
         const gone = Number(next.events[next.events.length - 1]?.data.gone) || 0;
         if (s.chatPost) await postAs(input, `👋 Back! Gone for ${clock(gone)}`).catch(() => null);
         return { ok: true, message: `Cleared the AFK popup (gone ${clock(gone)}).` };

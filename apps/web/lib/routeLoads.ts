@@ -23,6 +23,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/counting-game": ["getCountingGame"],
   "/playing-now": ["getPlayingNow", "getModules"],
   "/raid-alerts": ["getRaidAlerts", "getModules"],
+  "/timers": ["getTimers"],
   "/embed-creator": ["getEmbedCreatorPresets"],
   "/errors": ["getAlertSettings", "getErrors"],
   "/events": ["getEventSettings", "getEventTemplates", "getEvents", "getSavedEmbeds"],

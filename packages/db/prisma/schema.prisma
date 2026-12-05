@@ -3817,3 +3817,29 @@ model RaidAlert {
 
   @@index([guildId, createdAt])
 }
+
+// ---- Timers: a countdown message posted from the dashboard ----
+model TimerPost {
+  id             String   @id @default(cuid())
+  guildId        String
+  name           String
+  channelId      String
+  messageId      String?
+  ping           String?
+  style          String   @default("embed") // embed | plain
+  title          String   @default("")
+  body           String   @default("")
+  color          String   @default("#4a95ff")
+  bigClock       Boolean  @default(true)
+  endOn          Boolean  @default(true)
+  endMessage     String   @default("")
+  rePing         Boolean  @default(false)
+  deleteWhenDone Boolean  @default(false)
+  endsAt         DateTime
+  status         String   @default("running") // running | done | stopped
+  lastClock      String?
+  createdAt      DateTime @default(now())
+
+  @@index([status, endsAt])
+  @@index([guildId, createdAt])
+}

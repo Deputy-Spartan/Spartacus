@@ -2244,6 +2244,17 @@ export interface TournamentsView {
   names: Record<string, string>;
   tournaments: TournamentRow[];
 }
+export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "endsAt"> {
+  id: string;
+  messageId: string | null;
+  endsAt: string;
+  status: "running" | "done" | "stopped";
+  createdAt: string;
+}
+export interface TimersView {
+  timers: TimerRow[];
+}
+
 export interface RaidAlertsView {
   settings: import("@spartacus/shared").RaidAlertSettings;
   posted: boolean;
@@ -2381,6 +2392,11 @@ export const api = {
   deleteTournament: (guildId: string, id: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}`, { method: "DELETE" }),
   getPlayingNow: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`),
   getRaidAlerts: (guildId: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts`),
+  getTimers: (guildId: string) => request<TimersView>(`/guilds/${guildId}/timers`),
+  postTimer: (guildId: string, t: import("@spartacus/shared").TimerInput) => request<TimersView>(`/guilds/${guildId}/timers`, { method: "POST", body: JSON.stringify(t) }),
+  extendTimer: (guildId: string, id: string, minutes: number) => request<TimersView>(`/guilds/${guildId}/timers/${id}/extend`, { method: "POST", body: JSON.stringify({ minutes }) }),
+  stopTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}/stop`, { method: "POST", body: "{}" }),
+  removeTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}`, { method: "DELETE" }),
   saveRaidAlerts: (guildId: string, s: import("@spartacus/shared").RaidAlertSettings) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts`, { method: "PUT", body: JSON.stringify(s) }),
   postRaidAlertPanel: (guildId: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/post`, { method: "POST", body: "{}" }),
   savePlayingNow: (guildId: string, s: import("@spartacus/shared").PlayingNowSettings) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`, { method: "PUT", body: JSON.stringify(s) }),

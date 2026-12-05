@@ -18,6 +18,7 @@ import { startStreamExtrasJobs } from "./jobs/streamExtras";
 import { startStreamGrowthJobs } from "./jobs/streamGrowth";
 import { startGiveawayEnderJob } from "./jobs/giveawayEnder";
 import { startStickyStopperJob } from "./jobs/stickyStopper";
+import { startTimerPostsJob } from "./modules/utility/timerPosts";
 import { startGiveawayPosterJob } from "./jobs/giveawayPoster";
 import { startTicketPanelPosterJob } from "./jobs/ticketPanelPoster";
 import { startRolePanelPosterJob } from "./jobs/rolePanelPoster";
@@ -215,6 +216,7 @@ export { openTournament, tournamentCheckIn, startTournamentNow, setTieWinner, re
 // Re-exported so apps/api's Playing Now page can post the panel and make roles.
 export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement/playingNow";
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
+export { postTimer, refreshTimer, stopTimer } from "./modules/utility/timerPosts";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";
 export { startBoardSeason, syncBoard } from "./modules/matches/leaderboard";
@@ -286,6 +288,7 @@ export function startBot() {
     startStreamGrowthJobs(c);
     startGiveawayEnderJob(c);
     startStickyStopperJob(c);
+    startTimerPostsJob(c);
     startGiveawayPosterJob(c);
     startTicketPanelPosterJob(c);
     import("./modules/community/tempChannelPanel").then((m) => m.syncAllTempPanels(c)).catch(() => null);

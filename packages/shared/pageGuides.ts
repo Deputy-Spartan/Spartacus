@@ -769,6 +769,18 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["The cooldown stops the same base being alerted twice in a row.", "Prefer a form? Switch the style to 📝 Ask first: one button that asks which base, how many and a note."],
   },
+  "/timers": {
+    title: "Timers",
+    purpose: "Post a countdown in a channel, like 'Movie night starts in 30 minutes'. It counts down by itself, and can post a message when time is up.",
+    before: ["A channel to post in, like #events."],
+    steps: [
+      "Pick how long, or the date and time it ends.",
+      "Pick the channel, who to ping, and write the message. Tap a tag like {countdown} to drop in the live countdown.",
+      "Pick the options, check the preview, then tap Post timer.",
+    ],
+    members: ["See the countdown in the channel, shown in their own time zone.", "Get one ping when it's posted, and one more at the end only if you turned that on."],
+    tips: ["The big clock is updated once a minute. Edits never send a notification.", "Use +5 min to push a running timer back, or Stop to remove the post."],
+  },
   "/counting-game": {
     title: "Counting Game",
     purpose: "Members count upward together, one number per message.",

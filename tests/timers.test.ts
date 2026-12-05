@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanTimerInput, fillTimerText, timerClock, timerEndMessage, timerMessage, TIMER_DEFAULTS } from "../packages/shared/timers";
+
+test("the big clock counts to the minute", () => {
+  assert.equal(timerClock(29 * 60_000 + 1), "30m left");
+  assert.equal(timerClock(29 * 60_000), "29m left");
+  assert.equal(timerClock(65 * 60_000), "1h 5m left");
+  assert.equal(timerClock(26 * 3600_000), "1d 2h 0m left");
+  assert.equal(timerClock(0), "Time's up");
+});
+
+test("tags become Discord time codes", () => {
+  const end = Date.UTC(2026, 11, 5, 20, 0, 0);
+  const u = end / 1000;
+  assert.equal(fillTimerText("{name} {countdown} at {time} on {date}", end, "Movie"), `Movie <t:${u}:R> at <t:${u}:t> on <t:${u}:D>`);
+});
+
+test("pings only on the first post, and on the end post only when asked", () => {
+  const end = Date.now() + 10 * 60_000;
+  const t = { ...TIMER_DEFAULTS, ping: "123456789012345678", endsAt: end };
+  assert.equal(timerMessage(t).content, "<@&123456789012345678>");
+  assert.ok(!timerEndMessage(t).includes("<@&"));
+  assert.ok(timerEndMessage({ ...t, rePing: true }).startsWith("<@&123456789012345678>"));
+});
+
+test("the big clock is in the post only when switched on", () => {
+  const end = Date.now() + 10 * 60_000;
+  assert.match(timerMessage({ ...TIMER_DEFAULTS, endsAt: end }).embed!.description!, /## 10m left/);
+  assert.doesNotMatch(timerMessage({ ...TIMER_DEFAULTS, bigClock: false, endsAt: end }).embed!.description!, /left/);
+});
+
+test("bad input is refused with a plain reason", () => {
+  const now = Date.now();
+  assert.equal(cleanTimerInput({ ...TIMER_DEFAULTS, endsAt: new Date(now + 600_000).toISOString() }, now), "Pick a channel to post in.");
+  assert.equal(cleanTimerInput({ ...TIMER_DEFAULTS, channelId: "123456789012345678", endsAt: new Date(now - 1).toISOString() }, now), "Pick a time at least a minute from now.");
+  const ok = cleanTimerInput({ ...TIMER_DEFAULTS, channelId: "123456789012345678", ping: "everyone", endsAt: new Date(now + 600_000).toISOString() }, now);
+  assert.equal(typeof ok, "object");
+});

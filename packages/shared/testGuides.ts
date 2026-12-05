@@ -192,6 +192,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/timers": {
+    prepared: "Nothing is posted ahead of time. Timers you post from the dashboard show up here.",
+    tryIt: [
+      "Open Timers, pick 5 min, choose this channel and tap Post timer.",
+      "Check the countdown and the big clock (it changes once a minute, with no new ping).",
+      "Wait for the end and check the time's up message posts.",
+    ],
+    needs: "Nothing extra.",
+  },
   "/giveaways": {
     prepared: "A test giveaway that ends in 10 minutes is posted here.",
     tryIt: ["Tap Enter.", "Wait for it to end and announce a winner.", "Run /giveaway-reroll with the giveaway's message ID."],

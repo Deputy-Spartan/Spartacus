@@ -19,7 +19,7 @@ const label = "text-[11px] uppercase tracking-wider text-slate-500 font-semibold
 const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
 type Draft = Omit<TimerInput, "endsAt" | "startsAt">;
 type Length = number | "custom" | "date";
-type From = "now" | "date";
+type From = "now" | "ahead" | "date";
 
 function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
   return (
@@ -62,6 +62,8 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
   const [at, setAt] = useState(tomorrowAt8);
   const [from, setFrom] = useState<From>("now");
   const [fromAt, setFromAt] = useState(nowLocal);
+  const [aheadH, setAheadH] = useState(1);
+  const [aheadM, setAheadM] = useState(0);
   const [pingRole, setPingRole] = useState(false);
   const [timers, setTimers] = useState<TimerRow[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +81,9 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
       if (saved?.length !== undefined) setLength(saved.length);
       if (typeof saved?.hrs === "number") setHrs(saved.hrs);
       if (typeof saved?.mins === "number") setMins(saved.mins);
-      if (saved?.from === "now" || saved?.from === "date") setFrom(saved.from);
+      if (saved?.from === "now" || saved?.from === "ahead" || saved?.from === "date") setFrom(saved.from);
+      if (typeof saved?.aheadH === "number") setAheadH(saved.aheadH);
+      if (typeof saved?.aheadM === "number") setAheadM(saved.aheadM);
       if (typeof saved?.fromAt === "string" && saved.fromAt) setFromAt(saved.fromAt);
     } catch {}
     api.getTimers(guildId).then((v) => setTimers(v.timers)).catch(() => setTimers([]));
@@ -94,14 +98,14 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
 
   useEffect(() => {
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ d, length, hrs, mins, from, fromAt }));
+      localStorage.setItem(draftKey, JSON.stringify({ d, length, hrs, mins, from, fromAt, aheadH, aheadM }));
     } catch {}
-  }, [draftKey, d, length, hrs, mins, from, fromAt]);
+  }, [draftKey, d, length, hrs, mins, from, fromAt, aheadH, aheadM]);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const up = d.mode === "up";
   const endsAt = length === "date" ? new Date(at).getTime() : now + (length === "custom" ? hrs * 60 + mins : length) * 60_000;
-  const startsAt = from === "date" ? new Date(fromAt).getTime() : now;
+  const startsAt = from === "date" ? new Date(fromAt).getTime() : from === "ahead" ? now - (aheadH * 60 + aheadM) * 60_000 : now;
   const embed = d.style === "embed";
   const msg = timerMessage({ ...d, startsAt: Number.isFinite(startsAt) ? startsAt : now, endsAt: Number.isFinite(endsAt) ? endsAt : now }, now);
   const running = (timers ?? []).filter((t) => t.status === "running");
@@ -135,7 +139,7 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
 
   const post = () =>
     act(
-      () => api.postTimer(guildId, up ? { ...d, startsAt: new Date(from === "date" ? startsAt : Date.now()).toISOString(), endsAt: TIMER_NO_END } : { ...d, startsAt: null, endsAt: new Date(endsAt).toISOString() }),
+      () => api.postTimer(guildId, up ? { ...d, startsAt: new Date(from === "date" ? startsAt : from === "ahead" ? Date.now() - (aheadH * 60 + aheadM) * 60_000 : Date.now()).toISOString(), endsAt: TIMER_NO_END } : { ...d, startsAt: null, endsAt: new Date(endsAt).toISOString() }),
       "✓ Timer posted.",
     );
 
@@ -201,11 +205,25 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
                 <Chips<From>
                   value={from}
                   options={[
-                    ["now", "When I post it"],
+                    ["now", "When I post it (0m)"],
+                    ["ahead", "Already going for…"],
                     ["date", "Pick a date"],
                   ]}
                   onChange={setFrom}
                 />
+                {from === "ahead" && (
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    <div>
+                      <label className={label} htmlFor="t-ah">Hours</label>
+                      <input id="t-ah" type="number" min={0} max={8760} className={field} value={aheadH} onChange={(e) => setAheadH(Math.max(0, Math.min(8760, Number(e.target.value) || 0)))} />
+                    </div>
+                    <div>
+                      <label className={label} htmlFor="t-am">Minutes</label>
+                      <input id="t-am" type="number" min={0} max={59} className={field} value={aheadM} onChange={(e) => setAheadM(Math.max(0, Math.min(59, Number(e.target.value) || 0)))} />
+                    </div>
+                    <p className="col-span-2 text-xs text-slate-500">The stopwatch starts at {aheadH ? `${aheadH}h ` : ""}{aheadM}m and keeps going from there.</p>
+                  </div>
+                )}
                 {from === "date" && (
                   <div className="mt-3">
                     <label className={label} htmlFor="t-from">Started at <span className="normal-case tracking-normal font-normal">(now or in the past, like the day your server opened)</span></label>

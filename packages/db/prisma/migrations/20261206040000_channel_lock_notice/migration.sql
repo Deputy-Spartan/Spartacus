@@ -1,0 +1,5 @@
+ALTER TABLE "ChannelLock" ADD COLUMN "noticeSeconds" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "ChannelLock" ADD COLUMN "useAutomod" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "ChannelLock" ADD COLUMN "automodNote" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "ChannelLock" ADD COLUMN "automodRuleId" TEXT;
+ALTER TABLE "ChannelLock" ADD COLUMN "automodError" TEXT;

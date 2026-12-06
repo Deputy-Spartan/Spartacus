@@ -74,6 +74,7 @@ import * as modmail from "./modules/support/modmail";
 import * as supportIntake from "./modules/support/supportIntake";
 import * as applications from "./modules/support/applications";
 import * as channelLocks from "./modules/utility/channelLocks";
+import { onChannelChange as lockAutomodOnChannel } from "./modules/utility/channelLockAutomod";
 import * as aiChat from "./modules/community/aiChat";
 import * as aiModeration from "./modules/moderation/aiModeration";
 
@@ -217,6 +218,7 @@ export { openTournament, tournamentCheckIn, startTournamentNow, setTieWinner, re
 export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement/playingNow";
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
 export { postTimer, refreshTimer, stopTimer } from "./modules/utility/timerPosts";
+export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";
 export { startBoardSeason, syncBoard } from "./modules/matches/leaderboard";
@@ -289,6 +291,7 @@ export function startBot() {
     startGiveawayEnderJob(c);
     startStickyStopperJob(c);
     startTimerPostsJob(c);
+    import("./modules/utility/channelLockAutomod").then((m) => m.syncAllLockAutomod(c)).catch(() => null);
     startGiveawayPosterJob(c);
     startTicketPanelPosterJob(c);
     import("./modules/community/tempChannelPanel").then((m) => m.syncAllTempPanels(c)).catch(() => null);
@@ -339,6 +342,10 @@ export function startBot() {
 
   client.on(interactionCreate.name, interactionCreate.execute);
   client.on(channelLocks.name, channelLocks.execute);
+  // Keep Channel Lock AutoMod rules covering only their channel when channels change.
+  client.on(Events.ChannelCreate, (ch) => lockAutomodOnChannel(client, ch));
+  client.on(Events.ChannelUpdate, (_old, ch) => lockAutomodOnChannel(client, ch as never));
+  client.on(Events.ChannelDelete, (ch) => lockAutomodOnChannel(client, ch as never));
   client.on(messageCreate.name, messageCreate.execute);
   client.on(Events.MessageCreate, modmail.execute); // DM-only, filters guild messages internally
   client.on(Events.MessageCreate, modmail.handleStaffReply); // guild-only, filters DMs internally

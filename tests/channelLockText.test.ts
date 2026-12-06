@@ -52,3 +52,29 @@ test("cleaning saved rules", () => {
   assert.equal(c.max, 20);
   assert.deepEqual(c.list, ["a", "b"]);
 });
+
+// AutoMod blocks a message when any pattern is found in it. JavaScript's
+// regex is close enough to Discord's (Rust) for these simple patterns.
+import { lockTextAutomodPatterns } from "../packages/shared/channelLockText";
+const blocked = (r: LockTextRule, t: string) => lockTextAutomodPatterns(r)!.some((p) => new RegExp(p, "u").test(t));
+
+test("AutoMod patterns block the same messages as the bot", () => {
+  const cases: Array<[Partial<LockTextRule>, string[]]> = [
+    [{ mode: "numbers" }, ["1234", "12a", "12 34", "7"]],
+    [{ mode: "numbers", length: "exact", n: 4 }, ["1234", "123", "12345", "12 34", "abcd"]],
+    [{ mode: "both", length: "between", min: 6, max: 12, spaces: true }, ["Spartan42", "abc", "abc def", "a".repeat(13), "hi there!"]],
+    [{ mode: "letters", length: "between", min: 1, max: 3 }, ["a", "abcd", "ab1"]],
+  ];
+  for (const [p, texts] of cases) {
+    const r = rule(p);
+    for (const t of texts) assert.equal(blocked(r, t), lockTextProblem(r, t) !== null, `${JSON.stringify(p)} on "${t}"`);
+  }
+});
+
+test("image-only messages (no text) are never blocked by AutoMod", () => {
+  assert.equal(blocked(rule({ mode: "numbers", length: "exact", n: 4 }), ""), false);
+});
+
+test("AutoMod can't do exact match", () => {
+  assert.equal(lockTextAutomodPatterns(rule({ mode: "exact", list: ["GG"] })), null);
+});

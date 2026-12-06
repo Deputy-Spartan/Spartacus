@@ -1777,11 +1777,16 @@ export interface ChannelLockRow {
   requiredPrefixes: string[];
   bannedWords: string[];
   textRule?: import("@spartacus/shared").LockTextRule | null;
+  noticeSeconds?: number;
+  useAutomod?: boolean;
+  automodNote?: string;
   allowedUserIds: string[];
   allowedRoleIds: string[];
   notifyEnabled: boolean;
   notifyContent: string | null;
   savedEmbedId?: string | null;
+  automodError?: string | null;
+  automodRuleId?: string | null;
 }
 export interface ChannelLockInput {
   allowImages: boolean;
@@ -1793,6 +1798,9 @@ export interface ChannelLockInput {
   requiredPrefixes: string[];
   bannedWords: string[];
   textRule?: import("@spartacus/shared").LockTextRule | null;
+  noticeSeconds?: number;
+  useAutomod?: boolean;
+  automodNote?: string;
   allowedUserIds: string[];
   allowedRoleIds: string[];
   notifyEnabled: boolean;

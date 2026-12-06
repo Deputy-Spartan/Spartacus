@@ -1614,6 +1614,15 @@ model ChannelLock {
   // Text rules: numbers / letters / both (with a length) or an exact-match
   // list. Null means no text rule. Shape: LockTextRule in packages/shared.
   textRule          Json?
+  // How a member is told: "notice" (public notice + button, removed after
+  // noticeSeconds, 0 = kept) or "automod" (Discord AutoMod blocks it and
+  // shows only the sender automodNote). automodRuleId is the rule Spartacus
+  // made; automodError says why AutoMod could not be used (notice is used then).
+  noticeSeconds     Int     @default(0)
+  useAutomod        Boolean @default(false)
+  automodNote       String  @default("")
+  automodRuleId     String?
+  automodError      String?
   // A non-empty allowlist restricts who can post a regular message here at
   // all — anyone whose id isn't listed and holds none of the listed roles
   // gets deleted immediately, before the allowImages/allowLinks/etc. checks

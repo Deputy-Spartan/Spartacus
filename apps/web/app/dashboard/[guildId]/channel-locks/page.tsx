@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LOCK_TEXT_DEFAULTS, LOCK_TEXT_MAX_LIST, lockTextProblem, lockTextSummary, type LockTextLength, type LockTextMode, type LockTextRule } from "@spartacus/shared";
+import { LOCK_AUTOMOD_NOTE_DEFAULT, LOCK_AUTOMOD_NOTE_MAX, LOCK_NOTICE_SECONDS, LOCK_TEXT_DEFAULTS, LOCK_TEXT_MAX_LIST, lockTextProblem, lockTextSummary, type LockTextLength, type LockTextMode, type LockTextRule } from "@spartacus/shared";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
@@ -29,6 +29,9 @@ const EMPTY_FORM: ChannelLockInput = {
   requiredPrefixes: [],
   bannedWords: [],
   textRule: null,
+  noticeSeconds: 0,
+  useAutomod: false,
+  automodNote: "",
   allowedUserIds: [],
   allowedRoleIds: [],
   notifyEnabled: false,
@@ -171,6 +174,42 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 // Text rules: keep only numbers, letters, both (with a length) or an exact
 // match. The tester runs the same check the bot does.
+// How a member is told their message broke the text rule: Discord AutoMod
+// (blocked before anyone sees it, only they see a short note) or the bot's
+// notice (see "Notify on delete").
+function AutomodChoice({ lock, error, onChange }: { lock: ChannelLockInput; error?: string | null; onChange: (patch: Partial<ChannelLockInput>) => void }) {
+  const exact = lock.textRule?.mode === "exact";
+  const on = !!lock.useAutomod && !exact;
+  const note = lock.automodNote ?? "";
+  return (
+    <div className="grid gap-2">
+      <label className="text-xs uppercase tracking-wide text-slate-500 block">When a message breaks the text rule</label>
+      <div className="flex flex-wrap gap-1.5">
+        <Chip on={on} onClick={() => !exact && onChange({ useAutomod: true })}>
+          🛡️ AutoMod block
+          <span className="block text-[11px] font-normal text-slate-500">never posted, only they see a note</span>
+        </Chip>
+        <Chip on={!on} onClick={() => onChange({ useAutomod: false })}>
+          🔔 Bot notice
+          <span className="block text-[11px] font-normal text-slate-500">deleted, then a notice with a button</span>
+        </Chip>
+      </div>
+      {exact && <p className="text-xs text-slate-500">AutoMod can&apos;t do Exact match, so the bot notice is used.</p>}
+      {on && (
+        <div>
+          <label className="text-xs text-slate-500 block mb-1" htmlFor="lock-automod-note">Note only they see (plain text)</label>
+          <input id="lock-automod-note" className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm" maxLength={LOCK_AUTOMOD_NOTE_MAX} value={note} placeholder={LOCK_AUTOMOD_NOTE_DEFAULT} onChange={(e) => onChange({ automodNote: e.target.value })} />
+          <p className="text-xs text-slate-600 mt-1 flex justify-between gap-3">
+            <span>Discord shows it as &quot;Message blocked&quot; under their message. Images, links and files still use the bot notice.</span>
+            <span className="shrink-0">{note.length} / {LOCK_AUTOMOD_NOTE_MAX}</span>
+          </p>
+        </div>
+      )}
+      {on && error && <p className="text-xs text-amber-300">⚠ {error}</p>}
+    </div>
+  );
+}
+
 function TextRules({ value, onChange }: { value: LockTextRule | null; onChange: (rule: LockTextRule | null) => void }) {
   const [sample, setSample] = useState("1234");
   const rule = value ?? LOCK_TEXT_DEFAULTS;
@@ -287,7 +326,9 @@ function LockFields({
   ownKey,
   value,
   onChange,
+  automodError,
 }: {
+  automodError?: string | null;
   guildId: string;
   channelId: string | null;
   onChannelChange: (id: string | null) => void;
@@ -353,6 +394,11 @@ function LockFields({
           </div>
 
           <TextRules value={value.textRule ?? null} onChange={(textRule) => onChange({ textRule })} />
+          {value.textRule && (
+            <div className="mb-4">
+              <AutomodChoice lock={value} error={automodError} onChange={onChange} />
+            </div>
+          )}
         </>
       )}
 
@@ -393,6 +439,17 @@ function LockFields({
               tokens={NOTIFY_TOKENS}
               tokenValues={{ "{user}": "<@0>", "{channel}": "#general" }}
             />
+            <div className="pt-4">
+              <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Remove the public notice after</label>
+              <div className="flex flex-wrap gap-1.5">
+                {LOCK_NOTICE_SECONDS.map((s) => (
+                  <Chip key={s} on={(value.noticeSeconds ?? 0) === s} onClick={() => onChange({ noticeSeconds: s })}>
+                    {s === 0 ? "Keep it" : `${s} seconds`}
+                  </Chip>
+                ))}
+              </div>
+              <p className="text-xs text-slate-600 mt-1">The notice also goes as soon as they tap the button.</p>
+            </div>
           </div>
         )}
       </div>
@@ -443,6 +500,9 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
       requiredPrefixes: row.requiredPrefixes,
       bannedWords: row.bannedWords,
       textRule: row.textRule ?? null,
+      noticeSeconds: row.noticeSeconds ?? 0,
+      useAutomod: row.useAutomod ?? false,
+      automodNote: row.automodNote ?? "",
       allowedUserIds: row.allowedUserIds,
       allowedRoleIds: row.allowedRoleIds,
       notifyEnabled: row.notifyEnabled,
@@ -555,6 +615,7 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
                             r.requiredPrefixes.length > 0 && `prefix required`,
                             r.bannedWords.length > 0 && `${r.bannedWords.length} banned word(s)`,
                             r.textRule && lockTextSummary(r.textRule),
+                            r.useAutomod && (r.automodError ? "AutoMod off (see Edit)" : "AutoMod block"),
                           ]
                             .filter(Boolean)
                             .join(" · ") || "no restrictions"}
@@ -583,6 +644,7 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
                       channelLabel={channelLabel}
                       channelLocked
                       ownKey={r.id}
+                      automodError={r.automodError}
                       value={form}
                       onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
                     />

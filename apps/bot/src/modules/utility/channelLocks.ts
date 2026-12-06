@@ -96,7 +96,9 @@ export async function execute(message: Message) {
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`channellockreveal:${lock.id}:${message.author.id}`).setLabel("Why was this removed?").setStyle(ButtonStyle.Secondary)
   );
-  await message.channel.send({ content: `${message.author}, your message was removed.`, components: [row] }).catch(() => null);
+  const notice = await message.channel.send({ content: `${message.author}, your message was removed.`, components: [row] }).catch(() => null);
+  // "Remove the public notice after": the channel cleans itself up.
+  if (notice && lock.noticeSeconds > 0) setTimeout(() => void notice.delete().catch(() => null), lock.noticeSeconds * 1000);
 }
 
 // The "Why was this removed?" button — only the member the notice is about
@@ -119,7 +121,14 @@ export async function handleChannelLockReveal(interaction: ButtonInteraction, lo
   if (saved) {
     const payload = await buildSavedEmbedPayload(lock.guildId, saved, { "{user}": `<@${authorId}>`, "{channel}": `<#${interaction.channelId}>` });
     await interaction.reply({ ...payload, content: payload.content || undefined, ephemeral: true });
+    await clearNotice(interaction, lock.noticeSeconds);
     return;
   }
   await interaction.reply({ content: buildNoticeText(lock.notifyContent, `<@${authorId}>`, interaction.channelId), ephemeral: true });
+  await clearNotice(interaction, lock.noticeSeconds);
+}
+
+// Once the member has read why, a self-removing notice goes straight away.
+async function clearNotice(interaction: ButtonInteraction, noticeSeconds: number) {
+  if (noticeSeconds > 0) await interaction.message.delete().catch(() => null);
 }

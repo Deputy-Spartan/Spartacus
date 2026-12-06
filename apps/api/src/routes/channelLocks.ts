@@ -2,10 +2,32 @@ import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
-import { cleanLockTextRule } from "@spartacus/shared";
+import { LOCK_AUTOMOD_NOTE_MAX, LOCK_NOTICE_SECONDS, cleanLockTextRule } from "@spartacus/shared";
+import { getBotClient } from "../lib/botClient";
 
 // Prisma wants DbNull, not null, to clear a JSON column.
 const textRuleData = (v: unknown) => (cleanLockTextRule(v) as unknown as Prisma.InputJsonObject | null) ?? Prisma.DbNull;
+
+// How the member is told: auto-removing notice, or Discord AutoMod.
+function noticeData(b: Record<string, unknown>) {
+  const secs = Number(b.noticeSeconds);
+  return {
+    noticeSeconds: (LOCK_NOTICE_SECONDS as readonly number[]).includes(secs) ? secs : 0,
+    useAutomod: b.useAutomod === true,
+    automodNote: typeof b.automodNote === "string" ? b.automodNote.trim().slice(0, LOCK_AUTOMOD_NOTE_MAX) : "",
+  };
+}
+
+// After a save, the bot makes, updates or removes the AutoMod rule. The row
+// that comes back carries automodError when AutoMod could not be used.
+async function afterSave(id: string) {
+  const client = getBotClient();
+  if (client) {
+    const { syncLockAutomod } = await import("@spartacus/bot");
+    await syncLockAutomod(client, id).catch(() => null);
+  }
+  return prisma.channelLock.findUnique({ where: { id } });
+}
 
 const router = Router();
 
@@ -62,6 +84,7 @@ router.post("/guilds/:guildId/channel-locks", requireAuth, requireGuildPermissio
     requiredPrefixes: sanitizeStringList(requiredPrefixes),
     bannedWords: sanitizeStringList(bannedWords),
     textRule: textRuleData(textRule),
+    ...noticeData(req.body ?? {}),
     allowedUserIds: sanitizeStringList(allowedUserIds),
     allowedRoleIds: sanitizeStringList(allowedRoleIds),
     notifyEnabled: Boolean(notifyEnabled),
@@ -74,7 +97,7 @@ router.post("/guilds/:guildId/channel-locks", requireAuth, requireGuildPermissio
     create: data,
     update: data,
   });
-  res.status(201).json(row);
+  res.status(201).json(await afterSave(row.id));
 });
 
 router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermission, async (req, res) => {
@@ -111,6 +134,7 @@ router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermis
       requiredPrefixes: sanitizeStringList(requiredPrefixes),
       bannedWords: sanitizeStringList(bannedWords),
       textRule: textRuleData(textRule),
+      ...noticeData(req.body ?? {}),
       allowedUserIds: sanitizeStringList(allowedUserIds),
       allowedRoleIds: sanitizeStringList(allowedRoleIds),
       notifyEnabled: Boolean(notifyEnabled),
@@ -118,7 +142,7 @@ router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermis
       savedEmbedId: typeof savedEmbedId === "string" && savedEmbedId ? savedEmbedId : null,
     },
   });
-  res.json(row);
+  res.json(await afterSave(row.id));
 });
 
 router.delete("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermission, async (req, res) => {
@@ -127,6 +151,11 @@ router.delete("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPer
     return res.status(404).json({ error: "Channel lock not found" });
   }
 
+  const client = getBotClient();
+  if (client && existing.automodRuleId) {
+    const { removeLockAutomod } = await import("@spartacus/bot");
+    await removeLockAutomod(client, existing.guildId, existing.automodRuleId);
+  }
   await prisma.channelLock.delete({ where: { id: req.params.id } });
   res.status(204).send();
 });

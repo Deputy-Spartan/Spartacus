@@ -86,6 +86,33 @@ export function lockTextProblem(rule: LockTextRule, text: string): string | null
   return null;
 }
 
+// ---- How the member is told ----
+// "notice": the bot deletes the message and posts a public "your message was
+// removed" with a button that shows the hidden message (removed after
+// noticeSeconds, or once tapped). "automod": Discord's AutoMod blocks the
+// message before anyone sees it and shows only the sender a short note.
+export const LOCK_NOTICE_SECONDS = [0, 5, 10, 30] as const; // 0 = keep it
+export const LOCK_AUTOMOD_NOTE_MAX = 150;
+export const LOCK_AUTOMOD_NOTE_DEFAULT = "That message isn't allowed in this channel.";
+
+/**
+ * The AutoMod regex patterns that catch a message breaking the rule (Discord
+ * blocks a message when any pattern is found in it). null when AutoMod can't
+ * express the rule (exact match), so the bot's own notice is used instead.
+ * Image-only messages have no text and never match.
+ */
+export function lockTextAutomodPatterns(rule: LockTextRule): string[] | null {
+  if (rule.mode === "exact") return null;
+  const allowed = { numbers: "0-9", letters: "\\p{L}", both: "\\p{L}0-9" }[rule.mode];
+  // Any character outside the allowed set (a space too, unless spaces are on).
+  const out = [`[^${allowed}${rule.spaces ? "\\s" : ""}]`];
+  const tooShort = (n: number) => (n > 1 ? `^\\s*(\\S\\s*){1,${n - 1}}$` : null);
+  const tooLong = (n: number) => `(\\S\\s*){${n + 1}}`;
+  if (rule.length === "exact") out.push(...[tooShort(rule.n), tooLong(rule.n)].filter((p): p is string => !!p));
+  if (rule.length === "between") out.push(...[tooShort(rule.min), tooLong(rule.max)].filter((p): p is string => !!p));
+  return out;
+}
+
 /** A short line for the locks list, like "numbers only, exactly 4". */
 export function lockTextSummary(rule: LockTextRule): string {
   if (rule.mode === "exact") return `exact match (${rule.list.length})`;

@@ -4,6 +4,7 @@ import { MODULE_KEYS, MODULE_TIER, moduleFeature, type ModuleKey } from "@sparta
 import { lockedMessage } from "../middleware/planGate";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
+import { getBotClient } from "../lib/botClient";
 
 const router = Router();
 
@@ -46,6 +47,12 @@ router.patch(
       create: { guildId, key: key as any, enabled, config: config ?? undefined },
       update: { enabled, ...(config !== undefined ? { config } : {}) },
     });
+
+    // Channel Lock AutoMod rules follow the module switch.
+    if (key === "CHANNEL_LOCKS") {
+      const client = getBotClient();
+      if (client) void import("@spartacus/bot").then((m) => m.syncGuildLockAutomod(client, guildId)).catch(() => null);
+    }
 
     res.json(updated);
   }

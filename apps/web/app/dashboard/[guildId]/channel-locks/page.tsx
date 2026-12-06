@@ -197,13 +197,18 @@ function AutomodChoice({ lock, error, onChange }: { lock: ChannelLockInput; erro
       {exact && <p className="text-xs text-slate-500">AutoMod can&apos;t do Exact match, so the bot notice is used.</p>}
       {on && (
         <div>
-          <label className="text-xs text-slate-500 block mb-1" htmlFor="lock-automod-note">Note only they see (plain text)</label>
+          <label className="text-xs text-slate-500 block mb-1" htmlFor="lock-automod-note">Note only they see (plain text, {"{channel}"} becomes the channel name)</label>
           <input id="lock-automod-note" className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm" maxLength={LOCK_AUTOMOD_NOTE_MAX} value={note} placeholder={LOCK_AUTOMOD_NOTE_DEFAULT} onChange={(e) => onChange({ automodNote: e.target.value })} />
           <p className="text-xs text-slate-600 mt-1 flex justify-between gap-3">
             <span>Discord shows it as &quot;Message blocked&quot; under their message. Images, links and files still use the bot notice.</span>
             <span className="shrink-0">{note.length} / {LOCK_AUTOMOD_NOTE_MAX}</span>
           </p>
         </div>
+      )}
+      {on && (
+        <p className="text-xs text-slate-500">
+          Discord never applies AutoMod to the owner or anyone with Administrator or Manage Server. Their messages are removed by Spartacus instead, with a notice that shows this note and goes after 10 seconds. Test AutoMod with a normal member account.
+        </p>
       )}
       {on && error && <p className="text-xs text-amber-300">⚠ {error}</p>}
     </div>

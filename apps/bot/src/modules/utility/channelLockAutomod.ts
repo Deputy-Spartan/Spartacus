@@ -8,7 +8,7 @@ import {
   type GuildBasedChannel,
   type NonThreadGuildBasedChannel,
 } from "discord.js";
-import { LOCK_AUTOMOD_NOTE_DEFAULT, LOCK_AUTOMOD_NOTE_MAX, cleanLockTextRule, lockTextAutomodPatterns } from "@spartacus/shared";
+import { LOCK_AUTOMOD_NOTE_DEFAULT, cleanLockTextRule, fillAutomodNote, lockTextAutomodPatterns } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
@@ -22,6 +22,8 @@ import { withLock } from "../../lib/lock";
 // falls back to the bot's own notice and automodError says why.
 
 const MAX_EXEMPT = 50;
+
+
 
 /** Everything the rule must skip so it only acts in `channelId`, or null when that's over Discord's limit. */
 function exemptFor(guild: Guild, channelId: string): string[] | null {
@@ -77,7 +79,7 @@ export async function syncLockAutomod(client: Client, lockId: string): Promise<s
       eventType: AutoModerationRuleEventType.MessageSend,
       triggerType: AutoModerationRuleTriggerType.Keyword,
       triggerMetadata: { regexPatterns: patterns! },
-      actions: [{ type: AutoModerationActionType.BlockMessage, metadata: { customMessage: (lock.automodNote || LOCK_AUTOMOD_NOTE_DEFAULT).slice(0, LOCK_AUTOMOD_NOTE_MAX) } }],
+      actions: [{ type: AutoModerationActionType.BlockMessage, metadata: { customMessage: fillAutomodNote(lock.automodNote || LOCK_AUTOMOD_NOTE_DEFAULT, channel?.name ?? "this channel") } }],
       enabled: await isModuleEnabled(lock.guildId, "CHANNEL_LOCKS"),
       exemptChannels: exempt!,
       reason: "Channel Lock text rule",

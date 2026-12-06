@@ -119,3 +119,13 @@ export function lockTextSummary(rule: LockTextRule): string {
   const len = rule.length === "any" ? "" : rule.length === "exact" ? `, exactly ${rule.n}` : `, ${rule.min}-${rule.max} long`;
   return `${WHAT[rule.mode]} only${len}`;
 }
+
+/** AutoMod notes are plain text: {channel} becomes "#name", and {user} is dropped (the note only goes to them). */
+export function fillAutomodNote(note: string, channelName: string): string {
+  const text = note
+    .replace(/\{channel\}/g, `#${channelName}`)
+    .replace(/^\s*\{user\}\s*[,:!-]?\s*/i, "")
+    .replace(/\{user\}/g, "you")
+    .trim();
+  return (text ? text[0].toUpperCase() + text.slice(1) : LOCK_AUTOMOD_NOTE_DEFAULT).slice(0, LOCK_AUTOMOD_NOTE_MAX);
+}

@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
-import { cleanLockTextRule, lockTextProblem } from "@spartacus/shared";
+import { LOCK_AUTOMOD_NOTE_DEFAULT, cleanLockTextRule, fillAutomodNote, lockTextProblem } from "@spartacus/shared";
 
 export const name = Events.MessageCreate;
 
@@ -51,11 +51,8 @@ function shouldDelete(message: Message, lock: {
   if (hasLink && !lock.allowLinks) return true;
 
   // Text rules: numbers / letters / both (with a length) or an exact match.
-
   const textRule = cleanLockTextRule(lock.textRule);
-
   if (textRule && hasText && lockTextProblem(textRule, content)) return true;
-
 
   if (hasText) {
     const prefixes = Array.isArray(lock.requiredPrefixes) ? (lock.requiredPrefixes as string[]) : [];
@@ -87,7 +84,13 @@ export async function execute(message: Message) {
   if (!shouldDelete(message, lock)) return;
 
   await message.delete().catch(() => null);
-  if (!lock.notifyEnabled || !isSendableChannel(message.channel)) return;
+  // AutoMod never applies to the owner or anyone with Administrator / Manage
+  // Server (and is off when it couldn't be set up), so the bot catches their
+  // message instead. With AutoMod picked, the member is always told why, even
+  // with "Notify on delete" off, using the AutoMod note.
+  const textRule = cleanLockTextRule(lock.textRule);
+  const automodCatch = lock.useAutomod && !!textRule && lockTextProblem(textRule, message.content) !== null;
+  if (!(lock.notifyEnabled || automodCatch) || !isSendableChannel(message.channel)) return;
 
   // A plain deleted message carries no interaction, and Discord's ephemeral
   // flag only ever attaches to a reply to one — so this button click is
@@ -98,7 +101,13 @@ export async function execute(message: Message) {
   );
   const notice = await message.channel.send({ content: `${message.author}, your message was removed.`, components: [row] }).catch(() => null);
   // "Remove the public notice after": the channel cleans itself up.
-  if (notice && lock.noticeSeconds > 0) setTimeout(() => void notice.delete().catch(() => null), lock.noticeSeconds * 1000);
+  const seconds = noticeSecondsFor(lock);
+  if (notice && seconds > 0) setTimeout(() => void notice.delete().catch(() => null), seconds * 1000);
+}
+
+// The AutoMod stand-in notice (notify off) always cleans itself up after 10 seconds.
+function noticeSecondsFor(lock: { noticeSeconds: number; notifyEnabled: boolean }) {
+  return lock.noticeSeconds || (lock.notifyEnabled ? 0 : 10);
 }
 
 // The "Why was this removed?" button — only the member the notice is about
@@ -113,6 +122,14 @@ export async function handleChannelLockReveal(interaction: ButtonInteraction, lo
   const lock = await prisma.channelLock.findUnique({ where: { id: lockId } });
   if (!lock) {
     await interaction.reply({ content: "This channel lock no longer exists.", ephemeral: true });
+    return;
+  }
+
+  // With "Notify on delete" off, this notice only exists for AutoMod: show its note.
+  if (!lock.notifyEnabled && lock.useAutomod) {
+    const name = interaction.channel && "name" in interaction.channel ? String(interaction.channel.name) : "this channel";
+    await interaction.reply({ content: fillAutomodNote(lock.automodNote || LOCK_AUTOMOD_NOTE_DEFAULT, name), ephemeral: true });
+    await clearNotice(interaction, noticeSecondsFor(lock));
     return;
   }
 

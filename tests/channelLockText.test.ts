@@ -78,3 +78,10 @@ test("image-only messages (no text) are never blocked by AutoMod", () => {
 test("AutoMod can't do exact match", () => {
   assert.equal(lockTextAutomodPatterns(rule({ mode: "exact", list: ["GG"] })), null);
 });
+
+import { fillAutomodNote } from "../packages/shared/channelLockText";
+test("AutoMod notes fill {channel} and drop {user}", () => {
+  assert.equal(fillAutomodNote("{user}, only Rob Run UID's allowed in {channel}.", "uid"), "Only Rob Run UID's allowed in #uid.");
+  assert.equal(fillAutomodNote("Numbers only here, {user}.", "uid"), "Numbers only here, you.");
+  assert.equal(fillAutomodNote("{user}", "uid"), "That message isn't allowed in this channel.");
+});

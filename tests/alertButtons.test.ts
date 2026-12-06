@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALERT_ROW_PRESETS, alertRowsFromConfig, alertRowsMissing, cleanAlertEmoji, cleanRaidAlerts, legacyAlertIndex } from "../packages/shared/raidAlerts";
+import { ALERT_PRESETS_MAX, ALERT_ROW_PRESETS, alertRowsFromConfig, alertRowsMissing, cleanAlertEmoji, cleanRaidAlerts, legacyAlertIndex } from "../packages/shared/raidAlerts";
 
 const ROLE = "123456789012345678";
 const CHAN = "223456789012345678";
@@ -46,4 +46,18 @@ test("there are 10 ready rows and each says what it still needs", () => {
   assert.equal(ALERT_ROW_PRESETS.length, 10);
   const s = cleanRaidAlerts({ rows: [{ ...ALERT_ROW_PRESETS[0], roleId: ROLE, alertChannelId: CHAN }, { ...ALERT_ROW_PRESETS[1] }] });
   assert.deepEqual(alertRowsMissing(s.rows), ["Pick the role to ping for Sale Run", "Pick the alerts channel for Sale Run"]);
+});
+
+test("presets start as the 10 defaults, and the server's own list is kept as saved", () => {
+  assert.deepEqual(cleanRaidAlerts({}).presets.map((p) => p.name), ALERT_ROW_PRESETS.map((p) => p.name));
+  assert.deepEqual(cleanRaidAlerts({ presets: null }).presets.length, 10);
+  // Deleting them all is allowed.
+  assert.deepEqual(cleanRaidAlerts({ presets: [] }).presets, []);
+  const mine = cleanRaidAlerts({ presets: [{ ...ALERT_ROW_PRESETS[1], name: "Big Sale", buttons: ["Dome"], roleId: ROLE }] }).presets;
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].name, "Big Sale");
+  assert.deepEqual(mine[0].buttons, ["Dome"]);
+  assert.equal(mine[0].roleId, ROLE);
+  const lots = Array.from({ length: 30 }, (_, i) => ({ name: `P${i}` }));
+  assert.equal(cleanRaidAlerts({ presets: lots }).presets.length, ALERT_PRESETS_MAX);
 });

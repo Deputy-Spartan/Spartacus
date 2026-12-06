@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ALERT_PRESETS_MAX,
   ALERT_ROWS_MAX,
   ALERT_ROW_ANSWERS_MAX,
   ALERT_ROW_BUTTONS_MAX,
   ALERT_ROW_PRESETS,
   RAID_ALERT_COLORS,
   alertRowsMissing,
+  defaultAlertPresets,
   rowFromPreset,
   type AlertButtonRow,
   type RaidAlertColor,
@@ -44,6 +46,8 @@ const COOLDOWNS: Array<[number, string]> = [
   [600, "10 min"],
   [1800, "30 min"],
 ];
+// What the posted panel depends on. Presets only matter on the dashboard.
+const panelShape = (x: RaidAlertSettings) => JSON.stringify({ ...x, presets: null });
 const coolText = (s: number) => COOLDOWNS.find(([v]) => v === s)?.[1] ?? "None";
 
 function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
@@ -93,6 +97,8 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const [step, setStep] = useState(0);
   const [sel, setSel] = useState(0); // the row being edited
   const [picking, setPicking] = useState(false); // the "add a row" picker
+  const [editPreset, setEditPreset] = useState<number | null>(null); // the preset being edited
+  const [note, setNote] = useState<string | null>(null);
   const [peek, setPeek] = useState<[number, number]>([0, 0]); // the button whose alert is previewed
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -109,7 +115,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
         setD(v.settings);
         setUseSaved(!!v.settings.savedEmbedId);
         setPressRole(!!v.settings.pressRoleId);
-        if (v.posted) postedAs.current = JSON.stringify(v.settings);
+        if (v.posted) postedAs.current = panelShape(v.settings);
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load."));
     api.getEmbedCreatorPresets(guildId).then(setPresets).catch(() => null);
@@ -127,7 +133,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const r = d.rows[si];
   const saved = useSaved ? presets.find((p) => p.id === d.savedEmbedId) : undefined;
   const posted = !!postedAs.current;
-  const dirty = posted && postedAs.current !== JSON.stringify(d);
+  const dirty = posted && postedAs.current !== panelShape(d);
   const missing = [!on && "Turn it on", !d.panelChannelId && "Pick the panel channel", ...alertRowsMissing(d.rows), useSaved && !d.savedEmbedId && "Pick a saved embed"].filter(Boolean) as string[];
 
   async function post() {
@@ -139,7 +145,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
       setView(v);
       if (v.panelError) setResult({ ok: false, text: v.panelError });
       else {
-        postedAs.current = JSON.stringify(d);
+        postedAs.current = panelShape(d!);
         setResult({ ok: true, text: posted ? "✓ Panel updated in Discord." : "✓ Panel posted. Go tap a button to try it." });
       }
     } catch (e) {
@@ -150,10 +156,33 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   }
 
   function addRow(n: number) {
-    if (d!.rows.length >= ALERT_ROWS_MAX) return;
-    set({ rows: [...d!.rows, rowFromPreset(ALERT_ROW_PRESETS[n])] });
+    const p = d!.presets[n];
+    if (d!.rows.length >= ALERT_ROWS_MAX || !p) return;
+    set({ rows: [...d!.rows, { ...p, buttons: [...p.buttons], answers: [...p.answers] }] });
     setSel(d!.rows.length);
     setPicking(false);
+  }
+  function newPreset() {
+    if (d!.presets.length >= ALERT_PRESETS_MAX) return;
+    set({ presets: [...d!.presets, { ...rowFromPreset(ALERT_ROW_PRESETS[ALERT_ROW_PRESETS.length - 1]), name: "New preset" }] });
+    setEditPreset(d!.presets.length);
+  }
+  function deletePreset(n: number) {
+    set({ presets: d!.presets.filter((_, j) => j !== n) });
+    setEditPreset(null);
+  }
+  function resetPresets() {
+    // Puts back any of the 10 starting presets that were deleted, and keeps your own.
+    const have = new Set(d!.presets.map((p) => p.name.toLowerCase()));
+    const back = defaultAlertPresets().filter((p) => !have.has(p.name.toLowerCase()));
+    set({ presets: [...d!.presets, ...back].slice(0, ALERT_PRESETS_MAX) });
+  }
+  function saveAsPreset() {
+    const copy = { ...r, name: r.name.trim() || "Preset", buttons: [...r.buttons], answers: [...r.answers] };
+    const at = d!.presets.findIndex((p) => p.name.toLowerCase() === copy.name.toLowerCase());
+    if (at >= 0) set({ presets: d!.presets.map((p, j) => (j === at ? copy : p)) });
+    else if (d!.presets.length < ALERT_PRESETS_MAX) set({ presets: [...d!.presets, copy] });
+    setNote(at >= 0 ? `Preset "${copy.name}" updated.` : `Saved as preset "${copy.name}".`);
   }
   function moveRow(dir: -1 | 1) {
     const j = si + dir;
@@ -248,51 +277,69 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const rowTabs = (
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Button rows">
       {d.rows.map((row, i) => (
-        <button key={i} type="button" role="tab" aria-selected={i === si} onClick={() => (setSel(i), setPicking(false))} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${i === si && !picking ? "border-white/60 bg-white/5" : "border-white/10 text-slate-300 hover:border-white/25"}`}>
+        <button key={i} type="button" role="tab" aria-selected={i === si} onClick={() => (setSel(i), setPicking(false), setEditPreset(null), setNote(null))} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${i === si && !picking && editPreset === null ? "border-white/60 bg-white/5" : "border-white/10 text-slate-300 hover:border-white/25"}`}>
           <span className="w-3 h-3 rounded-full" style={{ background: BUTTON_HEX[row.color] }} />
           {row.emoji} {row.name}
           {alertRowsMissing([row]).length > 0 && <span className="text-rose-400" title="Needs a role or channel">•</span>}
         </button>
       ))}
-      {d.rows.length < ALERT_ROWS_MAX && (
-        <button type="button" aria-pressed={picking} onClick={() => setPicking((v) => !v)} className={`rounded-lg border border-dashed px-3 py-2 text-sm font-semibold ${picking ? "border-neon-blue text-neon-blue" : "border-white/20 text-slate-400 hover:border-white/40"}`}>
-          + Add a row
+      <button type="button" aria-pressed={picking} onClick={() => (setPicking((v) => !v), setEditPreset(null), setNote(null))} className={`rounded-lg border border-dashed px-3 py-2 text-sm font-semibold ${picking ? "border-neon-blue text-neon-blue" : "border-white/20 text-slate-400 hover:border-white/40"}`}>
+          {d.rows.length < ALERT_ROWS_MAX ? "+ Add a row" : "Presets"}
         </button>
-      )}
     </div>
   );
 
   const presetPicker = (
-    <div>
-      <p className="text-sm text-slate-400 mb-2">Pick a starting point. You can change everything after.</p>
+    <div className="grid gap-3">
+      <p className="text-sm text-slate-400">Tap a preset to add it as a row. Edit or delete presets to make the list yours.</p>
+      {d.presets.length === 0 && <p className="rounded-lg border border-dashed border-white/15 p-3 text-sm text-slate-400">No presets. Make a new one, or bring back the 10 starting ones.</p>}
       <div className="grid gap-2 sm:grid-cols-2">
-        {ALERT_ROW_PRESETS.map((p, n) => (
-          <button key={p.name} type="button" onClick={() => addRow(n)} className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-base-950 px-3 py-2.5 text-left hover:border-white/30">
-            <span className="w-3 h-3 shrink-0 rounded-full" style={{ background: BUTTON_HEX[p.color] }} />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold">
-                {p.emoji} {p.name}
+        {d.presets.map((p, n) => (
+          <div key={n} className="flex items-stretch rounded-lg border border-white/10 bg-base-950 hover:border-white/30">
+            <button type="button" disabled={d.rows.length >= ALERT_ROWS_MAX} onClick={() => addRow(n)} title="Add as a row" className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left disabled:opacity-40">
+              <span className="w-3 h-3 shrink-0 rounded-full" style={{ background: BUTTON_HEX[p.color] }} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">
+                  {p.emoji} {p.name}
+                </span>
+                <span className="block truncate text-xs text-slate-500">{p.buttons.join(", ")}</span>
               </span>
-              <span className="block truncate text-xs text-slate-500">{p.buttons.join(", ")}</span>
-            </span>
-          </button>
+            </button>
+            <button type="button" aria-label={`Edit ${p.name}`} onClick={() => setEditPreset(n)} className="shrink-0 px-2.5 text-xs font-semibold text-neon-blue hover:underline">
+              Edit
+            </button>
+            <button type="button" aria-label={`Delete ${p.name}`} onClick={() => deletePreset(n)} className="shrink-0 px-2.5 text-slate-500 hover:text-rose-400">
+              ✕
+            </button>
+          </div>
         ))}
       </div>
+      <div className="flex flex-wrap gap-2">
+        {d.presets.length < ALERT_PRESETS_MAX && (
+          <button type="button" onClick={newPreset} className="rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold hover:border-white/40">
+            + New preset
+          </button>
+        )}
+        <button type="button" onClick={resetPresets} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-400 hover:border-white/30">
+          Bring back the 10 starting presets
+        </button>
+      </div>
+      {d.rows.length >= ALERT_ROWS_MAX && <p className="text-xs text-slate-500">The panel is full ({ALERT_ROWS_MAX} rows). Delete a row to add another.</p>}
     </div>
   );
-
-  const rowEditor = r && (
+  // One editor for both a row and a preset. "extra" holds the buttons at the bottom.
+  const editorFor = (r: AlertButtonRow, ch: (p: Partial<AlertButtonRow>) => void, extra: React.ReactNode) => (
     <div className="grid gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className={label}>Row name</label>
-          <input className={field} value={r.name} maxLength={40} onChange={(e) => setRow(si, { name: e.target.value })} />
+          <input className={field} value={r.name} maxLength={40} onChange={(e) => ch({ name: e.target.value })} />
         </div>
         <div>
           <span className={label}>Button color</span>
           <div className="flex flex-wrap gap-2">
             {RAID_ALERT_COLORS.map((c) => (
-              <button key={c} type="button" aria-label={`${c} buttons`} aria-pressed={r.color === c} onClick={() => setRow(si, { color: c })} className={`w-9 h-9 rounded-lg border-2 ${r.color === c ? "border-white" : "border-transparent"} ring-1 ring-black/30`} style={{ background: BUTTON_HEX[c] }} />
+              <button key={c} type="button" aria-label={`${c} buttons`} aria-pressed={r.color === c} onClick={() => ch({ color: c })} className={`w-9 h-9 rounded-lg border-2 ${r.color === c ? "border-white" : "border-transparent"} ring-1 ring-black/30`} style={{ background: BUTTON_HEX[c] }} />
             ))}
           </div>
         </div>
@@ -301,7 +348,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
         <span className={label}>Emoji on the buttons</span>
         <div className="flex flex-wrap gap-1.5">
           {EMOJIS.map((e) => (
-            <button key={e || "none"} type="button" aria-pressed={r.emoji === e} onClick={() => setRow(si, { emoji: e })} className={`h-9 min-w-9 rounded-lg border px-2 text-base ${r.emoji === e ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"}`}>
+            <button key={e || "none"} type="button" aria-pressed={r.emoji === e} onClick={() => ch({ emoji: e })} className={`h-9 min-w-9 rounded-lg border px-2 text-base ${r.emoji === e ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"}`}>
               {e || <span className="text-xs text-slate-400">None</span>}
             </button>
           ))}
@@ -309,67 +356,94 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
       </div>
       <div>
         <span className={label}>{tap ? `Buttons (up to ${ALERT_ROW_BUTTONS_MAX})` : "Choices in the dropdown"}</span>
-        <WordList items={r.buttons} max={ALERT_ROW_BUTTONS_MAX} len={40} placeholder="Button name" onChange={(buttons) => setRow(si, { buttons })} />
+        <WordList items={r.buttons} max={ALERT_ROW_BUTTONS_MAX} len={40} placeholder="Button name" onChange={(buttons) => ch({ buttons })} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className={label}>Role to ping</label>
-          <RoleSelect guildId={guildId} value={r.roleId} onChange={(id) => setRow(si, { roleId: id || null })} placeholder="Pick a role, like @Defenders" />
+          <RoleSelect guildId={guildId} value={r.roleId} onChange={(id) => ch({ roleId: id || null })} placeholder="Pick a role, like @Defenders" />
         </div>
         <div>
           <label className={label}>Alerts channel</label>
-          <ChannelSelect guildId={guildId} value={r.alertChannelId} onChange={(id) => setRow(si, { alertChannelId: id || null })} placeholder="Pick a channel, like #raid-alerts" />
+          <ChannelSelect guildId={guildId} value={r.alertChannelId} onChange={(id) => ch({ alertChannelId: id || null })} placeholder="Pick a channel, like #raid-alerts" />
         </div>
       </div>
       <p className="-mt-2 text-xs text-slate-500">If the role can't be mentioned by everyone, Spartacus needs the Mention All Roles permission.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className={label}>Alert title</label>
-          <input className={field} value={r.title} maxLength={200} onChange={(e) => setRow(si, { title: e.target.value })} />
+          <input className={field} value={r.title} maxLength={200} onChange={(e) => ch({ title: e.target.value })} />
           <p className="mt-1 text-xs text-slate-500">{"{button}"} becomes the button they tapped.</p>
         </div>
         <div>
           <label className={label}>Label for what they tapped</label>
-          <input className={field} value={r.spotLabel} maxLength={40} placeholder="Base" onChange={(e) => setRow(si, { spotLabel: e.target.value })} />
+          <input className={field} value={r.spotLabel} maxLength={40} placeholder="Base" onChange={(e) => ch({ spotLabel: e.target.value })} />
         </div>
       </div>
-      {switchRow("❓ Ask a quick question", tap ? "After the tap, they pick an answer, like how many raiders." : "The form asks it, like how many raiders.", !!r.question, (v) => setRow(si, { question: v ? "How many" : "", answers: v ? (r.answers.length ? r.answers : ["1-2", "3-5", "6+"]) : r.answers }), (
+      {switchRow("❓ Ask a quick question", tap ? "After the tap, they pick an answer, like how many raiders." : "The form asks it, like how many raiders.", !!r.question, (v) => ch({ question: v ? "How many" : "", answers: v ? (r.answers.length ? r.answers : ["1-2", "3-5", "6+"]) : r.answers }), (
         <div className="grid gap-3">
-          <input className={field} value={r.question} maxLength={40} placeholder="Raiders" aria-label="Question" onChange={(e) => setRow(si, { question: e.target.value })} />
+          <input className={field} value={r.question} maxLength={40} placeholder="Raiders" aria-label="Question" onChange={(e) => ch({ question: e.target.value })} />
           <div>
             <span className={label}>Quick answers</span>
-            <WordList items={r.answers} max={ALERT_ROW_ANSWERS_MAX} len={20} placeholder="Answer" empty onChange={(answers) => setRow(si, { answers })} />
+            <WordList items={r.answers} max={ALERT_ROW_ANSWERS_MAX} len={20} placeholder="Answer" empty onChange={(answers) => ch({ answers })} />
           </div>
         </div>
       ))}
-      {switchRow("🛡️ Join button", "Others tap it so everyone sees who's coming.", r.onMyWay, (onMyWay) => setRow(si, { onMyWay }), (
-        <input className={field} value={r.joinLabel} maxLength={40} aria-label="Join button text" onChange={(e) => setRow(si, { joinLabel: e.target.value })} />
+      {switchRow("🛡️ Join button", "Others tap it so everyone sees who's coming.", r.onMyWay, (onMyWay) => ch({ onMyWay }), (
+        <input className={field} value={r.joinLabel} maxLength={40} aria-label="Join button text" onChange={(e) => ch({ joinLabel: e.target.value })} />
       ))}
       <div>
         <label className={label}>Finish button text</label>
-        <input className={field} value={r.doneLabel} maxLength={40} placeholder="Raid over" onChange={(e) => setRow(si, { doneLabel: e.target.value })} />
+        <input className={field} value={r.doneLabel} maxLength={40} placeholder="Raid over" onChange={(e) => ch({ doneLabel: e.target.value })} />
       </div>
-      {switchRow("↩️ Undo", "Whoever sent the alert can take it back for 15 seconds.", r.undo, (undo) => setRow(si, { undo }))}
+      {switchRow("↩️ Undo", "Whoever sent the alert can take it back for 15 seconds.", r.undo, (undo) => ch({ undo }))}
       <div>
         <span className={label}>Cooldown per button</span>
-        <Chips value={r.cooldownSeconds} options={COOLDOWNS} onChange={(cooldownSeconds) => setRow(si, { cooldownSeconds })} />
+        <Chips value={r.cooldownSeconds} options={COOLDOWNS} onChange={(cooldownSeconds) => ch({ cooldownSeconds })} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-        <div className="flex gap-2">
-          <button type="button" disabled={si === 0} onClick={() => moveRow(-1)} className="rounded-lg border border-white/10 px-3 py-2 text-sm disabled:opacity-30">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">{extra}</div>
+    </div>
+  );
+
+  const btn = "rounded-lg border border-white/10 px-3 py-2 text-sm disabled:opacity-30";
+  const rowEditor =
+    r &&
+    editorFor(
+      r,
+      (p) => setRow(si, p),
+      <>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={si === 0} onClick={() => moveRow(-1)} className={btn}>
             ↑ Move up
           </button>
-          <button type="button" disabled={si === d.rows.length - 1} onClick={() => moveRow(1)} className="rounded-lg border border-white/10 px-3 py-2 text-sm disabled:opacity-30">
+          <button type="button" disabled={si === d.rows.length - 1} onClick={() => moveRow(1)} className={btn}>
             ↓ Move down
+          </button>
+          <button type="button" disabled={d.presets.length >= ALERT_PRESETS_MAX && !d.presets.some((p) => p.name.toLowerCase() === r.name.trim().toLowerCase())} onClick={saveAsPreset} className={btn}>
+            💾 Save as preset
           </button>
         </div>
         <button type="button" disabled={d.rows.length < 2} onClick={deleteRow} className="rounded-lg border border-rose-500/30 px-3 py-2 text-sm text-rose-300 disabled:opacity-30">
           Delete row
         </button>
-      </div>
-    </div>
-  );
-
+        {note && <p className="w-full text-xs text-emerald-400">{note}</p>}
+      </>,
+    );
+  const ep = editPreset !== null ? d.presets[editPreset] : undefined;
+  const presetEditor =
+    ep &&
+    editorFor(
+      ep,
+      (p) => setD((x) => (x ? { ...x, presets: x.presets.map((q, j) => (j === editPreset ? { ...q, ...p } : q)) } : x)),
+      <>
+        <button type="button" onClick={() => setEditPreset(null)} className="rounded-lg bg-neon-blue/15 px-3 py-2 text-sm font-semibold text-neon-blue">
+          ✓ Done
+        </button>
+        <button type="button" onClick={() => deletePreset(editPreset!)} className="rounded-lg border border-rose-500/30 px-3 py-2 text-sm text-rose-300">
+          Delete preset
+        </button>
+      </>,
+    );
   // ---- Steps ----
   const summary: Array<[string, string, number]> = [
     ["🔌 Turned on", on ? `Yes · panel in ${d.panelChannelId ? "your channel" : "no channel yet"}` : "No", 0],
@@ -420,7 +494,18 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
       body: (
         <>
           {rowTabs}
-          {picking ? presetPicker : rowEditor}
+          {ep ? (
+            <>
+              <p className="text-sm text-slate-400">
+                Editing the preset <b className="text-slate-200">{ep.name}</b>. Changes only affect rows you add from it later.
+              </p>
+              {presetEditor}
+            </>
+          ) : picking ? (
+            presetPicker
+          ) : (
+            rowEditor
+          )}
         </>
       ),
     },

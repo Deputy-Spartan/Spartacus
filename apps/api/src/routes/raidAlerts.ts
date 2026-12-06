@@ -24,16 +24,17 @@ router.get(P, requireAuth, requireGuildPermission, async (req, res) => {
 router.put(P, requireAuth, requireGuildPermission, async (req, res) => {
   const guildId = req.params.guildId;
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const s = cleanRaidAlerts({ ...body, rows: Array.isArray(body.rows) ? body.rows : [] });
+  const s = cleanRaidAlerts({ ...body, rows: Array.isArray(body.rows) ? body.rows : [], presets: Array.isArray(body.presets) ? body.presets : undefined });
   const before = await prisma.raidAlertConfig.findUnique({ where: { guildId } });
   const moved = (before?.panelChannelId ?? null) !== s.panelChannelId;
   if (moved && before?.panelChannelId && before.panelMessageId) await deleteChannelMessage(before.panelChannelId, before.panelMessageId).catch(() => null);
-  const { rows, ...rest } = s;
+  const { rows, presets, ...rest } = s;
   // The old single-row columns follow row 1, so older readers still see a working setup.
   const first = rows[0];
   const data = {
     ...rest,
     groups: rows as unknown as object[],
+    presets: presets as unknown as object[],
     roleId: first.roleId,
     alertChannelId: first.alertChannelId,
     buttonColor: first.color,

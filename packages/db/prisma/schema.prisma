@@ -3813,6 +3813,7 @@ model RaidAlertConfig {
   onMyWay         Boolean @default(true)
   pressRoleId     String?
   groups          Json    @default("[]") // Alert Buttons rows; empty = old single raid row above
+  presets         Json? // the server's own row presets; null = the 10 defaults
 }
 
 model RaidAlert {

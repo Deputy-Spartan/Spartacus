@@ -6,6 +6,7 @@
 export const ALERT_ROWS_MAX = 5; // Discord fits 5 rows of buttons in one message
 export const ALERT_ROW_BUTTONS_MAX = 5; // and 5 buttons in a row
 export const ALERT_ROW_ANSWERS_MAX = 4; // quick answers (plus Undo) fit one row
+export const ALERT_PRESETS_MAX = 20; // saved starting points per server
 export const RAID_ALERT_COOLDOWNS = [0, 30, 60, 300, 600, 1800] as const;
 export const RAID_ALERT_COLORS = ["red", "green", "blue", "grey"] as const;
 export type RaidAlertColor = (typeof RAID_ALERT_COLORS)[number];
@@ -39,12 +40,14 @@ export interface RaidAlertSettings {
   savedEmbedId: string | null;
   pressRoleId: string | null; // null = everyone can press
   rows: AlertButtonRow[];
+  presets: AlertButtonRow[]; // the server's own "Add a row" choices
 }
 
 type Preset = Omit<AlertButtonRow, "roleId" | "alertChannelId" | "onMyWay" | "undo">;
 const preset = (name: string, emoji: string, color: RaidAlertColor, buttons: string[], title: string, spotLabel: string, question: string, answers: string[], joinLabel: string, doneLabel: string, cooldownSeconds: number): Preset => ({ name, emoji, color, buttons, title, spotLabel, question, answers, joinLabel, doneLabel, cooldownSeconds });
 
-// Starting points for "Add a row". Everything can be changed after.
+// The 10 starting points every server begins with. Each server can edit,
+// delete and add its own (saved in settings.presets).
 export const ALERT_ROW_PRESETS: Preset[] = [
   preset("Raid", "🚨", "red", ["Main Base", "North Outpost", "Farm Base"], "Raid on {button}!", "Base", "Raiders", [...RAID_ALERT_COUNTS], "On my way", "Raid over", 60),
   preset("Sale Run", "💰", "green", ["Outpost", "Bandit Camp", "Fishing Village"], "Sale run to {button}", "Going to", "Room for", ["1", "2", "3+"], "I'm in", "Run done", 300),
@@ -71,7 +74,10 @@ export const RAID_ALERT_DEFAULTS: RaidAlertSettings = {
   savedEmbedId: null,
   pressRoleId: null,
   rows: [rowFromPreset(ALERT_ROW_PRESETS[0])],
+  presets: ALERT_ROW_PRESETS.map(rowFromPreset),
 };
+
+export const defaultAlertPresets = () => ALERT_ROW_PRESETS.map(rowFromPreset);
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v) ? v : null);
 const text = (v: unknown, max: number, fallback: string) => {
@@ -151,6 +157,8 @@ export function cleanRaidAlerts(b: Record<string, unknown>): RaidAlertSettings {
     savedEmbedId: typeof b.savedEmbedId === "string" && b.savedEmbedId.length <= 40 && b.savedEmbedId ? b.savedEmbedId : null,
     pressRoleId: snowflake(b.pressRoleId),
     rows: Array.isArray(b.rows) ? cleanAlertRows(b.rows) : alertRowsFromConfig(b),
+    // Never saved = the 10 defaults. An empty list means they deleted them all.
+    presets: Array.isArray(b.presets) ? b.presets.slice(0, ALERT_PRESETS_MAX).map(cleanAlertRow) : defaultAlertPresets(),
   };
 }
 

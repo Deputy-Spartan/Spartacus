@@ -767,7 +767,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Then tap a quick answer (like 3-5 raiders), or ↩ Undo within 15 seconds if it was a mistake.",
       "Others tap the join button (like 🛡️ On my way) on the alert. Anyone taps ✅ the finish button when it's done.",
     ],
-    tips: ["Each row has its own cooldown, so the same button can't be spammed.", "Prefer a form? Switch the style to 📝 Ask first: one button per row that asks which one, a question and a note.", "Discord fits 5 rows of 5 buttons in one panel."],
+    tips: ["Need buttons in another channel? Tap + New panel at the top. Each panel has its own channel, rows and message.", "Make the + Add a row list yours: edit or delete presets, or save a row as a preset.", "Each row has its own cooldown, so the same button can't be spammed.", "Prefer a form? Switch the style to 📝 Ask first: one button per row that asks which one, a question and a note.", "Discord fits 5 rows of 5 buttons in one panel."],
   },
   "/timers": {
     title: "Timers",

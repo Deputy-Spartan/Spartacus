@@ -61,3 +61,8 @@ test("presets start as the 10 defaults, and the server's own list is kept as sav
   const lots = Array.from({ length: 30 }, (_, i) => ({ name: `P${i}` }));
   assert.equal(cleanRaidAlerts({ presets: lots }).presets.length, ALERT_PRESETS_MAX);
 });
+test("each panel has its own name, kept short and never blank", () => {
+  assert.equal(cleanRaidAlerts({ name: "  Trading   panel " }).name, "Trading panel");
+  assert.equal(cleanRaidAlerts({ name: "   " }).name, "Alert Buttons");
+  assert.equal(cleanRaidAlerts({ name: "x".repeat(100) }).name.length, 60);
+});

@@ -3794,9 +3794,12 @@ model DailyPostHistory {
   @@index([guildId, kind, postedAt])
 }
 // ---- Raid Alerts: base buttons that ping defenders ----
+// One row per panel; a server can have several (Alert Buttons).
 model RaidAlertConfig {
   id              String  @id @default(cuid())
-  guildId         String  @unique
+  guildId         String
+  name            String  @default("Alert Buttons")
+  createdAt       DateTime @default(now())
   style           String  @default("tap") // tap | ask
   panelChannelId  String?
   panelMessageId  String?
@@ -3813,12 +3816,20 @@ model RaidAlertConfig {
   onMyWay         Boolean @default(true)
   pressRoleId     String?
   groups          Json    @default("[]") // Alert Buttons rows; empty = old single raid row above
-  presets         Json? // the server's own row presets; null = the 10 defaults
+
+  @@index([guildId])
+}
+
+// A server's own Alert Buttons row presets, shared by all its panels.
+model AlertButtonPresetList {
+  guildId String @id
+  presets Json
 }
 
 model RaidAlert {
   id         String   @id @default(cuid())
   guildId    String
+  panelId    String? // null = alerts from before there were several panels
   groupIndex Int      @default(0)
   base       String
   count      String?

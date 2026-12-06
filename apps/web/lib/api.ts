@@ -2267,6 +2267,8 @@ export interface TimersView {
 
 export interface RaidAlertsView {
   settings: import("@spartacus/shared").RaidAlertSettings;
+  panelId: string | null; // null = no panel saved yet
+  panels: Array<{ id: string; name: string; posted: boolean }>;
   posted: boolean;
   panelError: string | null;
   recent: number;
@@ -2401,14 +2403,16 @@ export const api = {
   removeTournamentEntry: (guildId: string, id: string, entryId: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}/entries/${entryId}/remove`, { method: "POST", body: "{}" }),
   deleteTournament: (guildId: string, id: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}`, { method: "DELETE" }),
   getPlayingNow: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`),
-  getRaidAlerts: (guildId: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts`),
+  getRaidAlerts: (guildId: string, panel?: string | null) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts${panel ? `?panel=${encodeURIComponent(panel)}` : ""}`),
+  createRaidAlertPanel: (guildId: string, name: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels`, { method: "POST", body: JSON.stringify({ name }) }),
+  deleteRaidAlertPanel: (guildId: string, panel: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels/${encodeURIComponent(panel)}`, { method: "DELETE" }),
   getTimers: (guildId: string) => request<TimersView>(`/guilds/${guildId}/timers`),
   postTimer: (guildId: string, t: import("@spartacus/shared").TimerInput) => request<TimersView>(`/guilds/${guildId}/timers`, { method: "POST", body: JSON.stringify(t) }),
   extendTimer: (guildId: string, id: string, minutes: number) => request<TimersView>(`/guilds/${guildId}/timers/${id}/extend`, { method: "POST", body: JSON.stringify({ minutes }) }),
   stopTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}/stop`, { method: "POST", body: "{}" }),
   removeTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}`, { method: "DELETE" }),
-  saveRaidAlerts: (guildId: string, s: import("@spartacus/shared").RaidAlertSettings) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts`, { method: "PUT", body: JSON.stringify(s) }),
-  postRaidAlertPanel: (guildId: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/post`, { method: "POST", body: "{}" }),
+  saveRaidAlerts: (guildId: string, s: import("@spartacus/shared").RaidAlertSettings, panel?: string | null) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts${panel ? `?panel=${encodeURIComponent(panel)}` : ""}`, { method: "PUT", body: JSON.stringify(s) }),
+  postRaidAlertPanel: (guildId: string, panel?: string | null) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/post${panel ? `?panel=${encodeURIComponent(panel)}` : ""}`, { method: "POST", body: "{}" }),
   savePlayingNow: (guildId: string, s: import("@spartacus/shared").PlayingNowSettings) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`, { method: "PUT", body: JSON.stringify(s) }),
   makePlayingNowRoles: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now/roles`, { method: "POST", body: "{}" }),
   getEconomyHub: (guildId: string) => request<EconomyHubView>(`/guilds/${guildId}/economy-hub`),

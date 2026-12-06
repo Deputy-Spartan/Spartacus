@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ALERT_PANELS_MAX,
   ALERT_PRESETS_MAX,
   ALERT_ROWS_MAX,
   ALERT_ROW_ANSWERS_MAX,
@@ -104,26 +105,46 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pid, setPid] = useState<string | null>(null); // the panel being edited (null = none saved yet)
+  const [loadKey, setLoadKey] = useState(0); // goes up when another panel is opened
+  const [confirmDelete, setConfirmDelete] = useState(false);
   // The settings as they were when the panel was last posted.
   const postedAs = useRef<string | null>(null);
+
+  // Shows a panel from the server.
+  function apply(v: RaidAlertsView) {
+    setView(v);
+    setD(v.settings);
+    setPid(v.panelId);
+    setUseSaved(!!v.settings.savedEmbedId);
+    setPressRole(!!v.settings.pressRoleId);
+    postedAs.current = v.posted ? panelShape(v.settings) : null;
+    setSel(0);
+    setPicking(false);
+    setEditPreset(null);
+    setPeek([0, 0]);
+    setResult(null);
+    setConfirmDelete(false);
+    setLoadKey((k) => k + 1);
+  }
 
   useEffect(() => {
     api
       .getRaidAlerts(guildId)
-      .then((v) => {
-        setView(v);
-        setD(v.settings);
-        setUseSaved(!!v.settings.savedEmbedId);
-        setPressRole(!!v.settings.pressRoleId);
-        if (v.posted) postedAs.current = panelShape(v.settings);
-      })
+      .then(apply)
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load."));
     api.getEmbedCreatorPresets(guildId).then(setPresets).catch(() => null);
   }, [guildId]);
 
-  const saveStatus = useAutoSave(d, async () => {
-    if (d) await api.saveRaidAlerts(guildId, d);
-  }, 900);
+  // Saves this panel. The first save makes the panel, so remember its id.
+  async function saveNow() {
+    if (!d) return;
+    const v = await api.saveRaidAlerts(guildId, d, pid);
+    if (!pid && v.panelId) setPid(v.panelId);
+    setView((old) => (old ? { ...old, panels: v.panels, panelId: v.panelId } : v));
+    return v;
+  }
+  const saveStatus = useAutoSave(d, saveNow, 900, String(loadKey));
 
   if (!view || !d) return <p className="text-slate-400">{error ?? "Loading…"}</p>;
   const set = (p: Partial<RaidAlertSettings>) => setD((x) => (x ? { ...x, ...p } : x));
@@ -140,8 +161,8 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
     setBusy(true);
     setResult(null);
     try {
-      await api.saveRaidAlerts(guildId, d!);
-      const v = await api.postRaidAlertPanel(guildId);
+      const s = await saveNow();
+      const v = await api.postRaidAlertPanel(guildId, s?.panelId ?? pid);
       setView(v);
       if (v.panelError) setResult({ ok: false, text: v.panelError });
       else {
@@ -150,6 +171,44 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
       }
     } catch (e) {
       setResult({ ok: false, text: e instanceof Error ? e.message : "Couldn't post." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Switching panels saves this one first, so nothing is lost or saved into the wrong one.
+  async function openPanel(id: string) {
+    if (id === pid || busy) return;
+    setBusy(true);
+    try {
+      await saveNow();
+      apply(await api.getRaidAlerts(guildId, id));
+    } catch (e) {
+      setResult({ ok: false, text: e instanceof Error ? e.message : "Couldn't open that panel." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function newPanel() {
+    setBusy(true);
+    try {
+      await saveNow();
+      apply(await api.createRaidAlertPanel(guildId, `Panel ${(view?.panels.length ?? 0) + 1}`));
+      setStep(0);
+    } catch (e) {
+      setResult({ ok: false, text: e instanceof Error ? e.message : "Couldn't make a panel." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function deletePanel() {
+    if (!pid) return;
+    setBusy(true);
+    try {
+      apply(await api.deleteRaidAlertPanel(guildId, pid));
+      setStep(0);
+    } catch (e) {
+      setResult({ ok: false, text: e instanceof Error ? e.message : "Couldn't delete the panel." });
     } finally {
       setBusy(false);
     }
@@ -468,6 +527,11 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
         <>
           {switchRow("🚨 Alert Buttons", "When it's off, the buttons stop working.", on, (v) => void setModuleEnabled(guildId, "RAID_ALERTS", v).catch(() => null))}
           <div>
+            <label className={label}>Panel name</label>
+            <input className={field} value={d.name} maxLength={60} placeholder="Like Raids or Trading" onChange={(e) => set({ name: e.target.value })} />
+            <p className="mt-1 text-xs text-slate-500">Only shown here, to tell your panels apart. Each panel has its own channel, rows and message.</p>
+          </div>
+          <div>
             <label className={label}>Panel channel</label>
             <ChannelSelect guildId={guildId} value={d.panelChannelId} onChange={(id) => set({ panelChannelId: id || null })} placeholder="Pick a channel, like #clan-panel" />
           </div>
@@ -483,6 +547,25 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
             />
             <p className="mt-1.5 text-xs text-slate-500">{tap ? "Fastest. Every choice is its own button, and a tap pings right away." : "One button per row. It asks which one, the question and a note, then pings."}</p>
           </div>
+          {pid && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+              {confirmDelete ? (
+                <>
+                  <span className="text-sm text-rose-300">Delete {d.name} and its message in Discord?</span>
+                  <button type="button" disabled={busy} onClick={() => void deletePanel()} className="rounded-lg bg-rose-500/20 px-3 py-2 text-sm font-semibold text-rose-200 disabled:opacity-50">
+                    Yes, delete
+                  </button>
+                  <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-white/10 px-3 py-2 text-sm">
+                    Keep it
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-lg border border-rose-500/30 px-3 py-2 text-sm text-rose-300">
+                  Delete this panel
+                </button>
+              )}
+            </div>
+          )}
         </>
       ),
     },
@@ -627,6 +710,23 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   return (
     <div>
       <ModuleHeader guildId={guildId} moduleKey="RAID_ALERTS" title="Alert Buttons" description="Rows of buttons in one Discord panel, like Raid and Sale Run. One tap pings that row's role." />
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="Panels">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Panels</span>
+        {(view.panels.length ? view.panels : [{ id: "", name: d.name, posted: false }]).map((p) => {
+          const current = p.id === (pid ?? "");
+          return (
+            <button key={p.id || "new"} type="button" role="tab" aria-selected={current} disabled={busy} onClick={() => p.id && void openPanel(p.id)} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-60 ${current ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300 hover:border-white/25"}`}>
+              <span className={`h-2 w-2 rounded-full ${p.posted ? "bg-emerald-400" : "bg-slate-500"}`} title={p.posted ? "Posted" : "Not posted yet"} />
+              {current ? d.name : p.name}
+            </button>
+          );
+        })}
+        {view.panels.length < ALERT_PANELS_MAX && (
+          <button type="button" disabled={busy || !pid} title={!pid ? "Set up this panel first" : undefined} onClick={() => void newPanel()} className="rounded-lg border border-dashed border-white/20 px-3 py-2 text-sm font-semibold text-slate-400 hover:border-white/40 disabled:opacity-40">
+            + New panel
+          </button>
+        )}
+      </div>
       <div className="grid grid-cols-1 gap-5 items-start xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,1fr)]">
         <StepFlow
           steps={steps}

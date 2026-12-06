@@ -32,6 +32,7 @@ export interface AlertButtonRow {
 }
 
 export interface RaidAlertSettings {
+  name: string; // the panel's name on the dashboard, like "Raids" or "Trading"
   style: "tap" | "ask";
   panelChannelId: string | null;
   panelTitle: string;
@@ -65,7 +66,10 @@ export function rowFromPreset(p: Preset): AlertButtonRow {
   return { ...p, buttons: [...p.buttons], answers: [...p.answers], roleId: null, alertChannelId: null, onMyWay: true, undo: true };
 }
 
+export const ALERT_PANELS_MAX = 10;
+
 export const RAID_ALERT_DEFAULTS: RaidAlertSettings = {
+  name: "Alert Buttons",
   style: "tap",
   panelChannelId: null,
   panelTitle: "🚨 Need the clan?",
@@ -149,6 +153,7 @@ export const legacyAlertIndex = (n: number): [number, number] => [Math.floor(n /
 export function cleanRaidAlerts(b: Record<string, unknown>): RaidAlertSettings {
   const D = RAID_ALERT_DEFAULTS;
   return {
+    name: text(b.name, 60, D.name),
     style: b.style === "ask" ? "ask" : "tap",
     panelChannelId: snowflake(b.panelChannelId),
     panelTitle: text(b.panelTitle, 256, D.panelTitle),

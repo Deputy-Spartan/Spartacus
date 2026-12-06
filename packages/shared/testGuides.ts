@@ -184,11 +184,12 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     needs: "A second account to join the post.",
   },
   "/raid-alerts": {
-    prepared: "The raid buttons are posted here, and alerts go to the alerts channel you picked.",
+    prepared: "The alert buttons are posted here, and alerts go to each row's alerts channel.",
     tryIt: [
-      "Tap one of the base buttons and check the role is pinged in the alerts channel.",
-      "Tap 3-5 in the reply and check the alert shows the raiders.",
-      "Tap 🛡️ On my way, then ✅ Raid over, and check the alert turns grey.",
+      "Tap a button in the first row and check its role is pinged in its alerts channel.",
+      "Tap a quick answer in the reply (like 3-5) and check the alert shows it.",
+      "Tap the join button, then the finish button, and check the alert turns grey.",
+      "Add a second row (like Sale Run) on the dashboard, tap Update panel, and try one of its buttons.",
     ],
     needs: "Nothing extra.",
   },

@@ -121,7 +121,7 @@ async function route(interaction: Interaction) {
 
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && /^raid(ask)?:/.test(interaction.customId)) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "RAID_ALERTS"))) {
-      await interaction.reply({ content: "⚠️ Raid Alerts is turned off in this server.", ephemeral: true });
+      await interaction.reply({ content: "⚠️ Alert Buttons is turned off in this server.", ephemeral: true });
       return;
     }
     const { handleRaidAlert } = await import("../modules/community/raidAlerts");

@@ -124,7 +124,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   RANK_CARDS: "Rank Cards",
   PROFILE_CARDS: "Profile Cards",
   PLAYING_NOW: "Playing Now",
-  RAID_ALERTS: "Raid Alerts",
+  RAID_ALERTS: "Alert Buttons",
   CONFESSIONS: "Anonymous",
   MEMBER_MILESTONES: "Member Milestones",
   RULES_GATE: "Rules Gate",

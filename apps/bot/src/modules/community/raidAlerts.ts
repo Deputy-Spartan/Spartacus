@@ -15,7 +15,7 @@ import {
   type StringSelectMenuInteraction,
 } from "discord.js";
 import type { RaidAlert, RaidAlertConfig } from "@prisma/client";
-import { RAID_ALERT_COUNTS, RAID_ALERT_UNDO_SECONDS, cleanRaidAlertBases } from "@spartacus/shared";
+import { RAID_ALERT_UNDO_SECONDS, alertRowsFromConfig, legacyAlertIndex, type AlertButtonRow } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
@@ -23,38 +23,41 @@ import { isModuleEnabled } from "../../lib/moduleGate";
 import { withLock } from "../../lib/lock";
 import { buildSavedEmbedPayload, resolveSavedEmbed } from "../../lib/savedEmbedRender";
 
-// Raid Alerts: members tap the button for the base being raided and the
-// defenders role is pinged in the alerts channel right away. "Ask first"
-// style is one button that asks which base, how many raiders and a note.
+// Alert Buttons (was Raid Alerts): one panel with rows of buttons. Each row
+// (Raid, Sale Run, ...) pings its own role in its own alerts channel. "Ask
+// first" style is one button per row that asks which one, a question and a note.
+//
+// Button ids: raid:tap:<row>:<button>, raid:ask:<row>, raid:pick:<row>, modal
+// raidask:<row>:<button>. Panels posted before rows used raid:tap:<n>,
+// raid:ask, raid:pick and raidask:<n>; those still work.
 
 type Row = ActionRowBuilder<MessageActionRowComponentBuilder>;
 type Press = ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
 
-const RED = 0xda373c;
 const GREY = 0x4e5058;
 const STYLES: Record<string, ButtonStyle> = { red: ButtonStyle.Danger, green: ButtonStyle.Success, blue: ButtonStyle.Primary, grey: ButtonStyle.Secondary };
+const HEX: Record<string, number> = { red: 0xda373c, green: 0x248046, blue: 0x5865f2, grey: GREY };
 
-// Last alert time per guild + base, for the cooldown.
+// Last alert time per guild + row + button, for the cooldown.
 const lastAlert = new Map<string, number>();
 
 const config = (guildId: string) => prisma.raidAlertConfig.findUnique({ where: { guildId } });
+const rowsOf = (cfg: RaidAlertConfig | null) => alertRowsFromConfig(cfg as unknown as Record<string, unknown>);
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : RED);
+const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : HEX.red);
+const coolKey = (guildId: string, g: number, base: string) => `${guildId}:${g}:${base.toLowerCase()}`;
+const withEmoji = (b: ButtonBuilder, emoji: string) => (emoji ? b.setEmoji(emoji) : b);
 
 // ---- The panel ----
 
 function panelRows(cfg: RaidAlertConfig): Row[] {
-  const style = STYLES[cfg.buttonColor] ?? ButtonStyle.Danger;
-  if (cfg.style === "ask") {
-    return [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setCustomId("raid:ask").setLabel("Report a raid").setEmoji("🚨").setStyle(style))];
-  }
-  const bases = cleanRaidAlertBases(cfg.bases);
-  const rows: Row[] = [];
-  bases.forEach((name, i) => {
-    if (i % 5 === 0) rows.push(new ActionRowBuilder<MessageActionRowComponentBuilder>());
-    rows[rows.length - 1].addComponents(new ButtonBuilder().setCustomId(`raid:tap:${i}`).setLabel(name.slice(0, 80)).setEmoji("🚨").setStyle(style));
+  return rowsOf(cfg).map((r, g) => {
+    const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
+    const style = STYLES[r.color] ?? ButtonStyle.Danger;
+    if (cfg.style === "ask") row.addComponents(withEmoji(new ButtonBuilder().setCustomId(`raid:ask:${g}`).setLabel(r.name.slice(0, 80)).setStyle(style), r.emoji));
+    else r.buttons.forEach((name, b) => row.addComponents(withEmoji(new ButtonBuilder().setCustomId(`raid:tap:${g}:${b}`).setLabel(name.slice(0, 80)).setStyle(style), r.emoji)));
+    return row;
   });
-  return rows;
 }
 
 async function panelMessage(guildId: string, cfg: RaidAlertConfig): Promise<BaseMessageOptions> {
@@ -66,6 +69,9 @@ async function panelMessage(guildId: string, cfg: RaidAlertConfig): Promise<Base
     return { ...payload, components: [...own, ...rows] };
   }
   const embed = new EmbedBuilder().setColor(hex(cfg.embedColor)).setTitle(cfg.panelTitle).setDescription(cfg.panelText);
+  // With more than one row, say what each row is for.
+  const list = rowsOf(cfg);
+  if (list.length > 1) embed.addFields(list.map((r) => ({ name: `${r.emoji} ${r.name}`.trim().slice(0, 256), value: r.roleId ? `Pings <@&${r.roleId}>` : "​", inline: true })));
   return { embeds: [embed], components: rows };
 }
 
@@ -73,8 +79,8 @@ async function panelMessage(guildId: string, cfg: RaidAlertConfig): Promise<Base
 // show on the dashboard, or null when it worked.
 export async function syncRaidAlertPanel(client: Client, guildId: string, fresh = false): Promise<string | null> {
   const cfg = await config(guildId);
-  if (!cfg?.panelChannelId) return "Pick the channel for the raid buttons first.";
-  if (!(await isModuleEnabled(guildId, "RAID_ALERTS"))) return "Turn on Raid Alerts first.";
+  if (!cfg?.panelChannelId) return "Pick the channel for the buttons first.";
+  if (!(await isModuleEnabled(guildId, "RAID_ALERTS"))) return "Turn on Alert Buttons first.";
   const channel = await client.channels.fetch(cfg.panelChannelId).catch(() => null);
   if (!isSendableChannel(channel)) return "Spartacus can't post in that channel. Check it can see the channel and send messages there.";
   const body = await panelMessage(guildId, cfg);
@@ -92,23 +98,20 @@ export async function syncRaidAlertPanel(client: Client, guildId: string, fresh 
 
 // ---- An alert ----
 
-function alertMessage(a: RaidAlert, cfg: RaidAlertConfig | null) {
+function alertMessage(a: RaidAlert, r: AlertButtonRow) {
   const coming = ids(a.coming);
   const embed = new EmbedBuilder()
-    .setColor(a.over ? GREY : RED)
-    .setTitle(a.over ? "✅ Raid over" : `🚨 Raid on ${a.base}!`.slice(0, 256))
-    .addFields(
-      { name: "Base", value: a.base, inline: true },
-      { name: "Raiders", value: a.count || "Unknown", inline: true },
-      { name: "Reported by", value: `<@${a.reporterId}>`, inline: true },
-    )
-    .setTimestamp(a.createdAt);
+    .setColor(a.over ? GREY : (HEX[r.color] ?? HEX.red))
+    .setTitle((a.over ? `✅ ${r.doneLabel}` : `${r.emoji} ${r.title.replaceAll("{button}", a.base)}`).trim().slice(0, 256))
+    .addFields({ name: r.spotLabel, value: a.base, inline: true });
+  if (r.question || a.count) embed.addFields({ name: r.question || "Answer", value: a.count || "Not said", inline: true });
+  embed.addFields({ name: "Reported by", value: `<@${a.reporterId}>`, inline: true }).setTimestamp(a.createdAt);
   if (a.note) embed.setDescription(`> ${a.note}`);
-  if (cfg?.onMyWay !== false) embed.addFields({ name: "On the way", value: coming.length ? coming.map((id) => `<@${id}>`).join(" ").slice(0, 1024) : "Nobody yet" });
+  if (r.onMyWay) embed.addFields({ name: r.joinLabel, value: coming.length ? coming.map((id) => `<@${id}>`).join(" ").slice(0, 1024) : "Nobody yet" });
   if (a.over) return { embeds: [embed], components: [] };
   const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
-  if (cfg?.onMyWay !== false) row.addComponents(new ButtonBuilder().setCustomId(`raid:omw:${a.id}`).setLabel(`On my way (${coming.length})`).setEmoji("🛡️").setStyle(ButtonStyle.Primary));
-  row.addComponents(new ButtonBuilder().setCustomId(`raid:over:${a.id}`).setLabel("Raid over").setEmoji("✅").setStyle(ButtonStyle.Success));
+  if (r.onMyWay) row.addComponents(new ButtonBuilder().setCustomId(`raid:omw:${a.id}`).setLabel(`${r.joinLabel} (${coming.length})`.slice(0, 80)).setStyle(ButtonStyle.Primary));
+  row.addComponents(new ButtonBuilder().setCustomId(`raid:over:${a.id}`).setLabel(r.doneLabel.slice(0, 80)).setEmoji("✅").setStyle(ButtonStyle.Success));
   return { embeds: [embed], components: [row] };
 }
 
@@ -120,17 +123,17 @@ function canPress(i: Press, cfg: RaidAlertConfig): boolean {
 }
 
 // Sends the alert. Returns the alert, or a problem to tell the member.
-async function sendAlert(i: Press, cfg: RaidAlertConfig, base: string, count: string | null, note: string | null): Promise<RaidAlert | string> {
-  if (!cfg.alertChannelId || !cfg.roleId) return "⚠️ Raid alerts aren't set up yet. Ask staff to pick the alerts channel and role.";
-  const key = `${cfg.guildId}:${base.toLowerCase()}`;
-  const wait = cfg.cooldownSeconds * 1000 - (Date.now() - (lastAlert.get(key) ?? 0));
-  if (cfg.cooldownSeconds && wait > 0) return `⏳ **${base}** was just alerted. You can press again in ${Math.ceil(wait / 1000)}s.`;
-  const channel = await i.client.channels.fetch(cfg.alertChannelId).catch(() => null);
+async function sendAlert(i: Press, cfg: RaidAlertConfig, g: number, r: AlertButtonRow, base: string, count: string | null, note: string | null): Promise<RaidAlert | string> {
+  if (!r.alertChannelId || !r.roleId) return `⚠️ ${r.name} isn't set up yet. Ask staff to pick its alerts channel and role.`;
+  const key = coolKey(cfg.guildId, g, base);
+  const wait = r.cooldownSeconds * 1000 - (Date.now() - (lastAlert.get(key) ?? 0));
+  if (r.cooldownSeconds && wait > 0) return `⏳ **${base}** was just alerted. You can press again in ${Math.ceil(wait / 1000)}s.`;
+  const channel = await i.client.channels.fetch(r.alertChannelId).catch(() => null);
   if (!isSendableChannel(channel)) return "⚠️ Spartacus can't post in the alerts channel. Ask staff to check its permissions.";
   lastAlert.set(key, Date.now());
-  const alert = await prisma.raidAlert.create({ data: { guildId: cfg.guildId, base, count, note, reporterId: i.user.id, channelId: channel.id } });
+  const alert = await prisma.raidAlert.create({ data: { guildId: cfg.guildId, groupIndex: g, base, count, note, reporterId: i.user.id, channelId: channel.id } });
   const sent = await channel
-    .send({ content: `<@&${cfg.roleId}>`, allowedMentions: { roles: [cfg.roleId] }, ...alertMessage(alert, cfg) })
+    .send({ content: `<@&${r.roleId}>`, allowedMentions: { roles: [r.roleId] }, ...alertMessage(alert, r) })
     .catch((err) => {
       logError("bot", err, cfg.guildId);
       return null;
@@ -143,79 +146,96 @@ async function sendAlert(i: Press, cfg: RaidAlertConfig, base: string, count: st
   return prisma.raidAlert.update({ where: { id: alert.id }, data: { messageId: sent.id } });
 }
 
-function sentReply(cfg: RaidAlertConfig, a: RaidAlert, askCount: boolean) {
+function sentReply(r: AlertButtonRow, a: RaidAlert, askAnswer: boolean) {
+  const ask = askAnswer && r.answers.length > 0;
   const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
-  if (askCount) for (const v of RAID_ALERT_COUNTS) row.addComponents(new ButtonBuilder().setCustomId(`raid:cnt:${a.id}:${v}`).setLabel(v).setStyle(a.count === v ? ButtonStyle.Primary : ButtonStyle.Secondary));
-  if (cfg.undo) row.addComponents(new ButtonBuilder().setCustomId(`raid:undo:${a.id}`).setLabel("Undo").setEmoji("↩️").setStyle(ButtonStyle.Secondary));
-  const lines = [`✅ Sent! <@&${cfg.roleId}> pinged in <#${cfg.alertChannelId}>.`];
-  if (askCount) lines.push(a.count ? `👍 Raiders: **${a.count}**` : "How many raiders?");
+  if (ask) r.answers.forEach((v, n) => row.addComponents(new ButtonBuilder().setCustomId(`raid:ans:${a.id}:${n}`).setLabel(v.slice(0, 80)).setStyle(a.count === v ? ButtonStyle.Primary : ButtonStyle.Secondary)));
+  if (r.undo) row.addComponents(new ButtonBuilder().setCustomId(`raid:undo:${a.id}`).setLabel("Undo").setEmoji("↩️").setStyle(ButtonStyle.Secondary));
+  const lines = [`✅ Sent! <@&${r.roleId}> pinged in <#${r.alertChannelId}>.`];
+  if (ask) lines.push(a.count ? `👍 ${r.question || "Answer"}: **${a.count}**` : `${r.question || "Anything to add"}?`);
   return { content: lines.join("\n"), components: row.components.length ? [row] : [] };
 }
 
-async function refreshAlert(client: Client, a: RaidAlert) {
+async function refreshAlert(client: Client, a: RaidAlert, r: AlertButtonRow) {
   if (!a.messageId) return;
   const channel = await client.channels.fetch(a.channelId).catch(() => null);
   if (!isSendableChannel(channel)) return;
   const msg = await channel.messages.fetch(a.messageId).catch(() => null);
-  await msg?.edit(alertMessage(a, await config(a.guildId))).catch(() => null);
+  await msg?.edit(alertMessage(a, r)).catch(() => null);
 }
 
 // ---- Clicks ----
 
 export async function handleRaidAlert(i: Press) {
   const guildId = i.guildId!;
-  const [, action, id, value] = i.customId.split(":");
+  const parts = i.customId.split(":");
+  const [, action, id, value] = parts;
+  const gone = "That button was removed. The panel will update soon.";
 
-  // Ask first: the form came back.
+  // Ask first: the form came back. raidask:<row>:<button>, or raidask:<n> from old panels.
   if (i.isModalSubmit() && i.customId.startsWith("raidask:")) {
     const cfg = await config(guildId);
-    if (!cfg) return void (await i.reply({ content: "⚠️ Raid alerts aren't set up.", ephemeral: true }));
-    const base = cleanRaidAlertBases(cfg.bases)[Number(i.customId.split(":")[1])];
-    if (!base) return void (await i.reply({ content: "That base was removed. Try again.", ephemeral: true }));
+    if (!cfg) return void (await i.reply({ content: "⚠️ Alert Buttons isn't set up.", ephemeral: true }));
+    const [g, b] = parts.length > 2 ? [Number(parts[1]), Number(parts[2])] : legacyAlertIndex(Number(parts[1]));
+    const r = rowsOf(cfg)[g];
+    const base = r?.buttons[b];
+    if (!r || !base) return void (await i.reply({ content: gone, ephemeral: true }));
     await i.deferReply({ ephemeral: true });
-    const count = i.fields.getTextInputValue("count").trim().slice(0, 20) || null;
+    const count = r.question ? i.fields.getTextInputValue("count").trim().slice(0, 40) || null : null;
     const note = i.fields.getTextInputValue("note").trim().slice(0, 500) || null;
-    const res = await sendAlert(i, cfg, base, count, note);
+    const res = await sendAlert(i, cfg, g, r, base, count, note);
     if (typeof res === "string") return void (await i.editReply(res));
-    await i.editReply(sentReply(cfg, res, false));
+    await i.editReply(sentReply(r, res, false));
     return;
   }
 
   if (action === "tap" || action === "ask" || action === "pick") {
     const cfg = await config(guildId);
-    if (!cfg) return void (await i.reply({ content: "⚠️ Raid alerts aren't set up.", ephemeral: true }));
-    if (!canPress(i, cfg)) return void (await i.reply({ content: `🔒 Only <@&${cfg.pressRoleId}> can send raid alerts.`, ephemeral: true, allowedMentions: { parse: [] } }));
-    const bases = cleanRaidAlertBases(cfg.bases);
+    if (!cfg) return void (await i.reply({ content: "⚠️ Alert Buttons isn't set up.", ephemeral: true }));
+    if (!canPress(i, cfg)) return void (await i.reply({ content: `🔒 Only <@&${cfg.pressRoleId}> can use these buttons.`, ephemeral: true, allowedMentions: { parse: [] } }));
+    const rows = rowsOf(cfg);
 
     if (action === "ask" && i.isButton()) {
+      const g = Number(id ?? 0);
+      const r = rows[g];
+      if (!r) return void (await i.reply({ content: gone, ephemeral: true }));
       const menu = new StringSelectMenuBuilder()
-        .setCustomId("raid:pick")
-        .setPlaceholder("Which base is being raided?")
-        .addOptions(bases.map((b, n) => ({ label: b.slice(0, 100), value: String(n), emoji: "🚨" })));
-      await i.reply({ content: "Which base?", components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(menu)], ephemeral: true });
+        .setCustomId(`raid:pick:${g}`)
+        .setPlaceholder(`Which one? (${r.name})`.slice(0, 150))
+        .addOptions(r.buttons.map((b, n) => ({ label: b.slice(0, 100), value: String(n), ...(r.emoji ? { emoji: r.emoji } : {}) })));
+      await i.reply({ content: `${r.emoji} ${r.name}: which one?`.trim(), components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(menu)], ephemeral: true });
       return;
     }
 
     if (action === "pick" && i.isStringSelectMenu()) {
-      const n = Number(i.values[0]);
+      // raid:pick:<row> picks a button in that row; old panels sent raid:pick with a straight-through number.
+      const [g, b] = id !== undefined ? [Number(id), Number(i.values[0])] : legacyAlertIndex(Number(i.values[0]));
+      const r = rows[g];
+      if (!r?.buttons[b]) return void (await i.reply({ content: gone, ephemeral: true }));
+      const inputs = [];
+      if (r.question) {
+        const q = new TextInputBuilder().setCustomId("count").setLabel(r.question.slice(0, 45)).setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(40);
+        if (r.answers.length) q.setPlaceholder(r.answers.join(", ").slice(0, 100));
+        inputs.push(new ActionRowBuilder<TextInputBuilder>().addComponents(q));
+      }
+      inputs.push(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("note").setLabel("Anything else?").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(500)));
       const modal = new ModalBuilder()
-        .setCustomId(`raidask:${n}`)
-        .setTitle(`Raid on ${bases[n] ?? "base"}`.slice(0, 45))
-        .addComponents(
-          new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("count").setLabel("How many raiders?").setPlaceholder("1-2, 3-5, 6+").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(20)),
-          new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("note").setLabel("Anything else?").setPlaceholder("Coming from the north side").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(500)),
-        );
+        .setCustomId(`raidask:${g}:${b}`)
+        .setTitle(r.title.replaceAll("{button}", r.buttons[b]).slice(0, 45))
+        .addComponents(...inputs);
       await i.showModal(modal);
       return;
     }
 
     if (action === "tap") {
-      const base = bases[Number(id)];
-      if (!base) return void (await i.reply({ content: "That base was removed. The panel will update soon.", ephemeral: true }));
+      const [g, b] = value !== undefined ? [Number(id), Number(value)] : legacyAlertIndex(Number(id));
+      const r = rows[g];
+      const base = r?.buttons[b];
+      if (!r || !base) return void (await i.reply({ content: gone, ephemeral: true }));
       await i.deferReply({ ephemeral: true });
-      const res = await sendAlert(i, cfg, base, null, null);
+      const res = await sendAlert(i, cfg, g, r, base, null, null);
       if (typeof res === "string") return void (await i.editReply(res));
-      await i.editReply(sentReply(cfg, res, true));
+      await i.editReply(sentReply(r, res, true));
     }
     return;
   }
@@ -225,21 +245,22 @@ export async function handleRaidAlert(i: Press) {
   await withLock(`raid:${id}`, async () => {
     const a = await prisma.raidAlert.findUnique({ where: { id } });
     if (!a || a.guildId !== guildId) return void (await i.reply({ content: "That alert is already gone.", ephemeral: true }));
-    const cfg = await config(guildId);
+    const r = rowsOf(await config(guildId))[a.groupIndex] ?? rowsOf(null)[0];
 
-    if (action === "cnt") {
+    // Quick answer after a tap. "cnt" holds the text itself (old replies), "ans" its number.
+    if (action === "cnt" || action === "ans") {
       if (a.reporterId !== i.user.id) return void (await i.reply({ content: "Only the person who sent the alert can change it.", ephemeral: true }));
-      const updated = await prisma.raidAlert.update({ where: { id }, data: { count: (RAID_ALERT_COUNTS as readonly string[]).includes(value) ? value : null } });
-      if (cfg) await i.update(sentReply(cfg, updated, true));
-      else await i.deferUpdate();
-      await refreshAlert(i.client, updated);
+      const picked = action === "ans" ? (r.answers[Number(value)] ?? null) : value || null;
+      const updated = await prisma.raidAlert.update({ where: { id }, data: { count: picked } });
+      await i.update(sentReply(r, updated, true));
+      await refreshAlert(i.client, updated, r);
       return;
     }
 
     if (action === "undo") {
       if (a.reporterId !== i.user.id) return void (await i.reply({ content: "Only the person who sent the alert can undo it.", ephemeral: true }));
       if (Date.now() - a.createdAt.getTime() > RAID_ALERT_UNDO_SECONDS * 1000) {
-        await i.update({ content: "⏱️ Too late to undo. Tap ✅ Raid over on the alert instead.", components: [] });
+        await i.update({ content: `⏱️ Too late to undo. Tap ✅ ${r.doneLabel} on the alert instead.`, components: [] });
         return;
       }
       if (a.messageId) {
@@ -247,7 +268,7 @@ export async function handleRaidAlert(i: Press) {
         if (isSendableChannel(channel)) await channel.messages.delete(a.messageId).catch(() => null);
       }
       await prisma.raidAlert.delete({ where: { id } });
-      lastAlert.delete(`${guildId}:${a.base.toLowerCase()}`);
+      lastAlert.delete(coolKey(guildId, a.groupIndex, a.base));
       await i.update({ content: "↩️ Alert taken back.", components: [] });
       return;
     }
@@ -257,13 +278,13 @@ export async function handleRaidAlert(i: Press) {
       const coming = ids(a.coming);
       const next = coming.includes(i.user.id) ? coming.filter((x) => x !== i.user.id) : [...coming, i.user.id];
       const updated = await prisma.raidAlert.update({ where: { id }, data: { coming: next } });
-      await i.update(alertMessage(updated, cfg));
+      await i.update(alertMessage(updated, r));
       return;
     }
 
     if (action === "over") {
       const updated = await prisma.raidAlert.update({ where: { id }, data: { over: true } });
-      await i.update(alertMessage(updated, cfg));
+      await i.update(alertMessage(updated, r));
     }
   });
 }

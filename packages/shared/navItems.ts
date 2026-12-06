@@ -107,7 +107,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/matches", label: "Matchmaking", icon: "👑", moduleKey: "MATCHES" },
       { href: "/lfg", label: "LFG", icon: "👥", moduleKey: "LFG" },
       { href: "/playing-now", label: "Playing Now", icon: "🎮", moduleKey: "PLAYING_NOW" },
-      { href: "/raid-alerts", label: "Raid Alerts", icon: "🚨", moduleKey: "RAID_ALERTS" },
+      { href: "/raid-alerts", label: "Alert Buttons", icon: "🚨", moduleKey: "RAID_ALERTS" },
     ],
   },
   {

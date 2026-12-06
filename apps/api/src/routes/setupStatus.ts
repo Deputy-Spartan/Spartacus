@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
+import { alertRowsFromConfig, alertRowsMissing } from "@spartacus/shared";
 import { requireAuth, type AuthedRequest } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 
@@ -41,7 +42,7 @@ router.get("/guilds/:guildId/setup-status", requireAuth, requireGuildPermission,
     WELCOME: need([!welcome?.channelId, "Pick the welcome channel"]),
     MATCHES: need([!mm?.channelId, "Pick the Matchmaking board channel"], [games.length === 0, "Add the game people play"]),
     PLAYING_NOW: need([!playing?.channelId, "Pick the Playing Now channel"]),
-    RAID_ALERTS: need([!raid?.panelChannelId, "Pick the channel for the raid buttons"], [!raid?.alertChannelId, "Pick the alerts channel"], [!raid?.roleId, "Pick the role to ping"]),
+    RAID_ALERTS: raid ? [...need([!raid.panelChannelId, "Pick the channel for the buttons"]), ...alertRowsMissing(alertRowsFromConfig(raid as unknown as Record<string, unknown>))] : ["Pick the channel for the buttons", "Set up your first row of buttons"],
     TICKETS: need([ticketPanels === 0, "Post a ticket panel"]),
     BUMP_REMINDER: need([!bump?.channelId, "Pick the channel where you bump"]),
     BIRTHDAYS: need([!birthdays?.channelId, "Pick the birthday announcements channel"]),

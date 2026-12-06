@@ -3812,11 +3812,13 @@ model RaidAlertConfig {
   undo            Boolean @default(true)
   onMyWay         Boolean @default(true)
   pressRoleId     String?
+  groups          Json    @default("[]") // Alert Buttons rows; empty = old single raid row above
 }
 
 model RaidAlert {
   id         String   @id @default(cuid())
   guildId    String
+  groupIndex Int      @default(0)
   base       String
   count      String?
   note       String?

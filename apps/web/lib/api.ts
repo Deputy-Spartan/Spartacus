@@ -2254,9 +2254,10 @@ export interface TournamentsView {
   names: Record<string, string>;
   tournaments: TournamentRow[];
 }
-export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "endsAt"> {
+export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "endsAt" | "startsAt"> {
   id: string;
   messageId: string | null;
+  startsAt: string | null;
   endsAt: string;
   status: "running" | "done" | "stopped";
   createdAt: string;

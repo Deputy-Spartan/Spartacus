@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTimerInput, fillTimerText, timerClock, timerEndMessage, timerMessage, TIMER_DEFAULTS } from "../packages/shared/timers";
+import { cleanTimerInput, fillTimerText, timerClock, timerElapsed, timerEndMessage, timerMessage, TIMER_DEFAULTS, TIMER_NO_END } from "../packages/shared/timers";
 
 test("the big clock counts to the minute", () => {
   assert.equal(timerClock(29 * 60_000 + 1), "30m left");
@@ -28,6 +28,21 @@ test("the big clock is in the post only when switched on", () => {
   const end = Date.now() + 10 * 60_000;
   assert.match(timerMessage({ ...TIMER_DEFAULTS, endsAt: end }).embed!.description!, /## 10m left/);
   assert.doesNotMatch(timerMessage({ ...TIMER_DEFAULTS, bigClock: false, endsAt: end }).embed!.description!, /left/);
+});
+
+test("count-up timers count from the start and never end", () => {
+  const now = Date.now();
+  const start = now - (18 * 60 + 51) * 60_000;
+  const m = timerMessage({ ...TIMER_DEFAULTS, mode: "up", startsAt: start, endsAt: TIMER_NO_END }, now);
+  assert.match(m.embed!.description!, /## 18h 51m\n/);
+  assert.equal(m.embed!.footer, "Started");
+  assert.equal(m.embed!.timestamp, new Date(start).toISOString());
+  assert.equal(timerElapsed(26 * 3600_000), "1d 2h 0m");
+  const ok = cleanTimerInput({ ...TIMER_DEFAULTS, mode: "up", channelId: "123456789012345678", startsAt: new Date(start).toISOString(), endOn: true }, now);
+  assert.ok(typeof ok === "object");
+  assert.equal(ok.endsAt, TIMER_NO_END);
+  assert.equal(ok.endOn, false);
+  assert.equal(cleanTimerInput({ ...TIMER_DEFAULTS, mode: "up", channelId: "123456789012345678", startsAt: new Date(now + 3600_000).toISOString() }, now), "Pick a start time that is now or earlier.");
 });
 
 test("bad input is refused with a plain reason", () => {

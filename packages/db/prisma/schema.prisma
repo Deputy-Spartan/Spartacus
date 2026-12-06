@@ -3861,7 +3861,9 @@ model TimerPost {
   endMessage     String   @default("")
   rePing         Boolean  @default(false)
   deleteWhenDone Boolean  @default(false)
-  endsAt         DateTime
+  mode           String   @default("down") // down | up (count-up runs until stopped)
+  startsAt       DateTime? // count-up only
+  endsAt         DateTime // count-up timers get 9999-12-31 (never ends)
   status         String   @default("running") // running | done | stopped
   lastClock      String?
   createdAt      DateTime @default(now())

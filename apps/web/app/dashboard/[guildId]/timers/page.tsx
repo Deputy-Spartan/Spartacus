@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TIMER_COLORS, TIMER_DEFAULTS, TIMER_PRESETS, TIMER_TAGS, timerEndMessage, timerMessage, type TimerInput } from "@spartacus/shared";
+import { TIMER_COLORS, TIMER_DEFAULTS, TIMER_NO_END, TIMER_PRESETS, TIMER_TAGS, timerEndMessage, timerMessage, type TimerInput } from "@spartacus/shared";
 import { api, type TimerRow } from "../../../../lib/api";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
@@ -17,8 +17,9 @@ import { DiscordMarkdown } from "../../../../components/ui/DiscordMarkdown";
 
 const label = "text-[11px] uppercase tracking-wider text-slate-500 font-semibold block mb-1.5";
 const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
-type Draft = Omit<TimerInput, "endsAt">;
+type Draft = Omit<TimerInput, "endsAt" | "startsAt">;
 type Length = number | "custom" | "date";
+type From = "now" | "date";
 
 function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
   return (
@@ -45,6 +46,11 @@ function liveClock(ms: number) {
   return `${d ? `${d}d ` : ""}${d || h ? `${h}:` : ""}${d || h ? pad(Math.floor(s / 60) % 60) : Math.floor(s / 60) % 60}:${pad(s % 60)}`;
 }
 const fmtEnd = (t: number) => new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+const fmtStart = (t: number) => new Date(t).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+function nowLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export default function TimersPage({ params }: { params: { guildId: string } }) {
   const guildId = params.guildId;
@@ -54,6 +60,8 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
   const [hrs, setHrs] = useState(0);
   const [mins, setMins] = useState(30);
   const [at, setAt] = useState(tomorrowAt8);
+  const [from, setFrom] = useState<From>("now");
+  const [fromAt, setFromAt] = useState(nowLocal);
   const [pingRole, setPingRole] = useState(false);
   const [timers, setTimers] = useState<TimerRow[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +79,8 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
       if (saved?.length !== undefined) setLength(saved.length);
       if (typeof saved?.hrs === "number") setHrs(saved.hrs);
       if (typeof saved?.mins === "number") setMins(saved.mins);
+      if (saved?.from === "now" || saved?.from === "date") setFrom(saved.from);
+      if (typeof saved?.fromAt === "string" && saved.fromAt) setFromAt(saved.fromAt);
     } catch {}
     api.getTimers(guildId).then((v) => setTimers(v.timers)).catch(() => setTimers([]));
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -84,16 +94,19 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
 
   useEffect(() => {
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ d, length, hrs, mins }));
+      localStorage.setItem(draftKey, JSON.stringify({ d, length, hrs, mins, from, fromAt }));
     } catch {}
-  }, [draftKey, d, length, hrs, mins]);
+  }, [draftKey, d, length, hrs, mins, from, fromAt]);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  const up = d.mode === "up";
   const endsAt = length === "date" ? new Date(at).getTime() : now + (length === "custom" ? hrs * 60 + mins : length) * 60_000;
+  const startsAt = from === "date" ? new Date(fromAt).getTime() : now;
   const embed = d.style === "embed";
-  const msg = timerMessage({ ...d, endsAt: Number.isFinite(endsAt) ? endsAt : now }, now);
+  const msg = timerMessage({ ...d, startsAt: Number.isFinite(startsAt) ? startsAt : now, endsAt: Number.isFinite(endsAt) ? endsAt : now }, now);
   const running = (timers ?? []).filter((t) => t.status === "running");
-  const missing = [!d.channelId && "Pick a channel", pingRole && !d.ping && "Pick the role to ping", !d.body.trim() && !(embed && d.title.trim()) && "Write a message", (!Number.isFinite(endsAt) || endsAt < now + 60_000) && "Pick a time at least a minute away"].filter(Boolean) as string[];
+  const badTime = up ? !Number.isFinite(startsAt) || startsAt > now + 60_000 : !Number.isFinite(endsAt) || endsAt < now + 60_000;
+  const missing = [!d.channelId && "Pick a channel", pingRole && !d.ping && "Pick the role to ping", !d.body.trim() && !(embed && d.title.trim()) && "Write a message", badTime && (up ? "Pick a start time that is now or earlier" : "Pick a time at least a minute away")].filter(Boolean) as string[];
 
   function addTag(tag: string) {
     const ta = body.current;
@@ -120,7 +133,11 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
     }
   }
 
-  const post = () => act(() => api.postTimer(guildId, { ...d, endsAt: new Date(endsAt).toISOString() }), "✓ Timer posted.");
+  const post = () =>
+    act(
+      () => api.postTimer(guildId, up ? { ...d, startsAt: new Date(from === "date" ? startsAt : Date.now()).toISOString(), endsAt: TIMER_NO_END } : { ...d, startsAt: null, endsAt: new Date(endsAt).toISOString() }),
+      "✓ Timer posted.",
+    );
 
   const switchRow = (title: string, about: string, value: boolean, onChange: (v: boolean) => void, children?: React.ReactNode) => (
     <div className={`rounded-xl border px-3 py-2.5 grid gap-2 ${value ? "border-neon-blue/30 bg-neon-blue/5" : "border-white/10"}`}>
@@ -139,15 +156,17 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
   const preview = (
     <div className="grid gap-3">
       <DiscordMessage content={msg.content} time={`Today at ${new Date(now).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}>
-        {msg.embed && <DiscordEmbed color={msg.embed.color} title={msg.embed.title} description={msg.embed.description} footer={`Ends • ${fmtEnd(endsAt)}`} />}
+        {msg.embed && <DiscordEmbed color={msg.embed.color} title={msg.embed.title} description={msg.embed.description} footer={up ? `Started • ${fmtStart(Number.isFinite(startsAt) ? startsAt : now)}` : `Ends • ${fmtEnd(endsAt)}`} />}
       </DiscordMessage>
-      {d.endOn && (
+      {!up && d.endOn && (
         <div>
           <p className="text-xs text-slate-500 mb-1.5">⏰ When time is up</p>
           <DiscordMessage content={timerEndMessage({ ...d, endsAt })} time={Number.isFinite(endsAt) ? fmtEnd(endsAt) : ""} />
         </div>
       )}
-      <p className="text-xs text-slate-500">&quot;in 29 minutes&quot; counts down by itself in Discord, in each person&apos;s own time zone. The big clock changes once a minute. Edits never send a notification.</p>
+      <p className="text-xs text-slate-500">
+        {up ? <>&quot;2 hours ago&quot; counts up by itself in Discord, in each person&apos;s own time zone. A count-up timer runs until you press Stop.</> : <>&quot;in 29 minutes&quot; counts down by itself in Discord, in each person&apos;s own time zone.</>} The big clock changes once a minute. Edits never send a notification.
+      </p>
     </div>
   );
 
@@ -156,7 +175,7 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
       <div className="flex items-start justify-between gap-3 mb-5">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">⏳ Timers</h1>
-          <p className="text-slate-400 text-sm mt-1">Post a countdown in a channel. It counts down by itself and can post a message when time is up.</p>
+          <p className="text-slate-400 text-sm mt-1">Post a timer in a channel. It counts down (or up) by itself, and a countdown can post a message when time is up.</p>
         </div>
         <PageGuideButton guildId={guildId} inline />
       </div>
@@ -164,9 +183,41 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
       <div className="grid grid-cols-1 gap-5 items-start xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]">
         <div className="grid gap-4 min-w-0">
           <NeonCard>
-            <p className="font-semibold mb-3">1. How long</p>
-            <Chips<Length> value={length} options={[...TIMER_PRESETS, ["custom", "Custom"], ["date", "Pick a date"]]} onChange={setLength} />
-            {length === "custom" && (
+            <p className="font-semibold mb-3">1. The time</p>
+            <span className={label}>Counts</span>
+            <div className="mb-3">
+              <Chips<"down" | "up">
+                value={d.mode}
+                options={[
+                  ["down", "⏳ Down (countdown)"],
+                  ["up", "⏱️ Up (stopwatch)"],
+                ]}
+                onChange={(mode) => set({ mode })}
+              />
+            </div>
+            {up && (
+              <>
+                <span className={label}>Start</span>
+                <Chips<From>
+                  value={from}
+                  options={[
+                    ["now", "When I post it"],
+                    ["date", "Pick a date"],
+                  ]}
+                  onChange={setFrom}
+                />
+                {from === "date" && (
+                  <div className="mt-3">
+                    <label className={label} htmlFor="t-from">Started at <span className="normal-case tracking-normal font-normal">(now or in the past, like the day your server opened)</span></label>
+                    <input id="t-from" type="datetime-local" className={field} value={fromAt} max={nowLocal()} onChange={(e) => setFromAt(e.target.value)} />
+                  </div>
+                )}
+                <p className="text-xs text-slate-500 mt-2">Keeps counting until you press Stop.</p>
+              </>
+            )}
+            {!up && <span className={label}>How long</span>}
+            {!up && <Chips<Length> value={length} options={[...TIMER_PRESETS, ["custom", "Custom"], ["date", "Pick a date"]]} onChange={setLength} />}
+            {!up && length === "custom" && (
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div>
                   <label className={label} htmlFor="t-hrs">Hours</label>
@@ -178,7 +229,7 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
                 </div>
               </div>
             )}
-            {length === "date" && (
+            {!up && length === "date" && (
               <div className="mt-3">
                 <label className={label} htmlFor="t-at">Ends at</label>
                 <input id="t-at" type="datetime-local" className={field} value={at} onChange={(e) => setAt(e.target.value)} />
@@ -264,10 +315,10 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
           <NeonCard>
             <p className="font-semibold mb-3">3. Options</p>
             <div className="grid gap-2">
-              {switchRow("🕒 Big clock", `Large "29m left" under the message. Changes once a minute, no pings.`, d.bigClock, (bigClock) => set({ bigClock }))}
-              {switchRow("⏰ Time's up message", "A new post in the same channel when it ends.", d.endOn, (endOn) => set({ endOn }), <textarea className={field} rows={2} maxLength={2000} value={d.endMessage} onChange={(e) => set({ endMessage: e.target.value })} aria-label="Time's up message" />)}
-              {d.endOn && d.ping && switchRow("🔔 Ping again when time is up", "Pings the same people in the time's up message.", d.rePing, (rePing) => set({ rePing }))}
-              {switchRow("🗑️ Delete the timer post when it ends", "Off leaves it in the channel, showing Time's up.", d.deleteWhenDone, (deleteWhenDone) => set({ deleteWhenDone }))}
+              {switchRow("🕒 Big clock", `Large "${up ? "18h 51m" : "29m left"}" under the message. Changes once a minute, no pings.`, d.bigClock, (bigClock) => set({ bigClock }))}
+              {!up && switchRow("⏰ Time's up message", "A new post in the same channel when it ends.", d.endOn, (endOn) => set({ endOn }), <textarea className={field} rows={2} maxLength={2000} value={d.endMessage} onChange={(e) => set({ endMessage: e.target.value })} aria-label="Time's up message" />)}
+              {!up && d.endOn && d.ping && switchRow("🔔 Ping again when time is up", "Pings the same people in the time's up message.", d.rePing, (rePing) => set({ rePing }))}
+              {!up && switchRow("🗑️ Delete the timer post when it ends", "Off leaves it in the channel, showing Time's up.", d.deleteWhenDone, (deleteWhenDone) => set({ deleteWhenDone }))}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button type="button" disabled={busy || missing.length > 0} title={missing[0]} onClick={() => void post()} className="rounded-lg bg-neon-blue px-5 py-2.5 text-sm font-semibold text-base-950 disabled:opacity-40">
@@ -295,20 +346,27 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
                 {timers.map((t) => {
                   const end = new Date(t.endsAt).getTime();
                   const live = t.status === "running";
+                  const countUp = t.mode === "up";
+                  const start = new Date(t.startsAt ?? t.createdAt).getTime();
                   return (
                     <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
                       <div className="min-w-0 flex-1 basis-40">
-                        <p className="text-sm font-semibold truncate">{t.name}</p>
+                        <p className="text-sm font-semibold truncate">
+                          {countUp ? "⏱️ " : ""}
+                          {t.name}
+                        </p>
                         <p className="text-xs text-slate-500">
-                          <DiscordMarkdown inline text={`<#${t.channelId}>`} /> · {live ? "ends" : t.status === "stopped" ? "stopped" : "ended"} {fmtEnd(end)}
+                          <DiscordMarkdown inline text={`<#${t.channelId}>`} /> · {countUp ? `${live ? "counting up since" : "stopped · started"} ${fmtStart(start)}` : `${live ? "ends" : t.status === "stopped" ? "stopped" : "ended"} ${fmtEnd(end)}`}
                         </p>
                       </div>
-                      <span className={`font-mono text-base font-bold tabular-nums whitespace-nowrap ${live ? "" : "text-slate-500"}`}>{live ? liveClock(end - now) : t.status === "stopped" ? "Stopped" : "Done"}</span>
+                      <span className={`font-mono text-base font-bold tabular-nums whitespace-nowrap ${live ? "" : "text-slate-500"}`}>{live ? liveClock(countUp ? now - start : end - now) : t.status === "stopped" ? "Stopped" : "Done"}</span>
                       {live ? (
                         <>
+                          {!countUp && (
                           <button type="button" disabled={busy} onClick={() => void act(() => api.extendTimer(guildId, t.id, 5), "✓ Added 5 minutes. No one was pinged.")} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-semibold hover:border-white/25">
                             +5 min
                           </button>
+                          )}
                           <button type="button" disabled={busy} onClick={() => void act(() => api.stopTimer(guildId, t.id), "✓ Stopped. The post was removed.")} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-semibold text-rose-400 hover:border-rose-400/40">
                             Stop
                           </button>

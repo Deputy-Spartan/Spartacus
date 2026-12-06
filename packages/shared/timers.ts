@@ -29,10 +29,17 @@ export interface TimerInput {
   endMessage: string;
   rePing: boolean;
   deleteWhenDone: boolean;
-  endsAt: string; // ISO time
+  /** "down" counts down to endsAt; "up" counts up from startsAt and runs until stopped. */
+  mode: "down" | "up";
+  startsAt: string | null; // ISO time, count-up only
+  endsAt: string; // ISO time (count-up timers get TIMER_NO_END)
 }
 
-export const TIMER_DEFAULTS: Omit<TimerInput, "endsAt"> = {
+/** Count-up timers never end on their own: they get this far-off end time. */
+export const TIMER_NO_END = "9999-12-31T00:00:00.000Z";
+
+export const TIMER_DEFAULTS: Omit<TimerInput, "endsAt" | "startsAt"> = {
+  mode: "down",
   name: "Movie night",
   channelId: null,
   ping: null,
@@ -54,9 +61,17 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 export function cleanTimerInput(b: Record<string, unknown>, now = Date.now()): TimerInput | string {
   const channelId = snowflake(b.channelId);
   if (!channelId) return "Pick a channel to post in.";
-  const end = new Date(typeof b.endsAt === "string" ? b.endsAt : "").getTime();
-  if (!Number.isFinite(end) || end <= now + 30_000) return "Pick a time at least a minute from now.";
-  if (end > now + TIMER_MAX_MINUTES * 60_000) return "Timers can run for 30 days at most.";
+  const up = b.mode === "up";
+  let start: number | null = null;
+  let end = new Date(TIMER_NO_END).getTime();
+  if (up) {
+    start = b.startsAt ? new Date(String(b.startsAt)).getTime() : now;
+    if (!Number.isFinite(start) || start > now + 60_000) return "Pick a start time that is now or earlier.";
+  } else {
+    end = new Date(typeof b.endsAt === "string" ? b.endsAt : "").getTime();
+    if (!Number.isFinite(end) || end <= now + 30_000) return "Pick a time at least a minute from now.";
+    if (end > now + TIMER_MAX_MINUTES * 60_000) return "Timers can run for 30 days at most.";
+  }
   const style = b.style === "plain" ? "plain" : "embed";
   const body = text(b.body, 2000);
   const title = text(b.title, 256);
@@ -71,10 +86,12 @@ export function cleanTimerInput(b: Record<string, unknown>, now = Date.now()): T
     body,
     color: typeof b.color === "string" && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color.toLowerCase() : TIMER_DEFAULTS.color,
     bigClock: b.bigClock !== false,
-    endOn: b.endOn !== false,
+    endOn: !up && b.endOn !== false,
     endMessage: text(b.endMessage, 2000) || TIMER_DEFAULTS.endMessage,
-    rePing: b.rePing === true,
-    deleteWhenDone: b.deleteWhenDone === true,
+    rePing: !up && b.rePing === true,
+    deleteWhenDone: !up && b.deleteWhenDone === true,
+    mode: up ? "up" : "down",
+    startsAt: start === null ? null : new Date(start).toISOString(),
     endsAt: new Date(end).toISOString(),
   };
 }
@@ -99,6 +116,15 @@ export function timerClock(msLeft: number): string {
   return `${d ? `${d}d ` : ""}${d || h ? `${h}h ` : ""}${m}m left`;
 }
 
+/** The count-up clock, to the minute: "0m", "18h 51m", "412d 3h 5m". */
+export function timerElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 60_000));
+  const d = Math.floor(total / 1440);
+  const h = Math.floor(total / 60) % 24;
+  const m = total % 60;
+  return `${d ? `${d}d ` : ""}${d || h ? `${h}h ` : ""}${m}m`;
+}
+
 /** The mention text for a ping choice. */
 export function timerPingText(ping: string | null): string {
   if (!ping) return "";
@@ -106,12 +132,19 @@ export function timerPingText(ping: string | null): string {
   return `<@&${ping}>`;
 }
 
-type TimerShape = Pick<TimerInput, "name" | "ping" | "title" | "body" | "color" | "bigClock"> & { style: string; endsAt: Date | string | number };
+type TimerShape = Pick<TimerInput, "name" | "ping" | "title" | "body" | "color" | "bigClock"> & {
+  style: string;
+  mode?: string;
+  startsAt?: Date | string | number | null;
+  endsAt: Date | string | number;
+};
 
 /** The timer post as Discord should show it, at time `now`. Shared by the bot and the dashboard preview. */
 export function timerMessage(t: TimerShape, now = Date.now()) {
-  const end = new Date(t.endsAt).getTime();
-  const clock = timerClock(end - now);
+  const up = t.mode === "up";
+  // Count-up timers point every tag and the footer at the start time instead.
+  const end = up ? new Date(t.startsAt ?? now).getTime() : new Date(t.endsAt).getTime();
+  const clock = up ? timerElapsed(now - end) : timerClock(end - now);
   const clockLines = t.bigClock ? `\n\n## ${clock}\n-# Updates every minute` : "";
   const body = fillTimerText(t.body, end, t.name);
   const ping = timerPingText(t.ping);
@@ -124,7 +157,7 @@ export function timerMessage(t: TimerShape, now = Date.now()) {
       title: t.title ? fillTimerText(t.title, end, t.name) : null,
       description: (body + clockLines).trim() || null,
       color: t.color,
-      footer: "Ends",
+      footer: up ? "Started" : "Ends",
       timestamp: new Date(end).toISOString(),
     },
     clock,

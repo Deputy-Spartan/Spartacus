@@ -1,0 +1,2 @@
+ALTER TABLE "TimerPost" ADD COLUMN "mode" TEXT NOT NULL DEFAULT 'down';
+ALTER TABLE "TimerPost" ADD COLUMN "startsAt" TIMESTAMP(3);

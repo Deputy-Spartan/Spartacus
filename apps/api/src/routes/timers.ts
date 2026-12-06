@@ -33,7 +33,7 @@ router.post(P, requireAuth, requireGuildPermission, async (req, res) => {
   const running = await prisma.timerPost.count({ where: { guildId, status: "running" } });
   if (running >= TIMER_MAX_RUNNING) return res.status(400).json({ error: `You already have ${TIMER_MAX_RUNNING} timers running. Stop one first.` });
 
-  const row = await prisma.timerPost.create({ data: { guildId, ...input, channelId: input.channelId!, endsAt: new Date(input.endsAt) } });
+  const row = await prisma.timerPost.create({ data: { guildId, ...input, channelId: input.channelId!, startsAt: input.startsAt ? new Date(input.startsAt) : null, endsAt: new Date(input.endsAt) } });
   const { postTimer } = await import("@spartacus/bot");
   const error = await postTimer(client, row.id).catch((e: Error) => e.message);
   if (error) {
@@ -50,6 +50,7 @@ router.post(`${P}/:id/extend`, requireAuth, requireGuildPermission, async (req, 
   if (!Number.isFinite(minutes) || minutes === 0 || Math.abs(minutes) > 1440) return res.status(400).json({ error: "Pick how many minutes to add." });
   const t = await prisma.timerPost.findFirst({ where: { id, guildId, status: "running" } });
   if (!t) return res.status(404).json({ error: "That timer isn't running." });
+  if (t.mode === "up") return res.status(400).json({ error: "Count-up timers have no end time to change." });
   const endsAt = new Date(t.endsAt.getTime() + minutes * 60_000);
   if (endsAt.getTime() < Date.now() + 30_000) return res.status(400).json({ error: "That would end it in the past." });
   if (endsAt.getTime() > Date.now() + TIMER_MAX_MINUTES * 60_000) return res.status(400).json({ error: "Timers can run for 30 days at most." });

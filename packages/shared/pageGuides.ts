@@ -836,6 +836,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Tap + Create New and pick the Channel.",
       "Choose what's allowed.",
       "Add Required Prefixes or Banned Words if needed.",
+      "Turn on Text rules to allow only numbers, only letters, a set number of characters, or exact messages. Use Try a message to check it.",
       "Use Restrict to Specific Commands or Restrict Who Can Post Here if needed.",
       "Write the Notice Message people see, then save.",
     ],

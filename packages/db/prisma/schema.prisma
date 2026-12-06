@@ -1611,6 +1611,9 @@ model ChannelLock {
   // whatever the other toggles already allow) — empty means no requirement.
   requiredPrefixes  Json    @default("[]")
   bannedWords       Json    @default("[]")
+  // Text rules: numbers / letters / both (with a length) or an exact-match
+  // list. Null means no text rule. Shape: LockTextRule in packages/shared.
+  textRule          Json?
   // A non-empty allowlist restricts who can post a regular message here at
   // all — anyone whose id isn't listed and holds none of the listed roles
   // gets deleted immediately, before the allowImages/allowLinks/etc. checks

@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
+import { cleanLockTextRule, lockTextProblem } from "@spartacus/shared";
 
 export const name = Events.MessageCreate;
 
@@ -18,6 +19,7 @@ function shouldDelete(message: Message, lock: {
   bannedWords: unknown;
   allowedUserIds: unknown;
   allowedRoleIds: unknown;
+  textRule?: unknown;
 }): boolean {
   // A non-empty sender allowlist is a hard gate checked before anything
   // else — being on it doesn't excuse a message from the content rules
@@ -47,6 +49,13 @@ function shouldDelete(message: Message, lock: {
   if (hasImage && !lock.allowImages) return true;
   if (hasFile && !lock.allowFiles) return true;
   if (hasLink && !lock.allowLinks) return true;
+
+  // Text rules: numbers / letters / both (with a length) or an exact match.
+
+  const textRule = cleanLockTextRule(lock.textRule);
+
+  if (textRule && hasText && lockTextProblem(textRule, content)) return true;
+
 
   if (hasText) {
     const prefixes = Array.isArray(lock.requiredPrefixes) ? (lock.requiredPrefixes as string[]) : [];

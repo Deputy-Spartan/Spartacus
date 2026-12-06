@@ -39,3 +39,4 @@ export * from "./inviteTracker";
 export * from "./rsvpOptions";
 export * from "./raidAlerts";
 export * from "./timers";
+export * from "./channelLockText";

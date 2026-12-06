@@ -1776,6 +1776,7 @@ export interface ChannelLockRow {
   allowedCommands: string[];
   requiredPrefixes: string[];
   bannedWords: string[];
+  textRule?: import("@spartacus/shared").LockTextRule | null;
   allowedUserIds: string[];
   allowedRoleIds: string[];
   notifyEnabled: boolean;
@@ -1791,6 +1792,7 @@ export interface ChannelLockInput {
   allowedCommands: string[];
   requiredPrefixes: string[];
   bannedWords: string[];
+  textRule?: import("@spartacus/shared").LockTextRule | null;
   allowedUserIds: string[];
   allowedRoleIds: string[];
   notifyEnabled: boolean;

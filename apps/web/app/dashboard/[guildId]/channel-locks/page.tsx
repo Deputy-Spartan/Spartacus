@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LOCK_TEXT_DEFAULTS, LOCK_TEXT_MAX_LIST, lockTextProblem, lockTextSummary, type LockTextLength, type LockTextMode, type LockTextRule } from "@spartacus/shared";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
@@ -27,6 +28,7 @@ const EMPTY_FORM: ChannelLockInput = {
   allowedCommands: [],
   requiredPrefixes: [],
   bannedWords: [],
+  textRule: null,
   allowedUserIds: [],
   allowedRoleIds: [],
   notifyEnabled: false,
@@ -139,6 +141,143 @@ function TagList({
   );
 }
 
+const TEXT_MODES: Array<[LockTextMode, string, string]> = [
+  ["numbers", "Numbers only", "0-9"],
+  ["letters", "Letters only", "A-Z"],
+  ["both", "Numbers + letters", "no symbols"],
+  ["exact", "Exact match", "from a list"],
+];
+const TEXT_LENGTHS: Array<[LockTextLength, string]> = [
+  ["any", "Any length"],
+  ["exact", "Exactly"],
+  ["between", "Between"],
+];
+const TEXT_EXAMPLES: Array<[string, Partial<LockTextRule>, string]> = [
+  ["Counting channel", { mode: "numbers", length: "any", spaces: false }, "7"],
+  ["4-digit codes", { mode: "numbers", length: "exact", n: 4, spaces: false }, "1234"],
+  ["Player IDs (6-12)", { mode: "both", length: "between", min: 6, max: 12, spaces: false }, "Spartan42"],
+  ["One word only", { mode: "letters", length: "any", spaces: false }, "hello"],
+  ['"GG" only', { mode: "exact", list: ["GG"], ignoreCaps: true }, "gg"],
+];
+const TEXT_TRIES = ["1234", "12345", "12 34", "abc", "Spartan42", "GG", "nice one!"];
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-lg border px-3 py-2 text-sm font-semibold text-left ${on ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300 hover:border-white/25"}`}>
+      {children}
+    </button>
+  );
+}
+
+// Text rules: keep only numbers, letters, both (with a length) or an exact
+// match. The tester runs the same check the bot does.
+function TextRules({ value, onChange }: { value: LockTextRule | null; onChange: (rule: LockTextRule | null) => void }) {
+  const [sample, setSample] = useState("1234");
+  const rule = value ?? LOCK_TEXT_DEFAULTS;
+  const set = (p: Partial<LockTextRule>) => onChange({ ...rule, ...p });
+  const num = (v: string) => Math.max(1, Math.min(2000, parseInt(v) || 1));
+  const problem = value ? lockTextProblem(rule, sample) : null;
+  const numField = "w-24 bg-base-950 border border-white/10 rounded-lg p-2 text-sm";
+
+  return (
+    <div className="pt-4 border-t border-white/5 mb-4">
+      <Row label="Text rules" hint="Only keep messages whose text fits the rule. Everything else is deleted. Images with no text aren't checked." enabled={!!value} onChange={(on) => onChange(on ? { ...LOCK_TEXT_DEFAULTS } : null)} />
+      {value && (
+        <div className="grid gap-4 pt-3">
+          <div>
+            <p className="text-xs text-slate-500 mb-1.5">Quick start</p>
+            <div className="flex flex-wrap gap-1.5">
+              {TEXT_EXAMPLES.map(([name, patch, tryText]) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    onChange({ ...rule, ...patch, list: patch.list ? [...patch.list] : rule.list });
+                    setSample(tryText);
+                  }}
+                  className="rounded-lg border border-dashed border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:border-white/30"
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Messages can only be</label>
+            <div className="flex flex-wrap gap-1.5">
+              {TEXT_MODES.map(([mode, name, about]) => (
+                <Chip key={mode} on={rule.mode === mode} onClick={() => set({ mode })}>
+                  {name}
+                  <span className="block text-[11px] font-normal text-slate-500">{about}</span>
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          {rule.mode !== "exact" ? (
+            <>
+              <div>
+                <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">How many characters</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {TEXT_LENGTHS.map(([length, name]) => (
+                    <Chip key={length} on={rule.length === length} onClick={() => set({ length })}>
+                      {name}
+                    </Chip>
+                  ))}
+                </div>
+                {rule.length === "exact" && (
+                  <div className="flex items-center gap-2 mt-2 text-sm text-slate-400">
+                    <input type="number" min={1} max={2000} aria-label="Exact number of characters" className={numField} value={rule.n} onChange={(e) => set({ n: num(e.target.value) })} />
+                    characters
+                  </div>
+                )}
+                {rule.length === "between" && (
+                  <div className="flex flex-wrap items-center gap-2 mt-2 text-sm text-slate-400">
+                    <input type="number" min={1} max={2000} aria-label="At least" className={numField} value={rule.min} onChange={(e) => set({ min: num(e.target.value) })} />
+                    to
+                    <input type="number" min={1} max={2000} aria-label="At most" className={numField} value={rule.max} onChange={(e) => set({ max: num(e.target.value) })} />
+                    characters
+                  </div>
+                )}
+              </div>
+              <Row label="Allow spaces" hint={'Off means "12 34" is deleted. Spaces never count toward the total.'} enabled={rule.spaces} onChange={(spaces) => set({ spaces })} />
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Allowed messages</label>
+                <TagList values={rule.list} onChange={(list) => set({ list: list.slice(0, LOCK_TEXT_MAX_LIST) })} placeholder="e.g. GG" />
+                <p className="text-xs text-slate-600 mt-1">The whole message has to be one of these. Nothing before or after.</p>
+                {rule.list.length === 0 && <p className="text-xs text-amber-300 mt-1">Add at least one message. Until then nothing is checked.</p>}
+              </div>
+              <Row label="Ignore capital letters" hint={'"gg" and "GG" both count'} enabled={rule.ignoreCaps} onChange={(ignoreCaps) => set({ ignoreCaps })} />
+            </>
+          )}
+
+          <div className="rounded-xl border border-white/10 bg-base-950 p-3">
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2" htmlFor="lock-text-try">Try a message</label>
+            <input id="lock-text-try" className="w-full bg-base-900 border border-white/10 rounded-lg p-2.5 text-sm" value={sample} onChange={(e) => setSample(e.target.value)} placeholder="Type like a member would" />
+            <p className={`mt-2 text-sm font-semibold ${problem ? "text-rose-400" : "text-emerald-400"}`} aria-live="polite">
+              {problem ? `✕ Deleted: ${problem}` : sample.trim() ? "✓ Allowed" : "Type something to test it."}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {TEXT_TRIES.map((t) => {
+                const bad = lockTextProblem(rule, t);
+                return (
+                  <span key={t} className={`rounded-md px-2 py-1 text-xs font-mono ${bad ? "bg-rose-500/10 text-rose-300" : "bg-emerald-500/10 text-emerald-300"}`}>
+                    {bad ? "✕" : "✓"} {t}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LockFields({
   guildId,
   channelId,
@@ -212,6 +351,8 @@ function LockFields({
           <div className="mb-4">
             <TagList values={value.bannedWords} onChange={(v) => onChange({ bannedWords: v })} placeholder="Word to always delete" />
           </div>
+
+          <TextRules value={value.textRule ?? null} onChange={(textRule) => onChange({ textRule })} />
         </>
       )}
 
@@ -301,6 +442,7 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
       allowedCommands: row.allowedCommands,
       requiredPrefixes: row.requiredPrefixes,
       bannedWords: row.bannedWords,
+      textRule: row.textRule ?? null,
       allowedUserIds: row.allowedUserIds,
       allowedRoleIds: row.allowedRoleIds,
       notifyEnabled: row.notifyEnabled,
@@ -412,6 +554,7 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
                             !r.allowMessages && r.requiredPrefixes.length === 0 && "no plain text",
                             r.requiredPrefixes.length > 0 && `prefix required`,
                             r.bannedWords.length > 0 && `${r.bannedWords.length} banned word(s)`,
+                            r.textRule && lockTextSummary(r.textRule),
                           ]
                             .filter(Boolean)
                             .join(" · ") || "no restrictions"}

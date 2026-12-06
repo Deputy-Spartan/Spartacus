@@ -2,6 +2,10 @@ import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
+import { cleanLockTextRule } from "@spartacus/shared";
+
+// Prisma wants DbNull, not null, to clear a JSON column.
+const textRuleData = (v: unknown) => (cleanLockTextRule(v) as unknown as Prisma.InputJsonObject | null) ?? Prisma.DbNull;
 
 const router = Router();
 
@@ -43,6 +47,7 @@ router.post("/guilds/:guildId/channel-locks", requireAuth, requireGuildPermissio
     notifyEnabled,
     notifyContent,
     savedEmbedId,
+    textRule,
   } = req.body;
 
   const data = {
@@ -56,6 +61,7 @@ router.post("/guilds/:guildId/channel-locks", requireAuth, requireGuildPermissio
     allowedCommands: sanitizeCommandList(allowedCommands),
     requiredPrefixes: sanitizeStringList(requiredPrefixes),
     bannedWords: sanitizeStringList(bannedWords),
+    textRule: textRuleData(textRule),
     allowedUserIds: sanitizeStringList(allowedUserIds),
     allowedRoleIds: sanitizeStringList(allowedRoleIds),
     notifyEnabled: Boolean(notifyEnabled),
@@ -91,6 +97,7 @@ router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermis
     notifyEnabled,
     notifyContent,
     savedEmbedId,
+    textRule,
   } = req.body;
   const row = await prisma.channelLock.update({
     where: { id: req.params.id },
@@ -103,6 +110,7 @@ router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermis
       allowedCommands: sanitizeCommandList(allowedCommands),
       requiredPrefixes: sanitizeStringList(requiredPrefixes),
       bannedWords: sanitizeStringList(bannedWords),
+      textRule: textRuleData(textRule),
       allowedUserIds: sanitizeStringList(allowedUserIds),
       allowedRoleIds: sanitizeStringList(allowedRoleIds),
       notifyEnabled: Boolean(notifyEnabled),

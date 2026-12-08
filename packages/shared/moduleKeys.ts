@@ -67,6 +67,8 @@ export const MODULE_KEYS = [
   "PRE_STREAM",
   "STREAM_SCHEDULE",
   "RAID_ALERTS",
+  "MEMBER_TOOLS",
+  "STAFF_TOOLS",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -125,6 +127,8 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   PROFILE_CARDS: "Profile Cards",
   PLAYING_NOW: "Playing Now",
   RAID_ALERTS: "Alert Buttons",
+  MEMBER_TOOLS: "Member Tools",
+  STAFF_TOOLS: "Staff Tools",
   CONFESSIONS: "Anonymous",
   MEMBER_MILESTONES: "Member Milestones",
   RULES_GATE: "Rules Gate",

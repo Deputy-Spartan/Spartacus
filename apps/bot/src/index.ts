@@ -217,6 +217,8 @@ export { openTournament, tournamentCheckIn, startTournamentNow, setTieWinner, re
 // Re-exported so apps/api's Playing Now page can post the panel and make roles.
 export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement/playingNow";
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
+export { syncFindPanel } from "./modules/community/memberTools";
+export { syncInbox } from "./modules/moderation/staffTools";
 export { postTimer, refreshTimer, stopTimer } from "./modules/utility/timerPosts";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
@@ -327,6 +329,8 @@ export function startBot() {
     import("./lib/chatCommands").then((m) => m.startChatTimersJob()).catch(() => null);
     startMessageActivityJob();
     startEconomyJobs(c);
+    import("./modules/community/alertSnooze").then((m) => m.startSnoozeJob(c)).catch(() => null);
+    import("./modules/moderation/staffTools").then((m) => m.startStaffInboxJob(c)).catch(() => null);
 
     const { primeAllGuildInvites, loadLinkOwners, startInviteRewardJob } = await import("./modules/community/inviteTracking");
     await loadLinkOwners().catch(() => null);
@@ -406,6 +410,7 @@ export function startBot() {
   client.on(Events.MessageReactionRemove, pollVotes.onReactionRemove);
   client.on(Events.MessageReactionAdd, starboard.execute);
   client.on(Events.MessageReactionRemove, starboard.onReactionRemove);
+  client.on(Events.MessageReactionAdd, (r, u) => void import("./modules/community/memberTools").then((m) => m.onSaveReaction(r, u)).catch(() => null));
 
   client.on(Events.GuildAuditLogEntryCreate, antiNuke.execute);
   client.on(Events.GuildAuditLogEntryCreate, permWatch.execute);

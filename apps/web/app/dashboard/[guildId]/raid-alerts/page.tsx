@@ -27,7 +27,7 @@ import {
   type RaidAlertColor,
   type RaidAlertSettings,
 } from "@spartacus/shared";
-import { api, type EmbedCreatorPresetRow, type RaidAlertsView } from "../../../../lib/api";
+import { api, type EmbedCreatorPresetRow, type RaidAlertsView, type RunStatsView } from "../../../../lib/api";
 import { useAutoSave } from "../../../../lib/useAutoSave";
 import { setModuleEnabled, useModules } from "../../../../lib/useModules";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
@@ -266,6 +266,39 @@ function AlertEmbedEditor({ r, onChange }: { r: AlertButtonRow; onChange: (e: Al
       <button type="button" onClick={() => onChange(defaultAlertEmbed(r))} className="justify-self-start text-xs text-slate-400 hover:text-slate-200 hover:underline">
         Reset the message to the starting look
       </button>
+    </div>
+  );
+}
+
+// Run stats this month: who called and joined the most alerts (same as /runstats top).
+function RunStats({ guildId }: { guildId: string }) {
+  const [v, setV] = useState<RunStatsView | null>(null);
+  useEffect(() => {
+    api.getRunStats(guildId).then(setV).catch(() => setV(null));
+  }, [guildId]);
+  if (!v) return null;
+  return (
+    <div className="rounded-lg bg-base-950 px-3 py-2.5">
+      <p className="text-sm font-semibold">🏆 Most runs this month</p>
+      <p className="text-xs text-slate-500 mb-2">
+        {v.alerts} alert{v.alerts === 1 ? "" : "s"} this month{v.snoozed ? ` · ${v.snoozed} member${v.snoozed === 1 ? "" : "s"} snoozed right now` : ""}. Sending an alert or tapping its join button counts as a run. Members see this with /runstats.
+      </p>
+      {v.top.length ? (
+        <ol className="grid gap-1 text-sm">
+          {v.top.map((c, n) => (
+            <li key={c.userId} className="flex justify-between gap-3">
+              <span className="min-w-0 truncate">
+                {n + 1}. {v.names[c.userId] ?? c.userId}
+              </span>
+              <span className="shrink-0 text-slate-400 tabular-nums">
+                {c.runs} runs · {c.called} called · {c.joined} joined
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-xs text-slate-400">No runs yet this month.</p>
+      )}
     </div>
   );
 }
@@ -928,6 +961,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
             setPressRole(v);
             if (!v) set({ pressRoleId: null });
           }, <RoleSelect guildId={guildId} value={d.pressRoleId} onChange={(id) => set({ pressRoleId: id || null })} placeholder="Pick who can press" />)}
+          {switchRow("😴 Snooze pings button", "A button under the panel that stops a member's alert pings for 2 hours, 8 hours or until tomorrow. It takes their ping roles off and gives them back when the time is up. /snooze works too.", d.snooze !== false, (v) => set({ snooze: v }))}
         </>
       ),
     },
@@ -961,6 +995,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
           {missing.length > 0 && <p className="text-xs text-rose-400">Before posting: {missing.join(", ")}.</p>}
           {dirty && <p className="text-xs text-amber-300">⚠ Changes not posted yet. Tap Update panel.</p>}
           {result && <p className={`text-xs ${result.ok ? "text-emerald-400" : "text-rose-400"}`}>{result.text}</p>}
+          <RunStats guildId={guildId} />
         </>
       ),
     },

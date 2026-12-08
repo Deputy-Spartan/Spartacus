@@ -188,6 +188,8 @@ enum ModuleKey {
   PRE_STREAM
   STREAM_SCHEDULE
   RAID_ALERTS
+  MEMBER_TOOLS
+  STAFF_TOOLS
 }
 
 model GrowthSnapshot {
@@ -3815,6 +3817,7 @@ model RaidAlertConfig {
   undo            Boolean @default(true)
   onMyWay         Boolean @default(true)
   pressRoleId     String?
+  snooze          Boolean @default(true) // a Snooze pings button under the panel
   groups          Json    @default("[]") // Alert Buttons rows; empty = old single raid row above
 
   @@index([guildId])
@@ -3871,4 +3874,66 @@ model TimerPost {
 
   @@index([status, endsAt])
   @@index([guildId, createdAt])
+}
+
+// Alert Buttons: a member's snoozed ping roles, given back at `until`.
+model AlertSnooze {
+  id      String   @id @default(cuid())
+  guildId String
+  userId  String
+  roleIds Json     @default("[]")
+  until   DateTime
+
+  @@unique([guildId, userId])
+  @@index([until])
+}
+
+// Member Tools: /split, /find and saving a message with a reaction.
+model MemberToolsConfig {
+  id              String  @id @default(cuid())
+  guildId         String  @unique
+  splitOn         Boolean @default(true)
+  splitCut        Int     @default(0) // % kept for the clan bank before sharing
+  currency        String  @default("$")
+  saveOn          Boolean @default(true)
+  saveEmoji       String  @default("🔖")
+  findOn          Boolean @default(true)
+  findTitle       String  @default("🧭 What are you looking for?")
+  findTopics      Json    @default("[]") // [{ label, emoji, channelId, note }]
+  findChannelId   String? // where the "Find a channel" button is posted
+  findMessageId   String?
+}
+
+// Staff Tools: private notes on members.
+model StaffNote {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  authorId  String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([guildId, userId])
+  @@index([guildId, createdAt])
+}
+
+// Staff Tools: the staff inbox panel and who claimed what on it.
+model StaffToolsConfig {
+  id             String  @id @default(cuid())
+  guildId        String  @unique
+  inboxChannelId String?
+  inboxMessageId String?
+  inboxKinds     Json    @default("[\"ticket\",\"report\",\"appeal\",\"application\",\"modmail\",\"support\"]")
+}
+
+model StaffClaim {
+  id        String   @id @default(cuid())
+  guildId   String
+  kind      String // ticket | report | appeal | application | modmail | support
+  itemId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([kind, itemId])
+  @@index([guildId])
 }

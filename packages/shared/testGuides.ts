@@ -190,6 +190,26 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
       "Tap a quick answer in the reply (like 3-5) and check the alert shows it.",
       "Tap the join button, then the finish button, and check the alert turns grey.",
       "Add a second row (like Sale Run) on the dashboard, tap Update panel, and try one of its buttons.",
+      "Tap 😴 Snooze pings → 2 hours and check your ping role is gone, then tap Wake me now and check it's back.",
+      "Run /runstats and check the alert you sent is counted.",
+    ],
+    needs: "Nothing extra.",
+  },
+  "/member-tools": {
+    prepared: "Nothing is posted ahead of time. Add a /find topic on the dashboard first.",
+    tryIt: [
+      "Run /split amount:100k who:@yourself and check the shares.",
+      "Run /find and tap a topic. Check it jumps to the right channel.",
+      "React 🔖 to a message and check Spartacus DMs you a copy.",
+    ],
+    needs: "Your DMs open for the 🔖 test.",
+  },
+  "/staff-tools": {
+    prepared: "Pick this channel as the inbox on the dashboard and tap Post the inbox.",
+    tryIt: [
+      "Run /lookup on yourself and check the card.",
+      "Run /note add on yourself, then /lookup again and check the note shows.",
+      "Open a test ticket, tap 🔄 Refresh on the inbox, then claim it.",
     ],
     needs: "Nothing extra.",
   },

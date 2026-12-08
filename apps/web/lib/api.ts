@@ -2266,6 +2266,32 @@ export interface TimersView {
   timers: TimerRow[];
 }
 
+export interface MemberToolsView {
+  settings: import("@spartacus/shared").MemberToolsSettings;
+  posted: boolean;
+  panelError: string | null;
+}
+export interface StaffNoteRow {
+  id: string;
+  userId: string;
+  authorId: string;
+  text: string;
+  createdAt: string;
+}
+export interface StaffToolsView {
+  settings: import("@spartacus/shared").StaffToolsSettings;
+  posted: boolean;
+  panelError: string | null;
+  noteCount: number;
+  notes: StaffNoteRow[];
+  names: Record<string, string>;
+}
+export interface RunStatsView {
+  top: import("@spartacus/shared").RunCount[];
+  names: Record<string, string>;
+  alerts: number;
+  snoozed: number;
+}
 export interface RaidAlertsView {
   settings: import("@spartacus/shared").RaidAlertSettings;
   panelId: string | null; // null = no panel saved yet
@@ -2404,6 +2430,14 @@ export const api = {
   removeTournamentEntry: (guildId: string, id: string, entryId: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}/entries/${entryId}/remove`, { method: "POST", body: "{}" }),
   deleteTournament: (guildId: string, id: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}`, { method: "DELETE" }),
   getPlayingNow: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`),
+  getMemberTools: (guildId: string) => request<MemberToolsView>(`/guilds/${guildId}/member-tools`),
+  saveMemberTools: (guildId: string, s: import("@spartacus/shared").MemberToolsSettings) => request<MemberToolsView>(`/guilds/${guildId}/member-tools`, { method: "PUT", body: JSON.stringify(s) }),
+  postFindPanel: (guildId: string) => request<MemberToolsView>(`/guilds/${guildId}/member-tools/post`, { method: "POST", body: "{}" }),
+  getStaffTools: (guildId: string) => request<StaffToolsView>(`/guilds/${guildId}/staff-tools`),
+  saveStaffTools: (guildId: string, s: import("@spartacus/shared").StaffToolsSettings) => request<StaffToolsView>(`/guilds/${guildId}/staff-tools`, { method: "PUT", body: JSON.stringify(s) }),
+  postStaffInbox: (guildId: string) => request<StaffToolsView>(`/guilds/${guildId}/staff-tools/post`, { method: "POST", body: "{}" }),
+  deleteStaffNote: (guildId: string, id: string) => request<StaffToolsView>(`/guilds/${guildId}/staff-tools/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getRunStats: (guildId: string) => request<RunStatsView>(`/guilds/${guildId}/raid-alerts/run-stats`),
   getRaidAlerts: (guildId: string, panel?: string | null) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts${panel ? `?panel=${encodeURIComponent(panel)}` : ""}`),
   createRaidAlertPanel: (guildId: string, name: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels`, { method: "POST", body: JSON.stringify({ name }) }),
   deleteRaidAlertPanel: (guildId: string, panel: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels/${encodeURIComponent(panel)}`, { method: "DELETE" }),

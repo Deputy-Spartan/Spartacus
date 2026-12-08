@@ -43,6 +43,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/reports", label: "Player Reports", icon: "🚩", moduleKey: "PLAYER_REPORTS" },
       { href: "/warn-escalation", label: "Warn Escalation", icon: "📈", moduleKey: "WARN_ESCALATION" },
       { href: "/appeals", label: "Appeals", icon: "🙏", moduleKey: "BAN_APPEALS" },
+      { href: "/staff-tools", label: "Staff Tools", icon: "🗂️", moduleKey: "STAFF_TOOLS" },
       { href: "/mod-digest", label: "Weekly Staff Report", icon: "📋", moduleKey: "MOD_DIGEST" },
       { href: "/slow-mode", label: "Slow Mode", icon: "🐢", moduleKey: "SLOW_MODE" },
       { href: "/channel-locks", label: "Channel Locks", icon: "🔒", moduleKey: "CHANNEL_LOCKS" },
@@ -108,6 +109,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/lfg", label: "LFG", icon: "👥", moduleKey: "LFG" },
       { href: "/playing-now", label: "Playing Now", icon: "🎮", moduleKey: "PLAYING_NOW" },
       { href: "/raid-alerts", label: "Alert Buttons", icon: "🚨", moduleKey: "RAID_ALERTS" },
+      { href: "/member-tools", label: "Member Tools", icon: "🧰", moduleKey: "MEMBER_TOOLS" },
     ],
   },
   {

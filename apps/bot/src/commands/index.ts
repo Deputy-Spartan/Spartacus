@@ -46,6 +46,12 @@ import raidlist from "./stream/raidlist";
 import prestream from "./stream/prestream";
 import title from "./stream/title";
 import gamenight from "./stream/gamenight";
+import split from "./community/split";
+import find from "./community/find";
+import runstats from "./community/runstats";
+import snooze from "./community/snooze";
+import lookup from "./moderation/lookup";
+import note from "./moderation/note";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -96,6 +102,12 @@ for (const command of [
   prestream,
   title,
   gamenight,
+  split,
+  find,
+  runstats,
+  snooze,
+  lookup,
+  note,
 ]) {
   commands.set(command.data.name, command);
 }

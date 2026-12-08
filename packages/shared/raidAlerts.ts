@@ -80,6 +80,7 @@ export interface RaidAlertSettings {
   embedColor: string; // #rrggbb
   savedEmbedId: string | null;
   pressRoleId: string | null; // null = everyone can press
+  snooze: boolean; // a 😴 Snooze pings button under the panel
   rows: AlertButtonRow[];
   presets: AlertButtonRow[]; // the server's own "Add a row" choices
 }
@@ -278,6 +279,7 @@ export const RAID_ALERT_DEFAULTS: RaidAlertSettings = {
   embedColor: "#da373c",
   savedEmbedId: null,
   pressRoleId: null,
+  snooze: true,
   rows: [rowFromPreset(ALERT_ROW_PRESETS[0])],
   presets: ALERT_ROW_PRESETS.map(rowFromPreset),
 };
@@ -407,6 +409,7 @@ export function cleanRaidAlerts(b: Record<string, unknown>): RaidAlertSettings {
     embedColor: typeof b.embedColor === "string" && /^#[0-9a-fA-F]{6}$/.test(b.embedColor) ? b.embedColor.toLowerCase() : D.embedColor,
     savedEmbedId: typeof b.savedEmbedId === "string" && b.savedEmbedId.length <= 40 && b.savedEmbedId ? b.savedEmbedId : null,
     pressRoleId: snowflake(b.pressRoleId),
+    snooze: b.snooze !== false,
     rows: Array.isArray(b.rows) ? cleanAlertRows(b.rows) : alertRowsFromConfig(b),
     // Never saved = the 10 defaults. An empty list means they deleted them all.
     presets: Array.isArray(b.presets) ? b.presets.slice(0, ALERT_PRESETS_MAX).map(cleanAlertRow) : defaultAlertPresets(),

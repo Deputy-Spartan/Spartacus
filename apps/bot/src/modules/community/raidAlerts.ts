@@ -89,6 +89,9 @@ function whereReply(cfg: RaidAlertConfig, g: number, b: number, r: AlertButtonRo
 
 // ---- The panel ----
 
+// The 😴 Snooze pings button under the panel.
+const snoozeRow = () => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setCustomId("raid:snooze").setLabel("Snooze pings").setEmoji("😴").setStyle(ButtonStyle.Secondary));
+
 function panelRows(cfg: RaidAlertConfig): Row[] {
   return rowsOf(cfg).map((r, g) => {
     const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
@@ -142,12 +145,16 @@ async function groupedPanel(guildId: string, cfg: RaidAlertConfig): Promise<Base
       }
     }
   }
+  // Room for one more row of buttons (a row and its button count as 2 of Discord's 40).
+  if (cfg.snooze && alertPanelParts(list) + 2 <= ALERT_PANEL_PARTS_MAX) box.addActionRowComponents(snoozeRow());
   return { components: [box], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 
 async function panelMessage(guildId: string, cfg: RaidAlertConfig): Promise<BaseMessageOptions> {
   if (cfg.style !== "ask" && alertPanelGrouped(rowsOf(cfg), "tap")) return groupedPanel(guildId, cfg);
   const rows = panelRows(cfg);
+  // Discord allows 5 rows of buttons, so Snooze only fits with 4 rows or fewer.
+  if (cfg.snooze && rows.length < 5) rows.push(snoozeRow());
   const saved = await resolveSavedEmbed(cfg.savedEmbedId);
   if (saved) {
     const payload = await buildSavedEmbedPayload(guildId, saved);
@@ -270,6 +277,10 @@ async function refreshAlert(client: Client, a: RaidAlert, r: AlertButtonRow) {
 
 export async function handleRaidAlert(i: Press) {
   const guildId = i.guildId!;
+  if (i.isButton() && (i.customId === "raid:snooze" || i.customId.startsWith("raid:snz:"))) {
+    const { handleSnoozeButton } = await import("./alertSnooze");
+    return handleSnoozeButton(i);
+  }
   const parts = i.customId.split(":");
   const [, action, id, value] = parts;
   const gone = "That button was removed. The panel will update soon.";

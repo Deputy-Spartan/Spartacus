@@ -129,6 +129,26 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  if (interaction.isButton() && interaction.customId.startsWith("mtool:")) {
+    if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "MEMBER_TOOLS"))) {
+      await interaction.reply({ content: "⚠️ Member Tools is turned off in this server.", ephemeral: true });
+      return;
+    }
+    const { handleMemberTool } = await import("../modules/community/memberTools");
+    await handleMemberTool(interaction);
+    return;
+  }
+
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("stool:")) {
+    if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "STAFF_TOOLS"))) {
+      await interaction.reply({ content: "⚠️ Staff Tools is turned off in this server.", ephemeral: true });
+      return;
+    }
+    const { handleStaffTool } = await import("../modules/moderation/staffTools");
+    await handleStaffTool(interaction);
+    return;
+  }
+
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && /^(pn|pnset|pnnote)(:|$)/.test(interaction.customId)) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "PLAYING_NOW"))) {
       await interaction.reply({ content: "⚠️ Playing Now is turned off in this server.", ephemeral: true });

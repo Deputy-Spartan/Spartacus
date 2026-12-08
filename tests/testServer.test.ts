@@ -54,10 +54,10 @@ test("a server that already matches needs nothing", () => {
 
 // The grouping before the pages were regrouped, by page name.
 const OLD: Record<string, string[]> = {
-  Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Weekly Staff Report", "Warn Escalation", "Appeals"],
+  Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Weekly Staff Report", "Warn Escalation", "Appeals", "Staff Tools"],
   Security: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Server Backup", "Verification", "Rules", "Honeypot", "Perm Watch"],
   Community: ["Welcome", "Reaction Roles", "Sticky Messages", "Starboard", "Temp Channels", "AI Chat", "Birthdays", "Member Milestones", "Anonymous", "Event Scheduler", "LFG"],
-  Engagement: ["Embed Creator", "Announcements", "Quote of the Day", "Matchmaking", "Playing Now", "Alert Buttons", "Giveaways", "Invite Tracker", "Polls", "Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck", "Custom Commands", "Weekly Recap", "Bump Reminder", "Timers", "Suggestion Analytics", "Server Partnerships", "Counting Game"],
+  Engagement: ["Embed Creator", "Announcements", "Quote of the Day", "Matchmaking", "Playing Now", "Alert Buttons", "Member Tools", "Giveaways", "Invite Tracker", "Polls", "Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck", "Custom Commands", "Weekly Recap", "Bump Reminder", "Timers", "Suggestion Analytics", "Server Partnerships", "Counting Game"],
   "Levelling & Economy": ["Economy Hub"],
   Support: ["Tickets", "Applications", "Support DM"],
   Utility: ["Role Manager", "Channel Locks", "Slow Mode", "Server Stat Channels", "Status Channel", "Server Config Templates", "Growth Analytics"],
@@ -93,12 +93,12 @@ test("a server set up under the old groups is moved over, with nothing lost", ()
 
 // The 11 groups from before they were folded into 5, by page name.
 const ELEVEN: Record<string, string[]> = {
-  Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Warn Escalation", "Appeals", "Weekly Staff Report", "Slow Mode", "Channel Locks"],
+  Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Warn Escalation", "Appeals", "Staff Tools", "Weekly Staff Report", "Slow Mode", "Channel Locks"],
   Protection: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Perm Watch", "Honeypot", "Server Backup"],
   Onboarding: ["Welcome", "Verification", "Rules"],
   Streaming: ["Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck"],
   Messaging: ["Announcements", "Quote of the Day", "Sticky Messages", "Embed Creator", "Custom Commands", "Bump Reminder", "Timers"],
-  "Groups & Events": ["Event Scheduler", "Matchmaking", "LFG", "Playing Now", "Alert Buttons"],
+  "Groups & Events": ["Event Scheduler", "Matchmaking", "LFG", "Playing Now", "Alert Buttons", "Member Tools"],
   "Fun & Engagement": ["Giveaways", "Invite Tracker", "Polls", "Starboard", "Counting Game", "Anonymous", "AI Chat", "Birthdays"],
   "Levelling & Economy": ["Economy Hub"],
   "Roles & Channels": ["Role Manager", "Reaction Roles", "Temp Channels", "Server Config Templates", "Server Partnerships"],

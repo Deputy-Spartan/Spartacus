@@ -767,7 +767,40 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Then tap a quick answer (like 3-5 raiders), or ↩ Undo within 15 seconds if it was a mistake.",
       "Others tap the join button (like 🛡️ On my way) on the alert. Anyone taps ✅ the finish button when it's done.",
     ],
-    tips: ["Need buttons in another channel? Tap + New panel at the top. Each panel has its own channel, rows and message.", "Make the + Add a row list yours: edit or delete presets, or save a row as a preset.", "Each row has its own cooldown, so the same button can't be spammed.", "Prefer a form? Switch the style to 📝 Ask first: one button per row that asks which one, a question and a note.", "Discord fits 5 rows of 5 buttons in one panel."],
+    tips: ["Need buttons in another channel? Tap + New panel at the top. Each panel has its own channel, rows and message.", "Make the + Add a row list yours: edit or delete presets, or save a row as a preset.", "Each row has its own cooldown, so the same button can't be spammed.", "Prefer a form? Switch the style to 📝 Ask first: one button per row that asks which one, a question and a note.", "Discord fits 5 rows of 5 buttons in one panel.", "😴 Snooze pings takes a member's ping roles off for 2 hours, 8 hours or until tomorrow, then gives them back. /snooze does the same.", "/runstats shows how many runs someone called and joined, and /runstats top shows the top 10."],
+  },
+  "/member-tools": {
+    title: "Member Tools",
+    purpose: "Small tools that make the server easier to use: split loot fairly with /split, find the right channel with /find, and save any message to your DMs with a 🔖 reaction.",
+    before: ["The channels you want /find to point to, like #rob-runs and #roles."],
+    steps: [
+      "Turn it on.",
+      "Loot split: set the clan bank cut (or 0) and the money sign.",
+      "Find a channel: add topics, each with an emoji, a name and a channel. Optionally post a 🧭 button in your welcome channel.",
+      "Save a message: pick the emoji members react with.",
+    ],
+    members: [
+      "/split amount:250k splits it between everyone in your voice channel, or the people you @ in who.",
+      "/find shows a button for each topic that jumps straight to its channel.",
+      "React 🔖 to any message and Spartacus DMs you a copy with a link back to it. The reaction is removed so nobody else sees it.",
+    ],
+    tips: ["Amounts can be written like 250000, 250k, 1.5m or $250,000.", "Members need their DMs open for 🔖 to work. If they're closed, Spartacus tells them."],
+  },
+  "/staff-tools": {
+    title: "Staff Tools",
+    purpose: "Helps staff keep track of everything: look up anyone on one card, keep private notes on members, and see everything waiting on staff in one inbox.",
+    before: ["A staff-only channel for the inbox, like #staff-inbox."],
+    steps: [
+      "Turn it on.",
+      "Pick the staff channel for the inbox and what it shows, then tap Post the inbox.",
+      "Staff use /lookup and /note in any channel. Only staff can see the answers.",
+    ],
+    members: [
+      "/lookup @name shows when they joined, who invited them, warnings, cases, tickets, reports, appeals, notes, level and voice time.",
+      "/note add @name saves a private note. /note list @name shows them. Notes show on the lookup card too.",
+      "The inbox lists open tickets, reports, appeals, applications, modmail and support chats. Pick one in Claim so two staff don't take the same thing.",
+    ],
+    tips: ["/lookup and /note are for members with Timeout Members permission by default. Change it in Server Settings → Integrations.", "The inbox updates itself every 2 minutes, or tap 🔄 Refresh."],
   },
   "/timers": {
     title: "Timers",

@@ -52,6 +52,7 @@ function panelData(s: RaidAlertSettings) {
     embedColor: s.embedColor,
     savedEmbedId: s.savedEmbedId,
     pressRoleId: s.pressRoleId,
+    snooze: s.snooze,
     groups: rows as unknown as object[],
     // The old single-row columns follow row 1.
     roleId: first.roleId,

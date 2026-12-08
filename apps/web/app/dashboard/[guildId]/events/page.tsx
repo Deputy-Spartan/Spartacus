@@ -216,6 +216,7 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
   const [error, setError] = useState<string | null>(null);
   const [templates, setTemplates] = useState<EventTemplateRow[]>([]);
   const [embedToLoad, setEmbedToLoad] = useState<SavedEmbedRow | undefined>(undefined);
+  const [reposting, setReposting] = useState<EventRow | null>(null);
   // Names a new event's own embed until it's created.
   const [formKey, setFormKey] = useState(() => `new-${Date.now().toString(36)}`);
 
@@ -292,6 +293,26 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
     }
     setSaving(false);
     setView("root");
+    refreshEvents();
+  }
+
+  // Posts a past event again: same everything, new date/time from the pop-up.
+  async function repostEvent(event: EventRow, startTime: string) {
+    await api.createEvent(params.guildId, {
+      title: event.title,
+      description: event.description ?? "",
+      channelId: event.channelId,
+      startTime,
+      reminderMinutesBefore: event.reminderMinutesBefore,
+      embedEnabled: event.embedEnabled,
+      embedColor: event.embedColor ?? "#00E5FF",
+      buttons: event.buttons,
+      enabledRoles: event.enabledRoles,
+      rsvpOptions: event.rsvpOptions ?? [],
+      embedExtra: event.embedExtra ?? {},
+      savedEmbedId: event.savedEmbedId ?? null,
+    });
+    setReposting(null);
     refreshEvents();
   }
 
@@ -570,9 +591,23 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
         <div>
           <PanelHeader title="Past Events" onBack={() => setView("root")} />
           <NeonCard>
-            <EventList events={past} onEdit={goEdit} onDelete={removeEvent} empty="no events found" dim />
+            <EventList events={past} onEdit={goEdit} onDelete={removeEvent} onRepost={setReposting} empty="no events found" dim />
           </NeonCard>
         </div>
+      )}
+
+      {reposting && (
+        <RepostDialog
+          event={reposting}
+          onCancel={() => setReposting(null)}
+          onRepost={(startTime) => repostEvent(reposting, startTime)}
+          onChangeMore={(startTime) => {
+            goEdit({ ...reposting, startTime });
+            setEditingId(null);
+            setFormKey(`new-${Date.now().toString(36)}`);
+            setReposting(null);
+          }}
+        />
       )}
 
       {view === "attendance" && <AttendanceView events={events} onBack={() => setView("root")} />}
@@ -601,16 +636,82 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
   );
 }
 
+// Same day and time as the old event, moved forward a week at a time until
+// it's in the future — a good guess for weekly raids/streams.
+function nextSameSlot(startTime: string): string {
+  const week = 7 * 24 * 60 * 60 * 1000;
+  let t = new Date(startTime).getTime();
+  const now = Date.now();
+  if (Number.isNaN(t)) return "";
+  if (t <= now) t += Math.ceil((now - t) / week) * week;
+  return new Date(t).toISOString();
+}
+
+function RepostDialog({
+  event,
+  onCancel,
+  onRepost,
+  onChangeMore,
+}: {
+  event: EventRow;
+  onCancel: () => void;
+  onRepost: (startTime: string) => Promise<void>;
+  onChangeMore: (startTime: string) => void;
+}) {
+  const [startTime, setStartTime] = useState(() => nextSameSlot(event.startTime));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function go() {
+    if (!startTime) return setError("Pick a date and time.");
+    if (new Date(startTime).getTime() <= Date.now()) return setError("Pick a time that hasn't happened yet.");
+    setError(null);
+    setBusy(true);
+    try {
+      await onRepost(startTime);
+    } catch {
+      setError("Couldn't repost. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-label="Repost event" onClick={onCancel}>
+      <div className="w-full max-w-md rounded-xl bg-base-900 border border-white/10 p-5" onClick={(e) => e.stopPropagation()}>
+        <p className="font-semibold mb-1">Repost event</p>
+        <p className="text-sm text-slate-400 mb-4 truncate">⚔️ {event.title}</p>
+        <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">New date and time</label>
+        <DateTimeZoneField value={startTime} onChange={setStartTime} />
+        <p className="text-xs text-slate-500 mt-2">Posts in the same channel with the same look and buttons. Sign-ups start fresh.</p>
+        <FormError message={error} />
+        <div className="flex flex-wrap items-center gap-3 mt-4">
+          <button onClick={go} disabled={busy} className="neon-button">
+            {busy ? "Posting…" : "Repost"}
+          </button>
+          <button onClick={() => onChangeMore(startTime)} disabled={busy} className="text-sm text-slate-400 hover:text-neon-blue">
+            Change more first
+          </button>
+          <button onClick={onCancel} disabled={busy} className="text-sm text-slate-500 hover:text-slate-300 ml-auto">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EventList({
   events,
   onEdit,
   onDelete,
+  onRepost,
   empty,
   dim,
 }: {
   events: EventRow[];
   onEdit: (e: EventRow) => void;
   onDelete: (id: string) => void;
+  onRepost?: (e: EventRow) => void;
   empty: string;
   dim?: boolean;
 }) {
@@ -631,6 +732,11 @@ function EventList({
                 <p className="text-xs text-slate-500 mt-1">{new Date(event.startTime).toLocaleString()}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                {onRepost && (
+                  <button onClick={() => onRepost(event)} className="text-neon-blue hover:text-white text-xs font-medium">
+                    Repost
+                  </button>
+                )}
                 <button onClick={() => onEdit(event)} className="text-slate-500 hover:text-neon-blue text-xs">
                   Edit
                 </button>

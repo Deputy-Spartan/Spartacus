@@ -21,6 +21,15 @@ export async function execute(interaction: Interaction) {
 }
 
 async function route(interaction: Interaction) {
+  // Suggestions while someone types a command option (like /heist name).
+  if (interaction.isAutocomplete()) {
+    const command = commands.get(interaction.commandName);
+    if (!command?.autocomplete || !interaction.guildId) return void (await interaction.respond([]).catch(() => null));
+    if (command.moduleKey && !(await isModuleEnabled(interaction.guildId, command.moduleKey))) return void (await interaction.respond([]).catch(() => null));
+    await command.autocomplete(interaction);
+    return;
+  }
+
   // These two happen in a DM (the appeal button/modal live on a DM the bot
   // sent), so they must be handled before the guild-only gate below.
   if (interaction.isButton() && interaction.customId.startsWith("appeal:start:")) {

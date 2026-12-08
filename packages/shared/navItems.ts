@@ -110,6 +110,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/playing-now", label: "Playing Now", icon: "🎮", moduleKey: "PLAYING_NOW" },
       { href: "/raid-alerts", label: "Alert Buttons", icon: "🚨", moduleKey: "RAID_ALERTS" },
       { href: "/member-tools", label: "Member Tools", icon: "🧰", moduleKey: "MEMBER_TOOLS" },
+      { href: "/rob-run", label: "ROB RUN Intel", icon: "💰", moduleKey: "ROB_RUN" },
     ],
   },
   {

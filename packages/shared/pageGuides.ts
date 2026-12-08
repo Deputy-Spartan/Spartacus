@@ -786,6 +786,23 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["Amounts can be written like 250000, 250k, 1.5m or $250,000.", "Members need their DMs open for 🔖 to work. If they're closed, Spartacus tells them."],
   },
+  "/rob-run": {
+    title: "ROB RUN Intel",
+    purpose: "ROB RUN game info right in Discord, from MetaForge: look up any heist or item, a live server board, a channel showing how many people are playing, and heist gear on your Rob Run alerts.",
+    before: ["A channel for the server board, like #rob-run-servers (optional).", "A voice channel for the player count (optional). Lock it so nobody joins it."],
+    steps: [
+      "Turn it on. /heist and /item work right away.",
+      "Pick a channel for the server board and tap Post the board.",
+      "Pick a voice channel for the player count.",
+      "Leave Heist gear on alerts on, and name an Alert Buttons button or place after a heist (like Looty Bay Bank).",
+    ],
+    members: [
+      "/heist shows the gear to bring, security, cash and best loot for a heist. Start typing and Discord suggests names.",
+      "/item shows an item's buy and sell prices, rarity and stats. Weapons show damage, magazine and reload.",
+      "Alerts for a heist show what everyone needs to bring.",
+    ],
+    tips: ["The data comes from MetaForge, made by their team and players, not the game studio. Every post links back to them, as they ask.", "The board and the player count update every 10 minutes. Discord only lets a channel be renamed twice every 10 minutes."],
+  },
   "/staff-tools": {
     title: "Staff Tools",
     purpose: "Helps staff keep track of everything: look up anyone on one card, keep private notes on members, and see everything waiting on staff in one inbox.",

@@ -195,7 +195,17 @@ export async function syncRaidAlertPanel(client: Client, guildId: string, panelI
 
 // ---- An alert ----
 
-function alertMessage(a: RaidAlert, r: AlertButtonRow) {
+type Extras = Awaited<ReturnType<typeof import("./robRun").heistAlertExtras>>;
+
+// ROB RUN Intel: an alert for a heist also shows its gear. Edits after a tap must
+// answer Discord within 3 seconds, so a slow lookup is skipped there.
+async function alertBody(a: RaidAlert, r: AlertButtonRow, quick = false) {
+  const look = import("./robRun").then((m) => m.heistAlertExtras(a.guildId, [a.location, a.base])).catch(() => null);
+  const extras = quick ? await Promise.race([look, new Promise<null>((ok) => setTimeout(() => ok(null), 1200))]) : await look;
+  return alertMessage(a, r, extras);
+}
+
+function alertMessage(a: RaidAlert, r: AlertButtonRow, extras: Extras = null) {
   const coming = ids(a.coming);
   const e = renderAlertEmbed(
     r,
@@ -216,11 +226,12 @@ function alertMessage(a: RaidAlert, r: AlertButtonRow) {
   if (e.fields.length) embed.addFields(e.fields);
   if (e.footer) embed.setFooter({ text: e.footer });
   if (e.timestamp) embed.setTimestamp(a.createdAt);
+  if (extras) embed.addFields(extras.fields.slice(0, Math.max(0, 25 - e.fields.length)));
   if (a.over) return { embeds: [embed], components: [] };
   const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
   if (r.onMyWay) row.addComponents(new ButtonBuilder().setCustomId(`raid:omw:${a.id}`).setLabel(`${r.joinLabel} (${coming.length})`.slice(0, 80)).setStyle(ButtonStyle.Primary));
   row.addComponents(new ButtonBuilder().setCustomId(`raid:over:${a.id}`).setLabel(r.doneLabel.slice(0, 80)).setEmoji("✅").setStyle(ButtonStyle.Success));
-  return { embeds: [embed], components: [row] };
+  return { embeds: [embed], components: extras ? [row, extras.row] : [row] };
 }
 
 function canPress(i: Press, cfg: RaidAlertConfig): boolean {
@@ -242,7 +253,7 @@ async function sendAlert(i: Press, cfg: RaidAlertConfig, g: number, r: AlertButt
   const alert = await prisma.raidAlert.create({ data: { guildId: cfg.guildId, panelId: cfg.id, groupIndex: g, base, location, count, note, reporterId: i.user.id, channelId: channel.id } });
   const ping = r.embed.ping ? { content: `<@&${r.roleId}>`, allowedMentions: { roles: [r.roleId] } } : { allowedMentions: { parse: [] } };
   const sent = await channel
-    .send({ ...ping, ...alertMessage(alert, r) })
+    .send({ ...ping, ...(await alertBody(alert, r)) })
     .catch((err) => {
       logError("bot", err, cfg.guildId);
       return null;
@@ -270,7 +281,7 @@ async function refreshAlert(client: Client, a: RaidAlert, r: AlertButtonRow) {
   const channel = await client.channels.fetch(a.channelId).catch(() => null);
   if (!isSendableChannel(channel)) return;
   const msg = await channel.messages.fetch(a.messageId).catch(() => null);
-  await msg?.edit(alertMessage(a, r)).catch(() => null);
+  if (msg) await msg.edit(await alertBody(a, r)).catch(() => null);
 }
 
 // ---- Clicks ----
@@ -467,13 +478,13 @@ export async function handleRaidAlert(i: Press) {
       const coming = ids(a.coming);
       const next = coming.includes(i.user.id) ? coming.filter((x) => x !== i.user.id) : [...coming, i.user.id];
       const updated = await prisma.raidAlert.update({ where: { id }, data: { coming: next } });
-      await i.update(alertMessage(updated, r));
+      await i.update(await alertBody(updated, r, true));
       return;
     }
 
     if (action === "over") {
       const updated = await prisma.raidAlert.update({ where: { id }, data: { over: true } });
-      await i.update(alertMessage(updated, r));
+      await i.update(await alertBody(updated, r, true));
     }
   });
 }

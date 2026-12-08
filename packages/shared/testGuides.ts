@@ -204,6 +204,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Your DMs open for the 🔖 test.",
   },
+  "/rob-run": {
+    prepared: "Nothing is posted ahead of time. Pick this channel as the server board on the dashboard to try it here.",
+    tryIt: [
+      "Run /heist, start typing bank, pick Looty Bay Bank and check the gear and loot.",
+      "Run /item, type gold and pick Gold Bar. Check the prices.",
+      "Post the server board here and check it shows servers and maintenance.",
+    ],
+    needs: "Nothing extra.",
+  },
   "/staff-tools": {
     prepared: "Pick this channel as the inbox on the dashboard and tap Post the inbox.",
     tryIt: [

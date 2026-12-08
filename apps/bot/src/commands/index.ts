@@ -52,6 +52,8 @@ import runstats from "./community/runstats";
 import snooze from "./community/snooze";
 import lookup from "./moderation/lookup";
 import note from "./moderation/note";
+import heist from "./community/heist";
+import item from "./community/item";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -108,6 +110,8 @@ for (const command of [
   snooze,
   lookup,
   note,
+  heist,
+  item,
 ]) {
   commands.set(command.data.name, command);
 }

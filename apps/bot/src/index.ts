@@ -219,6 +219,8 @@ export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
 export { syncFindPanel } from "./modules/community/memberTools";
 export { syncInbox } from "./modules/moderation/staffTools";
+export { syncRobRunBoard, syncPlayersChannel, createPlayersChannel } from "./modules/community/robRun";
+export { robRunPlayers, robRunHeists } from "./lib/robRunData";
 export { postTimer, refreshTimer, stopTimer } from "./modules/utility/timerPosts";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
@@ -331,6 +333,7 @@ export function startBot() {
     startEconomyJobs(c);
     import("./modules/community/alertSnooze").then((m) => m.startSnoozeJob(c)).catch(() => null);
     import("./modules/moderation/staffTools").then((m) => m.startStaffInboxJob(c)).catch(() => null);
+    import("./modules/community/robRun").then((m) => m.startRobRunJobs(c)).catch(() => null);
 
     const { primeAllGuildInvites, loadLinkOwners, startInviteRewardJob } = await import("./modules/community/inviteTracking");
     await loadLinkOwners().catch(() => null);

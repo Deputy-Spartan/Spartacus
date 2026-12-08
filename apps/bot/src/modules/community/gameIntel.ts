@@ -32,13 +32,15 @@ import {
   type IntelGame,
   type RobRunHeist,
   type RobRunItem,
+  type ServerKindPick,
+  type ServerLevelPick,
 } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
-import { intelEntry, intelLive, intelSearch, intelSet, isSearchSet, robRunItems, robRunWeapons, warmIntel, within } from "../../lib/gameIntelData";
-import { boardMessage, heistEmbed, itemEmbed, startRobRunJobs } from "./robRun";
+import { intelEntry, intelLive, intelSearch, intelSet, isSearchSet, robRunItems, robRunServers, robRunWeapons, warmIntel, within } from "../../lib/gameIntelData";
+import { boardMessage, clanCard, heistEmbed, itemEmbed, serverView, startRobRunJobs } from "./robRun";
 
 // Game Intel: lookups for every game on MetaForge. /intel, and a panel per
 // game with drop-downs and buttons so nobody has to type a command. Each game
@@ -118,7 +120,7 @@ export async function entryEmbed(game: IntelGame, setId: string, e: IntelEntry) 
 
 const ts = (ms: number) => Math.floor(ms / 1000);
 export async function liveEmbed(game: IntelGame, s: GameIntelSettings): Promise<EmbedBuilder | null> {
-  if (game.id === "rob-run") return ((await boardMessage(s.boardRegion).catch(() => null))?.body.embeds[0] as EmbedBuilder | undefined) ?? null;
+  if (game.id === "rob-run") return ((await boardMessage(s.boardRegion, s.clanServer).catch(() => null))?.body.embeds[0] as EmbedBuilder | undefined) ?? null;
   const j = (await intelLive(game.id).catch(() => null)) as Record<string, unknown> | null;
   if (!j) return null;
   const embed = new EmbedBuilder().setColor(game.color).setFooter({ text: `${game.name} · ${INTEL_CREDIT}` }).setTimestamp(new Date());
@@ -339,12 +341,20 @@ export async function handleGameIntel(i: Ix) {
   try {
     if (what === "menu" && i.isStringSelectMenu()) {
       const v = i.values[0] ?? "";
+      if (v === "live" && game.id === "rob-run") return void (await show(await serverView(i.guildId, s.boardRegion, "0", "all", 0)));
       if (v === "live") {
         const embed = await liveEmbed(game, s);
         return void (await show(embed ? { embeds: [embed], components: [row(creditRow(game))] } : { content: BUSY, embeds: [], components: [] }));
       }
       return void (await show(await listView(game, v.replace(/^set:/, ""), -1, 0)));
     }
+    if (what === "srv" && game.id === "rob-run") {
+      const [region, level, kind, page] = rest;
+      const lv = (["0", "1", "2", "new"].includes(level) ? level : "0") as ServerLevelPick;
+      const kd = (["all", "ft", "vet"].includes(kind) ? kind : "all") as ServerKindPick;
+      return void (await show(await serverView(i.guildId, region === "na" ? "na" : "eu", lv, kd, Number(page) || 0)));
+    }
+    if (what === "clan" && game.id === "rob-run") return void (await show(await clanCard(i.guildId)));
     if (what === "cat" && i.isStringSelectMenu()) return void (await show(await listView(game, rest[0], Number(i.values[0]), 0)));
     if (what === "list") return void (await show(await listView(game, rest[0], Number(rest[1]), Number(rest[2]))));
     if (what === "pick" && i.isStringSelectMenu()) {
@@ -393,4 +403,15 @@ export function startGameIntelJobs(client: Client) {
   const warm = () => gamesInUse(client).then(warmIntel).catch(() => null);
   setTimeout(warm, 60_000);
   cron.schedule("15 */6 * * *", warm);
+  // ROB RUN server lists take many pages, so both regions are kept fresh in the background.
+  const servers = () =>
+    gamesInUse(client)
+      .then(async (ids) => {
+        if (!ids.includes("rob-run")) return;
+        await robRunServers("eu").catch(() => null);
+        await robRunServers("na").catch(() => null);
+      })
+      .catch(() => null);
+  setTimeout(servers, 20_000);
+  cron.schedule("*/10 * * * *", servers);
 }

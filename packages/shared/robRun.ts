@@ -83,3 +83,51 @@ export const securityLine = (h: RobRunHeist) => {
   const a = h.security?.alarms ?? 0;
   return `${c} camera${c === 1 ? "" : "s"} · ${a} alarm${a === 1 ? "" : "s"}${h.usb ? ` · ${h.usb} USB hack${h.usb === 1 ? "" : "s"}` : ""}`;
 };
+
+// ---- Servers ----
+
+export interface RobRunServer {
+  id: number;
+  name: string;
+  occupancy: number; // MetaForge's fill level: 0 low, 1 medium, 2 high
+  startTs: number;
+  scheduled?: boolean;
+  fullAt?: number | null;
+  wipes?: number;
+  vet: boolean; // a Veterans server (else First-timers)
+}
+export interface RobRunClosed {
+  id: number;
+  name: string;
+  startTs: number;
+  lastSeen: number;
+  peak?: number;
+}
+
+export const SERVER_LEVELS: Array<[string, string]> = [
+  ["🟩", "Low"],
+  ["🟨", "Medium"],
+  ["🟥", "High"],
+];
+export const serverLevel = (o: number) => SERVER_LEVELS[Math.min(2, Math.max(0, Math.round(o || 0)))];
+// Servers close about a week after they open.
+export const SERVER_LIFE_MS = 7 * 24 * 3600_000;
+
+export const duration = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+};
+
+export type ServerLevelPick = "0" | "1" | "2" | "new";
+export type ServerKindPick = "all" | "ft" | "vet";
+
+// The servers a member asked to see, newest first.
+export function pickServers(list: RobRunServer[], level: ServerLevelPick, kind: ServerKindPick) {
+  return list
+    .filter((s) => kind === "all" || (kind === "vet" ? s.vet : !s.vet))
+    .filter((s) => level === "new" || serverLevel(s.occupancy) === SERVER_LEVELS[Number(level)])
+    .sort((a, b) => b.startTs - a.startTs);
+}

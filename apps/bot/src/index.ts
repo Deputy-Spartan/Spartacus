@@ -221,7 +221,7 @@ export { syncFindPanel } from "./modules/community/memberTools";
 export { syncInbox } from "./modules/moderation/staffTools";
 export { syncRobRunBoard, syncPlayersChannel, createPlayersChannel } from "./modules/community/robRun";
 export { postIntelPanel } from "./modules/community/gameIntel";
-export { robRunPlayers, robRunHeists } from "./lib/gameIntelData";
+export { robRunPlayers, robRunHeists, robRunServers } from "./lib/gameIntelData";
 export { postTimer, refreshTimer, stopTimer } from "./modules/utility/timerPosts";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";

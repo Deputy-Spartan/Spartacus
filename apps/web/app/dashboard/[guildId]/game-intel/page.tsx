@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, intelWrongPlace, playersChannelName, type GameIntelSettings, type IntelGame, type IntelGameSettings } from "@spartacus/shared";
+import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion } from "@spartacus/shared";
 import { api, type DiscordChannels, type GameIntelView } from "../../../../lib/api";
 import { useAutoSave } from "../../../../lib/useAutoSave";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
@@ -74,6 +74,82 @@ function PlacesPicker({ g, channels, onChange }: { g: IntelGameSettings; channel
           </optgroup>
         ))}
       </select>
+    </div>
+  );
+}
+
+type ServerRow = { id: number; name: string; occupancy: number; startTs: number; vet: boolean };
+
+// Pick the server the clan plays on: a region, then type and tap its name.
+function ClanServerPicker({ guildId, value, onChange }: { guildId: string; value: ClanServer | null; onChange: (c: ClanServer | null) => void }) {
+  const [region, setRegion] = useState<RobRunRegion>(value?.region ?? "eu");
+  const [list, setList] = useState<ServerRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    setList(null);
+    setError(null);
+    api
+      .robRunServerList(guildId, region)
+      .then((x) => {
+        setList(x.servers);
+        setError(x.error);
+      })
+      .catch(() => setError("Couldn't load the servers. Check your connection."));
+  }, [guildId, region]);
+  const now = Date.now();
+  const current = value ? list?.find((s) => s.id === value.id) : undefined;
+  const shown = (list ?? []).filter((s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 60);
+  return (
+    <div className="grid gap-3 py-3">
+      {value ? (
+        <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <b>⭐ {value.name}</b>
+            <button type="button" className="text-xs text-slate-400 hover:text-white" onClick={() => onChange(null)}>
+              Clear
+            </button>
+          </div>
+          {current ? (
+            <p className="text-xs text-slate-300 mt-1">
+              {serverLevel(current.occupancy).join(" ")} · up {duration(now - current.startTs)} · closes in about {duration(current.startTs + SERVER_LIFE_MS - now)}
+            </p>
+          ) : (
+            list && value.region === region && <p className="text-xs text-rose-300 mt-1">🔴 Not on the server list right now. It may have closed. Pick the new one below.</p>
+          )}
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">No clan server picked yet.</p>
+      )}
+      <div className="flex gap-2">
+        {ROB_RUN_REGIONS.map((r) => (
+          <button key={r.id} type="button" aria-pressed={region === r.id} onClick={() => setRegion(r.id)} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${region === r.id ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+            {r.name}
+          </button>
+        ))}
+      </div>
+      <input className="w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-base" placeholder="Type the server name, like Iron Sol" value={q} aria-label="Find the clan server" onChange={(e) => setQ(e.target.value)} />
+      <div className="max-h-64 overflow-auto rounded-lg border border-white/10">
+        {!list && !error && <p className="p-3 text-xs text-slate-500">Loading every server… this can take a moment the first time.</p>}
+        {error && <p className="p-3 text-xs text-rose-300">{error}</p>}
+        {list && !shown.length && !error && <p className="p-3 text-xs text-slate-500">No server called that in {ROB_RUN_REGIONS.find((r) => r.id === region)?.name}.</p>}
+        {shown.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            aria-pressed={value?.id === s.id}
+            onClick={() => onChange({ region, id: s.id, name: s.name })}
+            className={`flex w-full items-center justify-between gap-3 border-b border-white/5 px-3 py-2.5 text-left text-sm hover:bg-white/5 ${value?.id === s.id ? "bg-amber-400/10" : ""}`}
+          >
+            <span className="min-w-0 truncate">
+              {serverLevel(s.occupancy)[0]} {s.name}
+              {s.vet ? <span className="text-slate-500"> · vet</span> : null}
+            </span>
+            <span className="text-xs text-slate-500 whitespace-nowrap">up {duration(now - s.startTs)}</span>
+          </button>
+        ))}
+      </div>
+      {list && list.length > shown.length && <p className="text-[11px] text-slate-500">Showing {shown.length} of {list.length}. Type to narrow it down.</p>}
     </div>
   );
 }
@@ -215,7 +291,11 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
 
           {rr.on && (
             <>
-              <SettingsSection title="🖥️ ROB RUN server board" description="One post that updates itself every 10 minutes: servers up, maintenance, when the next ones open, and the newest servers.">
+              <SettingsSection title="⭐ ROB RUN clan server" description="The server your clan plays on. It gets a star on the board and the server list, and members can tap ⭐ Clan server to see its uptime, fill level and when it closes.">
+                <ClanServerPicker guildId={guildId} value={s.clanServer} onChange={(clanServer) => set({ clanServer })} />
+              </SettingsSection>
+
+              <SettingsSection title="🖥️ ROB RUN server board" description="One post that updates itself every 10 minutes: maintenance, players, your clan server, and the servers with room.">
                 <SettingRow label="Channel" help="Like #rob-run-servers. Members only need to read it.">
                   <ChannelSelect guildId={guildId} value={s.boardChannelId} onChange={(id) => set({ boardChannelId: id || null })} placeholder="No board" />
                 </SettingRow>

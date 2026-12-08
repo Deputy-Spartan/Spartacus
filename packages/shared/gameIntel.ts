@@ -95,6 +95,13 @@ export interface GameIntelSettings {
   playersChannelId: string | null;
   playersFormat: string; // {count}
   alertGear: boolean;
+  clanServer: ClanServer | null; // the server the clan plays on, starred everywhere
+}
+
+export interface ClanServer {
+  region: RobRunRegion;
+  id: number;
+  name: string;
 }
 
 export const INTEL_PLACES_MAX = 25;
@@ -124,7 +131,16 @@ export function cleanGameIntel(b: Record<string, unknown>): GameIntelSettings {
     playersChannelId: snowflake(b.playersChannelId),
     playersFormat: f.includes("{count}") ? f : PLAYERS_FORMAT,
     alertGear: b.alertGear !== false,
+    clanServer: cleanClanServer(b.clanServer),
   };
+}
+
+function cleanClanServer(v: unknown): ClanServer | null {
+  const c = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const id = Number(c.id);
+  const name = typeof c.name === "string" ? c.name.trim().slice(0, 80) : "";
+  if (!Number.isInteger(id) || id <= 0 || !name) return null;
+  return { region: c.region === "na" ? "na" : "eu", id, name };
 }
 
 // The channel name with the count filled in, kept to Discord's 100 characters.

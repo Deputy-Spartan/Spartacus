@@ -795,13 +795,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Turn on the games your server plays.",
       "Under each game, add the channels or categories it works in. Leave it empty to work everywhere.",
       "Pick a channel for its menu panel and tap Post the panel.",
-      "For ROB RUN: post the server board, make the players channel, and leave Heist gear on alerts on.",
+      "For ROB RUN: pick your clan server, post the server board, make the players channel, and leave Heist gear on alerts on.",
     ],
     members: [
       "/intel finds anything from the games that work in that channel. Start typing and Discord suggests names.",
       "Or use the panel: pick from the menu, page through, or tap 🔎 Search and type a name. Answers only show to them, with a 📢 Share button.",
       "In the wrong channel they get a hidden message saying where it works.",
       "Alerts for a ROB RUN heist show what everyone needs to bring.",
+      "ROB RUN Servers on the panel opens on the servers with room, with Low / Medium / High / Newest buttons, First-timers or Veterans, pages, and ⭐ Clan server.",
     ],
   },
   "/staff-tools": {

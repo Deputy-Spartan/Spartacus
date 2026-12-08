@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { prisma } from "@spartacus/db";
+import { Prisma, prisma } from "@spartacus/db";
 import { cleanGameIntel, type GameIntelSettings } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
@@ -61,10 +61,21 @@ router.put(P, requireAuth, requireGuildPermission, async (req, res) => {
     playersChannelId: s.playersChannelId,
     playersFormat: s.playersFormat,
     alertGear: s.alertGear,
+    clanServer: s.clanServer ? (s.clanServer as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
     ...(moved ? { boardMessageId: null } : {}),
   };
   await prisma.gameIntelConfig.upsert({ where: { guildId }, create: { guildId, ...data }, update: data });
   res.json(await view(guildId));
+});
+
+// Every ROB RUN server in a region, for picking the clan server.
+router.get(`${P}/servers`, requireAuth, requireGuildPermission, async (req, res) => {
+  const region = req.query.region === "na" ? "na" : "eu";
+  const bot = await import("@spartacus/bot").catch(() => null);
+  const data = bot ? await Promise.race([bot.robRunServers(region), new Promise<null>((ok) => setTimeout(() => ok(null), 25_000))]).catch(() => null) : null;
+  if (!data) return res.json({ region, servers: [], error: "MetaForge didn't answer. Try again in a minute." });
+  const servers = data.servers.map((s) => ({ id: s.id, name: s.name, occupancy: s.occupancy, startTs: s.startTs, vet: s.vet })).sort((a, b) => a.name.localeCompare(b.name));
+  res.json({ region, servers, error: null });
 });
 
 // Posts a game's drop-down panel, or updates it.

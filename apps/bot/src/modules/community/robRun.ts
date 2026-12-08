@@ -24,15 +24,25 @@ import {
   securityLine,
   shortCash,
   words,
+  SERVER_LEVELS,
+  SERVER_LIFE_MS,
+  duration,
+  pickServers,
+  serverLevel,
+  type ClanServer,
   type RobRunHeist,
   type RobRunItem,
+  type RobRunRegion,
+  type RobRunServer,
   type RobRunWeapon,
+  type ServerKindPick,
+  type ServerLevelPick,
 } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
-import { robRunHeists, robRunPlayers, robRunServers } from "../../lib/gameIntelData";
+import { robRunHeists, robRunPlayers, robRunServers, type RobRunServers } from "../../lib/gameIntelData";
 
 // Game Intel's ROB RUN parts: heist and item cards, the live server board,
 // the players-online channel name, and heist gear on Alert Buttons alerts.
@@ -96,39 +106,146 @@ export function itemEmbed(x: RobRunItem, w: RobRunWeapon | undefined, categories
     .setFooter({ text: `${ROB_RUN_CREDIT} · not made by the game studio` });
 }
 
-// ---- The live server board ----
+// ---- Servers: the board, the server list with filters, the clan server ----
 
-export async function boardMessage(region: "eu" | "na") {
-  const [s, players] = await Promise.all([robRunServers(region), robRunPlayers().catch(() => null)]);
-  const name = ROB_RUN_REGIONS.find((r) => r.id === region)?.name ?? region;
-  const reg = s.regions.find((r) => r.id === region);
-  const next = reg?.nextScheduledTs ? Math.floor(reg.nextScheduledTs / 1000) : null;
-  const newest = [...s.servers].sort((a, b) => b.startTs - a.startTs).slice(0, 8);
-  const fill = (o: number) => (o >= 3 ? "🟥 busy" : o === 2 ? "🟧 filling" : "🟩 quiet");
+const regionName = (r: RobRunRegion) => ROB_RUN_REGIONS.find((x) => x.id === r)?.name ?? r;
+const t = (ms: number, style = "R") => `<t:${Math.floor(ms / 1000)}:${style}>`;
+const serverLine = (s: RobRunServer, clanId: number | null, now: number) =>
+  `${serverLevel(s.occupancy)[0]} ${s.name}${s.vet ? " · vet" : ""} · up ${duration(now - s.startTs)}${s.id === clanId ? " ⭐" : ""}`;
+
+// The clan server's one-line summary, if it's in this region.
+function clanLine(data: RobRunServers, clan: ClanServer | null, region: RobRunRegion, now: number) {
+  if (!clan || clan.region !== region) return "";
+  const s = data.servers.find((x) => x.id === clan.id) ?? data.servers.find((x) => x.name === clan.name);
+  if (s) return `⭐ **Clan server: ${s.name}** · ${serverLevel(s.occupancy).join(" ").toLowerCase()} · up ${duration(now - s.startTs)}`;
+  return `⭐ **Clan server: ${clan.name}** · 🔴 closed or gone`;
+}
+
+function serverHead(data: RobRunServers, players: number | null, region: RobRunRegion) {
+  const reg = data.regions.find((r) => r.id === region);
+  const next = reg?.nextScheduledTs ?? null;
+  const vets = data.servers.filter((s) => s.vet).length;
+  const fields = [
+    ...field("Servers up", `${data.servers.length} (${data.servers.length - vets} first-timers, ${vets} veterans)`, true),
+    ...field("Next ones open", next ? `${t(next, "t")} (${t(next)})` : null, true),
+    ...field("Fill levels", SERVER_LEVELS.map(([e, l], i) => `${e} ${data.servers.filter((s) => serverLevel(s.occupancy) === SERVER_LEVELS[i]).length} ${l.toLowerCase()}`).join(" · ")),
+  ];
+  const top = [
+    data.maintenance?.active ? `🛠️ **Maintenance right now**${data.maintenance.notice ? `: ${data.maintenance.notice}` : ""}` : "✅ No maintenance",
+    players != null ? `👥 **${players.toLocaleString("en-US")}** playing` : "",
+  ].filter(Boolean);
+  return { fields, top };
+}
+
+// The auto-updating board: the clan server and the quietest servers.
+export async function boardMessage(region: RobRunRegion, clan: ClanServer | null = null) {
+  const [data, players] = await Promise.all([robRunServers(region), robRunPlayers().catch(() => null)]);
+  const now = Date.now();
+  const room = pickServers(data.servers, "0", "all").slice(0, 12);
+  const { fields, top } = serverHead(data, players, region);
+  const clanText = clanLine(data, clan, region, now);
   const embed = new EmbedBuilder()
-    .setColor(s.maintenance?.active ? 0xe0a21b : 0x3ba55d)
-    .setTitle(`🖥️ ROB RUN servers · ${name}`)
-    .setDescription(
-      [
-        s.maintenance?.active ? `🛠️ **Maintenance right now**${s.maintenance.notice ? `: ${s.maintenance.notice}` : ""}` : "✅ No maintenance",
-        players != null ? `👥 **${players.toLocaleString("en-US")}** playing` : "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    )
-    .addFields(
-      ...field("Servers up", reg ? String(reg.count) : null, true),
-      ...field("Next ones open", next ? `<t:${next}:t> (<t:${next}:R>)` : null, true),
-      ...field("Kinds", s.types.map((t) => `${t.name}: ${t.count}`).join("\n"), true),
-      ...field("Newest servers", newest.map((x) => `${fill(x.occupancy)} · ${x.name} · opened <t:${Math.floor(x.startTs / 1000)}:R>`).join("\n")),
-    )
+    .setColor(data.maintenance?.active ? 0xe0a21b : 0x3ba55d)
+    .setTitle(`🖥️ ROB RUN servers · ${regionName(region)}`)
+    .setDescription([...top, clanText, "", `**🟩 Servers with room** (${pickServers(data.servers, "0", "all").length})`, ...room.map((s) => serverLine(s, clan?.id ?? null, now)), "", "Pick **Servers** on the panel to see them all."].filter((x, i, a) => x !== "" || (a[i - 1] ?? "") !== "").join("\n").slice(0, 4000))
+    .addFields(fields)
     .setFooter({ text: `${ROB_RUN_CREDIT} · updates every 10 minutes` })
     .setTimestamp(new Date());
   // The hash leaves out the time, so the board is only edited when something changed.
-  const hash = createHash("sha1").update(JSON.stringify([s.maintenance, reg, s.types, newest.map((x) => [x.id, x.occupancy]), players])).digest("hex");
+  const hash = createHash("sha1").update(JSON.stringify([data.maintenance, data.servers.length, room.map((x) => [x.id, x.occupancy]), clanText.replace(/up [^·]+/, ""), players])).digest("hex");
   return { body: { embeds: [embed], components: [creditRow("Servers on MetaForge")] }, hash };
 }
 
+const PER_PAGE = 20;
+const btn = (id: string, label: string, on = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(on ? ButtonStyle.Success : ButtonStyle.Secondary);
+
+// The server list a member asked for: a fill level (or newest), a kind, a page.
+// Button ids: gi:srv:rr:<region>:<level>:<kind>:<page>:<tag>
+export async function serverView(guildId: string, region: RobRunRegion, level: ServerLevelPick, kind: ServerKindPick, page: number) {
+  const [data, players, s] = await Promise.all([robRunServers(region), robRunPlayers().catch(() => null), settingsOf(guildId)]);
+  const now = Date.now();
+  const list = pickServers(data.servers, level, kind);
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const p = Math.min(Math.max(page, 0), pages - 1);
+  const { fields, top } = serverHead(data, players, region);
+  const clanText = clanLine(data, s.clanServer, region, now);
+  const what = `${level === "new" ? "🆕 Newest" : SERVER_LEVELS[Number(level)].join(" ")} · ${kind === "all" ? "all kinds" : kind === "vet" ? "veterans" : "first-timers"} (${list.length})`;
+  const lines = list.slice(p * PER_PAGE, p * PER_PAGE + PER_PAGE).map((x) => serverLine(x, s.clanServer?.id ?? null, now));
+  const embed = new EmbedBuilder()
+    .setColor(0x3ba55d)
+    .setTitle(`🖥️ ROB RUN servers · ${regionName(region)}`)
+    .setDescription([...top, ...(clanText ? [clanText] : []), "", `**${what}**`, ...(lines.length ? lines : ["None right now."])].join("\n").slice(0, 4000))
+    .addFields(fields)
+    .setFooter({ text: ROB_RUN_CREDIT });
+  const id = (l: string, k: string, pg: number, tag: string) => `gi:srv:rr:${region}:${l}:${k}:${pg}:${tag}`;
+  const other: RobRunRegion = region === "eu" ? "na" : "eu";
+  const rows: Row[] = [
+    new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+      btn(id("0", kind, 0, "l"), "🟩 Low", level === "0"),
+      btn(id("1", kind, 0, "l"), "🟨 Medium", level === "1"),
+      btn(id("2", kind, 0, "l"), "🟥 High", level === "2"),
+      btn(id("new", kind, 0, "l"), "🆕 Newest", level === "new"),
+    ),
+    new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+      btn(id(level, "all", 0, "k"), "All kinds", kind === "all"),
+      btn(id(level, "ft", 0, "k"), "First-timers", kind === "ft"),
+      btn(id(level, "vet", 0, "k"), "Veterans", kind === "vet"),
+      new ButtonBuilder().setCustomId(`gi:srv:rr:${other}:${level}:${kind}:0:r`).setLabel(`🌍 ${regionName(other)}`).setStyle(ButtonStyle.Primary),
+    ),
+  ];
+  const nav = [
+    ...(pages > 1
+      ? [
+          btn(id(level, kind, p - 1, "a"), "◀️").setDisabled(p <= 0),
+          new ButtonBuilder().setCustomId("gi:noop").setLabel(`Page ${p + 1} of ${pages}`).setStyle(ButtonStyle.Secondary).setDisabled(true),
+          btn(id(level, kind, p + 1, "b"), "▶️").setDisabled(p >= pages - 1),
+        ]
+      : []),
+    ...(s.clanServer ? [new ButtonBuilder().setCustomId("gi:clan:rr").setLabel("Clan server").setEmoji("⭐").setStyle(ButtonStyle.Primary)] : []),
+  ];
+  if (nav.length) rows.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(...nav));
+  rows.push(creditRow("Servers on MetaForge"));
+  return { content: "", embeds: [embed], components: rows };
+}
+
+// The clan server's card: uptime, when it opened and filled, about when it closes.
+export async function clanCard(guildId: string) {
+  const s = await settingsOf(guildId);
+  const c = s.clanServer;
+  const back = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`gi:srv:rr:${c?.region ?? s.boardRegion}:0:all:0:c`).setLabel("All servers").setEmoji("🖥️").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${ROB_RUN_SOURCE}`).setLabel("Open on MetaForge"),
+  );
+  if (!c) return { content: "No clan server is picked. Staff pick it on the dashboard under Game Intel.", embeds: [], components: [back] };
+  const data = await robRunServers(c.region);
+  const now = Date.now();
+  const srv = data.servers.find((x) => x.id === c.id) ?? data.servers.find((x) => x.name === c.name);
+  const embed = new EmbedBuilder().setFooter({ text: ROB_RUN_CREDIT }).setTimestamp(new Date());
+  if (srv) {
+    const lv = serverLevel(srv.occupancy);
+    const closes = srv.startTs + SERVER_LIFE_MS;
+    embed
+      .setColor(0xf0b232)
+      .setTitle(`⭐ Clan server: ${srv.name}`)
+      .setDescription(`${lv[0]} **${lv[1]}** right now · ${regionName(c.region)} · ${srv.vet ? "Veterans" : "First-timers"}`)
+      .addFields(
+        ...field("Up for", duration(now - srv.startTs), true),
+        ...field("Opened", t(srv.startTs, "f"), true),
+        ...field("Filled up", srv.fullAt ? t(srv.fullAt) : "Not yet", true),
+        ...field("Closes", closes > now ? `About ${t(closes)}` : "Any time now", true),
+        ...field("Wipes", String(srv.wipes ?? 0), true),
+        ...field("Opened by", srv.scheduled ? "The schedule" : "Extra server", true),
+      );
+    return { content: "", embeds: [embed], components: [back] };
+  }
+  const gone = data.closed.find((x) => x.id === c.id) ?? data.closed.find((x) => x.name === c.name);
+  embed
+    .setColor(0xed4245)
+    .setTitle(`⭐ Clan server: ${c.name}`)
+    .setDescription(gone ? `🔴 **Closed.** Last seen ${t(gone.lastSeen)}.` : "🔴 It isn't on the server list right now. It may have closed.")
+    .addFields(...(gone ? [...field("Was up for", duration(gone.lastSeen - gone.startTs), true), ...field("👥 Peak", gone.peak ? gone.peak.toLocaleString("en-US") : null, true)] : []), ...field("Next", "Staff can pick the new clan server on the dashboard."));
+  return { content: "", embeds: [embed], components: [back] };
+}
 const lastBoard = new Map<string, string>();
 
 // Posts the board, or updates the posted one. Returns a problem, or null.
@@ -139,7 +256,7 @@ export async function syncRobRunBoard(client: Client, guildId: string, force = f
   if (!s.boardChannelId) return "Pick the channel for the board first.";
   const channel = await client.channels.fetch(s.boardChannelId).catch(() => null);
   if (!isSendableChannel(channel)) return "Spartacus can't post in that channel. Check it can see the channel and send messages there.";
-  const msg = await boardMessage(s.boardRegion).catch(() => null);
+  const msg = await boardMessage(s.boardRegion, s.clanServer).catch(() => null);
   if (!msg) return "MetaForge didn't answer. Try again in a minute.";
   const old = row?.boardMessageId ? await channel.messages.fetch(row.boardMessageId).catch(() => null) : null;
   if (old && !force && lastBoard.get(guildId) === msg.hash) return null;

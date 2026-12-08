@@ -1,4 +1,4 @@
-import { INTEL_ICONS, intelEntries, intelGame, shortCash, words, type IntelEntry, type RobRunHeist, type RobRunItem, type RobRunRegion, type RobRunWeapon } from "@spartacus/shared";
+import { INTEL_ICONS, intelEntries, intelGame, shortCash, words, type IntelEntry, type RobRunClosed, type RobRunHeist, type RobRunItem, type RobRunRegion, type RobRunServer, type RobRunWeapon } from "@spartacus/shared";
 
 // Game data from MetaForge's free API (no key, 20 requests a minute per IP).
 // MetaForge asks for caching on our side: game databases are kept for 6
@@ -85,20 +85,69 @@ export interface RobRunServers {
   regions: Array<{ id: string; name: string; count: number; nextScheduledTs?: number | null }>;
   types: Array<{ id: string; name: string; count: number }>;
   maintenance: { active?: boolean; notice?: string | null } | null;
-  servers: Array<{ id: number; name: string; occupancy: number; startTs: number; scheduled?: boolean }>;
+  servers: RobRunServer[]; // every page of both kinds
+  closed: RobRunClosed[];
+  at: number;
 }
-export const robRunServers = (region: RobRunRegion) =>
-  get(`/rob-run/servers?region=${region}`, SHORT, (j): RobRunServers => {
-    const o = (j ?? {}) as Record<string, unknown>;
-    const arr = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
-    return {
-      regions: arr(o.regions),
-      types: arr(o.types),
-      maintenance: (o.maintenance as RobRunServers["maintenance"]) ?? null,
-      servers: arr<RobRunServers["servers"][number]>(o.servers).filter((s) => s && typeof s.name === "string"),
-    };
-  });
 
+// Waits for a free turn (the server lists take many pages).
+async function waitTurn() {
+  for (let n = 0; n < 120; n++) {
+    if (takeTurn()) return;
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  throw new Error("MetaForge is busy. Try again in a minute.");
+}
+
+async function loadServers(region: RobRunRegion): Promise<RobRunServers> {
+  const arr = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+  const servers: RobRunServer[] = [];
+  let head: Record<string, unknown> = {};
+  for (const kind of ["first-timers", "veterans"]) {
+    for (let page = 1, pages = 1; page <= Math.min(pages, 40); page++) {
+      await waitTurn();
+      const res = await fetch(`${BASE}/rob-run/servers?region=${region}&type=${kind}&page=${page}`, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`MetaForge said ${res.status}`);
+      const j = ((await res.json()) ?? {}) as Record<string, unknown>;
+      if (kind === "first-timers" && page === 1) head = j;
+      pages = typeof j.pages === "number" ? j.pages : 1;
+      for (const s of arr<Record<string, unknown>>(j.servers)) {
+        if (typeof s.name !== "string" || typeof s.id !== "number") continue;
+        servers.push({ id: s.id, name: s.name, occupancy: Number(s.occupancy) || 0, startTs: Number(s.startTs) || 0, scheduled: !!s.scheduled, fullAt: typeof s.fullAt === "number" ? s.fullAt : null, wipes: Number(s.wipes) || 0, vet: kind === "veterans" });
+      }
+    }
+  }
+  const reg = (head.region ?? {}) as { closed?: unknown };
+  return {
+    regions: arr(head.regions),
+    types: arr(head.types),
+    maintenance: (head.maintenance as RobRunServers["maintenance"]) ?? null,
+    servers,
+    closed: arr<RobRunClosed>(reg.closed).filter((c) => c && typeof c.name === "string"),
+    at: Date.now(),
+  };
+}
+
+// Every server in a region. A list under 10 minutes old is used as is; an
+// older one is still answered with right away while a fresh one loads.
+const serverLists = new Map<RobRunRegion, RobRunServers>();
+const serverJobs = new Map<RobRunRegion, Promise<RobRunServers>>();
+export async function robRunServers(region: RobRunRegion): Promise<RobRunServers> {
+  const have = serverLists.get(region);
+  const fresh = have && Date.now() - have.at < 10 * 60_000;
+  if (!fresh && !serverJobs.has(region)) {
+    const job = loadServers(region)
+      .then((x) => {
+        serverLists.set(region, x);
+        return x;
+      })
+      .finally(() => serverJobs.delete(region));
+    job.catch(() => null);
+    serverJobs.set(region, job);
+  }
+  if (have && Date.now() - have.at < 3 * 3600_000) return have;
+  return serverJobs.get(region) ?? Promise.reject(new Error("MetaForge didn't answer."));
+}
 // ---- Every game's lookups ----
 
 // A whole set at once, or (huge sets) a search per name typed.

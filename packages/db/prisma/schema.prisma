@@ -3952,4 +3952,5 @@ model GameIntelConfig {
   playersChannelId String?
   playersFormat    String  @default("🎮 ROB RUN: {count} playing")
   alertGear        Boolean @default(true)
+  clanServer       Json? // {region, id, name}: the clan's ROB RUN server
 }

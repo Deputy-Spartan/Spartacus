@@ -76,3 +76,25 @@ test("heist gear and security read plainly", () => {
   assert.equal(gearLines(h), "🔑 **Keycard**: Opens the locked room.");
   assert.equal(securityLine(h), "1 camera · 0 alarms · 2 USB hacks");
 });
+
+test("ROB RUN servers: fill levels 0-2, filters and kinds", async () => {
+  const { pickServers, serverLevel, duration } = await import("../packages/shared");
+  const sv = (id: number, occupancy: number, startTs: number, vet = false) => ({ id, name: `S${id}`, occupancy, startTs, vet });
+  const list = [sv(1, 0, 100), sv(2, 1, 300), sv(3, 2, 200), sv(4, 0, 400, true)];
+  assert.deepEqual(serverLevel(0), ["🟩", "Low"]);
+  assert.deepEqual(serverLevel(2), ["🟥", "High"]);
+  assert.deepEqual(serverLevel(9), ["🟥", "High"]);
+  assert.deepEqual(pickServers(list, "0", "all").map((s) => s.id), [4, 1]);
+  assert.deepEqual(pickServers(list, "0", "ft").map((s) => s.id), [1]);
+  assert.deepEqual(pickServers(list, "new", "all").map((s) => s.id), [4, 2, 3, 1]);
+  assert.deepEqual(pickServers(list, "new", "vet").map((s) => s.id), [4]);
+  assert.equal(duration(26 * 3600_000 + 5 * 60_000), "1d 2h");
+  assert.equal(duration(3 * 3600_000 + 7 * 60_000), "3h 7m");
+});
+
+test("the clan server setting is kept only when it's complete", () => {
+  assert.deepEqual(cleanGameIntel({ clanServer: { region: "na", id: 3617, name: " Burning Rios " } }).clanServer, { region: "na", id: 3617, name: "Burning Rios" });
+  assert.equal(cleanGameIntel({ clanServer: { region: "na", id: "x", name: "A" } }).clanServer, null);
+  assert.equal(cleanGameIntel({ clanServer: { id: 5 } }).clanServer, null);
+  assert.equal(cleanGameIntel({}).clanServer, null);
+});

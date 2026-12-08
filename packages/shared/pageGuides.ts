@@ -657,7 +657,8 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Giveaway entries go into your Giveaways module. Each entry is one more ticket in the draw.",
       "Rewards are checked every 10 minutes. Turn on Staff approve rewards first to check them yourself.",
     ],
-  },  "/polls": {
+  },
+  "/polls": {
     title: "Polls",
     purpose: "Posts a colored poll with emoji options and live results.",
     steps: [
@@ -786,22 +787,22 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["Amounts can be written like 250000, 250k, 1.5m or $250,000.", "Members need their DMs open for 🔖 to work. If they're closed, Spartacus tells them."],
   },
-  "/rob-run": {
-    title: "ROB RUN Intel",
-    purpose: "ROB RUN game info right in Discord, from MetaForge: look up any heist or item, a live server board, a channel showing how many people are playing, and heist gear on your Rob Run alerts.",
-    before: ["A channel for the server board, like #rob-run-servers (optional).", "A voice channel for the player count (optional). Lock it so nobody joins it."],
+  "/game-intel": {
+    title: "Game Intel",
+    purpose: "Game info right in Discord for every game on MetaForge: ROB RUN, ARC Raiders, WARDOGS, GTA VI and more. Members look things up with /intel or with drop-down menus, and each game can be kept to its own channels.",
+    before: ["A channel for each game you play, like #rob-run-intel.", "For ROB RUN: a channel for the server board and a voice channel for the player count (both optional)."],
     steps: [
-      "Turn it on. /heist and /item work right away.",
-      "Pick a channel for the server board and tap Post the board.",
-      "Pick a voice channel for the player count.",
-      "Leave Heist gear on alerts on, and name an Alert Buttons button or place after a heist (like Looty Bay Bank).",
+      "Turn on the games your server plays.",
+      "Under each game, add the channels or categories it works in. Leave it empty to work everywhere.",
+      "Pick a channel for its menu panel and tap Post the panel.",
+      "For ROB RUN: post the server board, make the players channel, and leave Heist gear on alerts on.",
     ],
     members: [
-      "/heist shows the gear to bring, security, cash and best loot for a heist. Start typing and Discord suggests names.",
-      "/item shows an item's buy and sell prices, rarity and stats. Weapons show damage, magazine and reload.",
-      "Alerts for a heist show what everyone needs to bring.",
+      "/intel finds anything from the games that work in that channel. Start typing and Discord suggests names.",
+      "Or use the panel: pick from the menu, page through, or tap 🔎 Search and type a name. Answers only show to them, with a 📢 Share button.",
+      "In the wrong channel they get a hidden message saying where it works.",
+      "Alerts for a ROB RUN heist show what everyone needs to bring.",
     ],
-    tips: ["The data comes from MetaForge, made by their team and players, not the game studio. Every post links back to them, as they ask.", "The board and the player count update every 10 minutes. Discord only lets a channel be renamed twice every 10 minutes."],
   },
   "/staff-tools": {
     title: "Staff Tools",

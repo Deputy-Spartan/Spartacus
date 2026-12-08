@@ -1,1 +1,0 @@
-ALTER TYPE "ModuleKey" ADD VALUE 'ROB_RUN';

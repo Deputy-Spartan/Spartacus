@@ -1,0 +1,1 @@
+ALTER TYPE "ModuleKey" ADD VALUE 'GAME_INTEL';

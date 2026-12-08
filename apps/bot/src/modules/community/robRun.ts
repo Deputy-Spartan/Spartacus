@@ -16,7 +16,7 @@ import {
   ROB_RUN_REGIONS,
   ROB_RUN_SOURCE,
   cash,
-  cleanRobRun,
+  cleanGameIntel,
   findHeist,
   gearLines,
   openTime,
@@ -32,10 +32,10 @@ import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
-import { robRunHeists, robRunPlayers, robRunServers } from "../../lib/robRunData";
+import { robRunHeists, robRunPlayers, robRunServers } from "../../lib/gameIntelData";
 
-// ROB RUN Intel: /heist and /item cards, the live server board, the
-// players-online channel name, and heist gear on Alert Buttons alerts.
+// Game Intel's ROB RUN parts: heist and item cards, the live server board,
+// the players-online channel name, and heist gear on Alert Buttons alerts.
 // Every post credits and links MetaForge, as their API rules ask.
 
 const ORANGE = 0xf26a1b;
@@ -44,7 +44,7 @@ const field = (name: string, value: string | null | undefined, inline = false): 
 export const creditRow = (label = "Open on MetaForge", path = ""): Row =>
   new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${ROB_RUN_SOURCE}${path}`).setLabel(label));
 
-export const settingsOf = async (guildId: string) => cleanRobRun(((await prisma.robRunConfig.findUnique({ where: { guildId } })) ?? {}) as unknown as Record<string, unknown>);
+export const settingsOf = async (guildId: string) => cleanGameIntel(((await prisma.gameIntelConfig.findUnique({ where: { guildId } })) ?? {}) as unknown as Record<string, unknown>);
 
 // ---- /heist ----
 
@@ -133,9 +133,9 @@ const lastBoard = new Map<string, string>();
 
 // Posts the board, or updates the posted one. Returns a problem, or null.
 export async function syncRobRunBoard(client: Client, guildId: string, force = false): Promise<string | null> {
-  if (!(await isModuleEnabled(guildId, "ROB_RUN"))) return "Turn on ROB RUN Intel first.";
-  const row = await prisma.robRunConfig.findUnique({ where: { guildId } });
-  const s = cleanRobRun((row ?? {}) as unknown as Record<string, unknown>);
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
+  const row = await prisma.gameIntelConfig.findUnique({ where: { guildId } });
+  const s = cleanGameIntel((row ?? {}) as unknown as Record<string, unknown>);
   if (!s.boardChannelId) return "Pick the channel for the board first.";
   const channel = await client.channels.fetch(s.boardChannelId).catch(() => null);
   if (!isSendableChannel(channel)) return "Spartacus can't post in that channel. Check it can see the channel and send messages there.";
@@ -153,14 +153,14 @@ export async function syncRobRunBoard(client: Client, guildId: string, force = f
   });
   if (!sent) return "Discord refused the board. Check Spartacus can send messages and embeds there.";
   lastBoard.set(guildId, msg.hash);
-  await prisma.robRunConfig.upsert({ where: { guildId }, create: { guildId, boardMessageId: sent.id }, update: { boardMessageId: sent.id } });
+  await prisma.gameIntelConfig.upsert({ where: { guildId }, create: { guildId, boardMessageId: sent.id }, update: { boardMessageId: sent.id } });
   return null;
 }
 
 // ---- The players-online channel ----
 
 export async function syncPlayersChannel(client: Client, guildId: string): Promise<string | null> {
-  if (!(await isModuleEnabled(guildId, "ROB_RUN"))) return "Turn on ROB RUN Intel first.";
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
   const s = await settingsOf(guildId);
   if (!s.playersChannelId) return "Pick the channel first.";
   const channel = await client.channels.fetch(s.playersChannelId).catch(() => null);
@@ -184,22 +184,22 @@ export async function createPlayersChannel(client: Client, guildId: string): Pro
       name: playersChannelName(s.playersFormat, count ?? 0),
       type: ChannelType.GuildVoice,
       permissionOverwrites: [{ id: guild.roles.everyone.id, deny: ["Connect"] }],
-      reason: "ROB RUN Intel: players online",
+      reason: "Game Intel: ROB RUN players online",
     })
     .catch(() => null);
   if (!made) return "Spartacus couldn't make the channel. Give it Manage Channels.";
-  await prisma.robRunConfig.upsert({ where: { guildId }, create: { guildId, playersChannelId: made.id }, update: { playersChannelId: made.id } });
+  await prisma.gameIntelConfig.upsert({ where: { guildId }, create: { guildId, playersChannelId: made.id }, update: { playersChannelId: made.id } });
   return null;
 }
 
 // Every 10 minutes: the boards and the player count channels.
 export function startRobRunJobs(client: Client) {
   cron.schedule("*/10 * * * *", async () => {
-    const rows = await prisma.robRunConfig
+    const rows = await prisma.gameIntelConfig
       .findMany({ where: { OR: [{ boardMessageId: { not: null } }, { playersChannelId: { not: null } }] }, select: { guildId: true, boardMessageId: true, playersChannelId: true } })
       .catch(() => []);
     for (const r of rows) {
-      if (!client.guilds.cache.has(r.guildId) || !(await isModuleEnabled(r.guildId, "ROB_RUN"))) continue;
+      if (!client.guilds.cache.has(r.guildId) || !(await isModuleEnabled(r.guildId, "GAME_INTEL"))) continue;
       if (r.boardMessageId) await syncRobRunBoard(client, r.guildId).catch((err) => logError("bot", err, r.guildId));
       if (r.playersChannelId) await syncPlayersChannel(client, r.guildId).catch((err) => logError("bot", err, r.guildId));
     }
@@ -210,9 +210,9 @@ export function startRobRunJobs(client: Client) {
 
 // For an alert whose place or button is a heist: the fields to add, or null.
 export async function heistAlertExtras(guildId: string, texts: Array<string | null | undefined>): Promise<{ fields: APIEmbedField[]; row: Row } | null> {
-  if (!(await isModuleEnabled(guildId, "ROB_RUN"))) return null;
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return null;
   const s = await settingsOf(guildId);
-  if (!s.alertGear) return null;
+  if (!s.alertGear || !s.games["rob-run"]?.on) return null;
   const heists = await robRunHeists().catch(() => [] as RobRunHeist[]);
   let h: RobRunHeist | null = null;
   for (const t of texts) if (!h && t) h = findHeist(heists, t);

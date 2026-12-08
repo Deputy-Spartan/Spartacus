@@ -2267,22 +2267,13 @@ export interface TimersView {
   timers: TimerRow[];
 }
 
-export interface RobRunHeistPreview {
-  name: string;
-  slug: string;
-  potential: number | null;
-  gear: Array<{ name: string; why: string | null }>;
-  cameras: number;
-  alarms: number;
-  usb: number;
-  best: string | null;
-}
-export interface RobRunView {
-  settings: import("@spartacus/shared").RobRunSettings;
-  posted: boolean;
+export interface GameIntelView {
+  settings: import("@spartacus/shared").GameIntelSettings;
+  posted: boolean; // the ROB RUN server board
+  panels: Record<string, boolean>; // game id → panel posted
   panelError: string | null;
   players: number | null;
-  heists: RobRunHeistPreview[];
+  heists: Array<{ name: string; slug: string }>;
 }
 export interface MemberToolsView {
   settings: import("@spartacus/shared").MemberToolsSettings;
@@ -2448,10 +2439,11 @@ export const api = {
   removeTournamentEntry: (guildId: string, id: string, entryId: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}/entries/${entryId}/remove`, { method: "POST", body: "{}" }),
   deleteTournament: (guildId: string, id: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}`, { method: "DELETE" }),
   getPlayingNow: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`),
-  getRobRun: (guildId: string) => request<RobRunView>(`/guilds/${guildId}/rob-run`),
-  saveRobRun: (guildId: string, s: import("@spartacus/shared").RobRunSettings) => request<RobRunView>(`/guilds/${guildId}/rob-run`, { method: "PUT", body: JSON.stringify(s) }),
-  postRobRunBoard: (guildId: string) => request<RobRunView>(`/guilds/${guildId}/rob-run/post`, { method: "POST", body: "{}" }),
-  robRunPlayers: (guildId: string, make = false) => request<RobRunView>(`/guilds/${guildId}/rob-run/players${make ? "?make=1" : ""}`, { method: "POST", body: "{}" }),
+  getGameIntel: (guildId: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel`),
+  saveGameIntel: (guildId: string, s: import("@spartacus/shared").GameIntelSettings) => request<GameIntelView>(`/guilds/${guildId}/game-intel`, { method: "PUT", body: JSON.stringify(s) }),
+  postIntelPanel: (guildId: string, game: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel/panel/${encodeURIComponent(game)}`, { method: "POST", body: "{}" }),
+  postRobRunBoard: (guildId: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel/post`, { method: "POST", body: "{}" }),
+  robRunPlayers: (guildId: string, make = false) => request<GameIntelView>(`/guilds/${guildId}/game-intel/players${make ? "?make=1" : ""}`, { method: "POST", body: "{}" }),
   getMemberTools: (guildId: string) => request<MemberToolsView>(`/guilds/${guildId}/member-tools`),
   saveMemberTools: (guildId: string, s: import("@spartacus/shared").MemberToolsSettings) => request<MemberToolsView>(`/guilds/${guildId}/member-tools`, { method: "PUT", body: JSON.stringify(s) }),
   postFindPanel: (guildId: string) => request<MemberToolsView>(`/guilds/${guildId}/member-tools/post`, { method: "POST", body: "{}" }),

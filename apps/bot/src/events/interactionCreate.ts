@@ -21,7 +21,7 @@ export async function execute(interaction: Interaction) {
 }
 
 async function route(interaction: Interaction) {
-  // Suggestions while someone types a command option (like /heist name).
+  // Suggestions while someone types a command option (like /intel search).
   if (interaction.isAutocomplete()) {
     const command = commands.get(interaction.commandName);
     if (!command?.autocomplete || !interaction.guildId) return void (await interaction.respond([]).catch(() => null));
@@ -149,6 +149,15 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("gi:")) {
+    if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "GAME_INTEL"))) {
+      await interaction.reply({ content: "⚠️ Game Intel is turned off in this server.", ephemeral: true });
+      return;
+    }
+    const { handleGameIntel } = await import("../modules/community/gameIntel");
+    await handleGameIntel(interaction);
+    return;
+  }
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("stool:")) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "STAFF_TOOLS"))) {
       await interaction.reply({ content: "⚠️ Staff Tools is turned off in this server.", ephemeral: true });

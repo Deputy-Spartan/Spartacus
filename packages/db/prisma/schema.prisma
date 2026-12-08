@@ -190,7 +190,7 @@ enum ModuleKey {
   RAID_ALERTS
   MEMBER_TOOLS
   STAFF_TOOLS
-  ROB_RUN
+  GAME_INTEL
 }
 
 model GrowthSnapshot {
@@ -3941,9 +3941,11 @@ model StaffClaim {
 }
 
 // ROB RUN Intel: the live server board and the players-online channel.
-model RobRunConfig {
+model GameIntelConfig {
   id               String  @id @default(cuid())
   guildId          String  @unique
+  games            Json    @default("{}") // per game: on, channelIds, categoryIds, panelChannelId
+  panels           Json    @default("{}") // per game: the posted panel {channelId, messageId}
   boardChannelId   String?
   boardMessageId   String?
   boardRegion      String  @default("eu")

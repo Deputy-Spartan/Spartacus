@@ -69,7 +69,7 @@ export const MODULE_KEYS = [
   "RAID_ALERTS",
   "MEMBER_TOOLS",
   "STAFF_TOOLS",
-  "ROB_RUN",
+  "GAME_INTEL",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -130,7 +130,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   RAID_ALERTS: "Alert Buttons",
   MEMBER_TOOLS: "Member Tools",
   STAFF_TOOLS: "Staff Tools",
-  ROB_RUN: "ROB RUN Intel",
+  GAME_INTEL: "Game Intel",
   CONFESSIONS: "Anonymous",
   MEMBER_MILESTONES: "Member Milestones",
   RULES_GATE: "Rules Gate",

@@ -204,12 +204,13 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Your DMs open for the 🔖 test.",
   },
-  "/rob-run": {
-    prepared: "Nothing is posted ahead of time. Pick this channel as the server board on the dashboard to try it here.",
+  "/game-intel": {
+    prepared: "Nothing is posted ahead of time. Lock ROB RUN to this channel and post its panel here on the dashboard to try it.",
     tryIt: [
-      "Run /heist, start typing bank, pick Looty Bay Bank and check the gear and loot.",
-      "Run /item, type gold and pick Gold Bar. Check the prices.",
-      "Post the server board here and check it shows servers and maintenance.",
+      "Run /intel, type bank and pick Looty Bay Bank. Check the gear and loot.",
+      "Run /intel in a different channel and check you get the hidden \"only works in\" message.",
+      "On the panel, pick Items, page with ▶️, pick one, then tap 📢 Share.",
+      "Tap 🔎 Search on the panel and type gold.",
     ],
     needs: "Nothing extra.",
   },
@@ -239,7 +240,8 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     prepared: "Invite tracking is on, with a test goal: 1 person who stays 0 days gives 50 coins. /invites works in this channel.",
     tryIt: ["Run /invites link and copy your link.", "Join with a second account using that link.", "Wait up to 10 minutes, then run /invites me to see the goal reached.", "Check Activity on the dashboard for the join and the command uses."],
     needs: "A second account.",
-  },  "/polls": {
+  },
+  "/polls": {
     prepared: "A test poll with 3 options is posted here.",
     tryIt: ["React to vote, then switch your vote.", "Tap Stop Now under Active Polls on the dashboard to see the final results."],
   },

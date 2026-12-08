@@ -131,3 +131,15 @@ export function pickServers(list: RobRunServer[], level: ServerLevelPick, kind: 
     .filter((s) => level === "new" || serverLevel(s.occupancy) === SERVER_LEVELS[Number(level)])
     .sort((a, b) => b.startTs - a.startTs);
 }
+
+// Servers matching what someone typed: a code ("3617" or "#3617") finds
+// that one server; anything else matches names, starts-with first.
+export function findServers<T extends { id: number; name: string }>(list: T[], typed: string, max = 25): T[] {
+  const q = typed.trim().toLowerCase();
+  if (!q) return [];
+  const code = /^#?\s*(\d{1,9})$/.exec(q);
+  if (code) return list.filter((s) => s.id === Number(code[1])).slice(0, max);
+  const starts = list.filter((s) => s.name.toLowerCase().startsWith(q));
+  const has = list.filter((s) => !s.name.toLowerCase().startsWith(q) && s.name.toLowerCase().includes(q));
+  return [...starts, ...has].slice(0, max);
+}

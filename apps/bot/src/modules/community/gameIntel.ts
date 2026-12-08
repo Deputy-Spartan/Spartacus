@@ -40,7 +40,7 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { intelEntry, intelLive, intelSearch, intelSet, isSearchSet, robRunItems, robRunServers, robRunWeapons, warmIntel, within } from "../../lib/gameIntelData";
-import { boardMessage, clanCard, heistEmbed, itemEmbed, serverView, startRobRunJobs } from "./robRun";
+import { boardMessage, clanCard, findServerView, heistEmbed, itemEmbed, serverByCode, serverView, startRobRunJobs } from "./robRun";
 
 // Game Intel: lookups for every game on MetaForge. /intel, and a panel per
 // game with drop-downs and buttons so nobody has to type a command. Each game
@@ -308,6 +308,16 @@ export async function handleGameIntel(i: Ix) {
   const place = await placeOf(i.client, i.channelId);
   if (!intelAllowed(s.games[game.id], place.id, place.parents)) return void (await i.reply({ content: wrongPlace(s, game), ephemeral: true }));
 
+  if (what === "srvfind" && i.isButton()) {
+    const modal = new ModalBuilder()
+      .setCustomId("gi:srvq:rr")
+      .setTitle("Find a ROB RUN server")
+      .addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("q").setLabel("Server name or code").setPlaceholder("Like Burning Rios, or 3617").setStyle(TextInputStyle.Short).setMinLength(2).setMaxLength(40).setRequired(true)),
+      );
+    return void (await i.showModal(modal));
+  }
+
   if (what === "find" && i.isButton()) {
     const modal = new ModalBuilder()
       .setCustomId(`gi:modal:${game.code}`)
@@ -355,6 +365,11 @@ export async function handleGameIntel(i: Ix) {
       return void (await show(await serverView(i.guildId, region === "na" ? "na" : "eu", lv, kd, Number(page) || 0)));
     }
     if (what === "clan" && game.id === "rob-run") return void (await show(await clanCard(i.guildId)));
+    if (what === "srvq" && i.isModalSubmit()) return void (await show(await findServerView(i.fields.getTextInputValue("q"))));
+    if (what === "srvpick" && i.isStringSelectMenu()) {
+      const [region, id] = (i.values[0] ?? "").split("|");
+      return void (await show(await serverByCode(region === "na" ? "na" : "eu", Number(id))));
+    }
     if (what === "cat" && i.isStringSelectMenu()) return void (await show(await listView(game, rest[0], Number(i.values[0]), 0)));
     if (what === "list") return void (await show(await listView(game, rest[0], Number(rest[1]), Number(rest[2]))));
     if (what === "pick" && i.isStringSelectMenu()) {

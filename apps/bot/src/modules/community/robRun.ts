@@ -6,6 +6,7 @@ import {
   ButtonStyle,
   ChannelType,
   EmbedBuilder,
+  StringSelectMenuBuilder,
   type APIEmbedField,
   type Client,
   type MessageActionRowComponentBuilder,
@@ -29,7 +30,9 @@ import {
   duration,
   pickServers,
   serverLevel,
+  findServers,
   type ClanServer,
+  type RobRunClosed,
   type RobRunHeist,
   type RobRunItem,
   type RobRunRegion,
@@ -111,7 +114,7 @@ export function itemEmbed(x: RobRunItem, w: RobRunWeapon | undefined, categories
 const regionName = (r: RobRunRegion) => ROB_RUN_REGIONS.find((x) => x.id === r)?.name ?? r;
 const t = (ms: number, style = "R") => `<t:${Math.floor(ms / 1000)}:${style}>`;
 const serverLine = (s: RobRunServer, clanId: number | null, now: number) =>
-  `${serverLevel(s.occupancy)[0]} ${s.name}${s.vet ? " · vet" : ""} · up ${duration(now - s.startTs)}${s.id === clanId ? " ⭐" : ""}`;
+  `${serverLevel(s.occupancy)[0]} ${s.name} · #${s.id}${s.vet ? " · vet" : ""} · up ${duration(now - s.startTs)}${s.id === clanId ? " ⭐" : ""}`;
 
 // The clan server's one-line summary, if it's in this region.
 function clanLine(data: RobRunServers, clan: ClanServer | null, region: RobRunRegion, now: number) {
@@ -202,6 +205,7 @@ export async function serverView(guildId: string, region: RobRunRegion, level: S
         ]
       : []),
     ...(s.clanServer ? [new ButtonBuilder().setCustomId("gi:clan:rr").setLabel("Clan server").setEmoji("⭐").setStyle(ButtonStyle.Primary)] : []),
+    new ButtonBuilder().setCustomId("gi:srvfind:rr").setLabel("Find a server").setEmoji("🔎").setStyle(ButtonStyle.Primary),
   ];
   if (nav.length) rows.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(...nav));
   rows.push(creditRow("Servers on MetaForge"));
@@ -220,31 +224,71 @@ export async function clanCard(guildId: string) {
   const data = await robRunServers(c.region);
   const now = Date.now();
   const srv = data.servers.find((x) => x.id === c.id) ?? data.servers.find((x) => x.name === c.name);
-  const embed = new EmbedBuilder().setFooter({ text: ROB_RUN_CREDIT }).setTimestamp(new Date());
-  if (srv) {
-    const lv = serverLevel(srv.occupancy);
-    const closes = srv.startTs + SERVER_LIFE_MS;
-    embed
-      .setColor(0xf0b232)
-      .setTitle(`⭐ Clan server: ${srv.name}`)
-      .setDescription(`${lv[0]} **${lv[1]}** right now · ${regionName(c.region)} · ${srv.vet ? "Veterans" : "First-timers"}`)
-      .addFields(
-        ...field("Up for", duration(now - srv.startTs), true),
-        ...field("Opened", t(srv.startTs, "f"), true),
-        ...field("Filled up", srv.fullAt ? t(srv.fullAt) : "Not yet", true),
-        ...field("Closes", closes > now ? `About ${t(closes)}` : "Any time now", true),
-        ...field("Wipes", String(srv.wipes ?? 0), true),
-        ...field("Opened by", srv.scheduled ? "The schedule" : "Extra server", true),
-      );
-    return { content: "", embeds: [embed], components: [back] };
-  }
+  if (srv) return { content: "", embeds: [serverEmbed(srv, c.region, "⭐ Clan server: ", now)], components: [back] };
   const gone = data.closed.find((x) => x.id === c.id) ?? data.closed.find((x) => x.name === c.name);
-  embed
-    .setColor(0xed4245)
-    .setTitle(`⭐ Clan server: ${c.name}`)
-    .setDescription(gone ? `🔴 **Closed.** Last seen ${t(gone.lastSeen)}.` : "🔴 It isn't on the server list right now. It may have closed.")
-    .addFields(...(gone ? [...field("Was up for", duration(gone.lastSeen - gone.startTs), true), ...field("👥 Peak", gone.peak ? gone.peak.toLocaleString("en-US") : null, true)] : []), ...field("Next", "Staff can pick the new clan server on the dashboard."));
+  const embed = closedEmbed(c.name, c.id, gone, "⭐ Clan server: ");
+  embed.addFields(...field("Next", "Staff can pick the new clan server on the dashboard."));
   return { content: "", embeds: [embed], components: [back] };
+}
+
+// One server's card: uptime, fill level, when it opened and filled, about when it closes.
+function serverEmbed(srv: RobRunServer, region: RobRunRegion, prefix: string, now: number) {
+  const lv = serverLevel(srv.occupancy);
+  const closes = srv.startTs + SERVER_LIFE_MS;
+  return new EmbedBuilder()
+    .setColor(prefix ? 0xf0b232 : 0x3ba55d)
+    .setTitle(`${prefix || "🖥️ "}${srv.name}`.slice(0, 256))
+    .setDescription(`${lv[0]} **${lv[1]}** right now · ${regionName(region)} · ${srv.vet ? "Veterans" : "First-timers"} · code **#${srv.id}**`)
+    .addFields(
+      ...field("Up for", duration(now - srv.startTs), true),
+      ...field("Opened", t(srv.startTs, "f"), true),
+      ...field("Filled up", srv.fullAt ? t(srv.fullAt) : "Not yet", true),
+      ...field("Closes", closes > now ? `About ${t(closes)}` : "Any time now", true),
+      ...field("Wipes", String(srv.wipes ?? 0), true),
+      ...field("Opened by", srv.scheduled ? "The schedule" : "Extra server", true),
+    )
+    .setFooter({ text: ROB_RUN_CREDIT })
+    .setTimestamp(new Date());
+}
+
+function closedEmbed(name: string, id: number, gone: RobRunClosed | undefined, prefix = "") {
+  return new EmbedBuilder()
+    .setColor(0xed4245)
+    .setTitle(`${prefix || "🖥️ "}${name}`.slice(0, 256))
+    .setDescription(gone ? `🔴 **Closed.** Code #${id}. Last seen ${t(gone.lastSeen)}.` : "🔴 It isn't on the server list right now. It may have closed.")
+    .addFields(...(gone ? [...field("Was up for", duration(gone.lastSeen - gone.startTs), true), ...field("👥 Peak", gone.peak ? gone.peak.toLocaleString("en-US") : null, true)] : []))
+    .setFooter({ text: ROB_RUN_CREDIT })
+    .setTimestamp(new Date());
+}
+
+// 🔎 Find a server: by name or code, in both regions. One match shows its
+// card; more show a list to pick from. Picks: gi:srvpick:rr, value "<region>|<id>".
+export async function findServerView(typed: string) {
+  const [eu, na] = await Promise.all([robRunServers("eu").catch(() => null), robRunServers("na").catch(() => null)]);
+  const now = Date.now();
+  const all = [...(eu?.servers ?? []).map((s) => ({ ...s, region: "eu" as RobRunRegion })), ...(na?.servers ?? []).map((s) => ({ ...s, region: "na" as RobRunRegion }))];
+  const hits = findServers(all, typed, 25);
+  const again = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setCustomId("gi:srvfind:rr").setLabel("Search again").setEmoji("🔎").setStyle(ButtonStyle.Secondary));
+  if (hits.length === 1) return { content: "", embeds: [serverEmbed(hits[0], hits[0].region, "", now)], components: [again] };
+  if (hits.length) {
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId("gi:srvpick:rr")
+      .setPlaceholder("Pick your server…")
+      .addOptions(hits.map((s) => ({ label: `${s.name} · #${s.id}`.slice(0, 100), value: `${s.region}|${s.id}`, emoji: serverLevel(s.occupancy)[0], description: `${regionName(s.region)} · ${s.vet ? "Veterans" : "First-timers"} · up ${duration(now - s.startTs)}`.slice(0, 100) })));
+    return { content: `🔎 **${hits.length}** servers match **${typed.slice(0, 40)}**:`, embeds: [], components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(menu), again] };
+  }
+  const closed = [...(eu?.closed ?? []), ...(na?.closed ?? [])];
+  const gone = findServers(closed, typed, 1)[0];
+  if (gone) return { content: "", embeds: [closedEmbed(gone.name, gone.id, gone)], components: [again] };
+  return { content: `No server called **${typed.slice(0, 40)}** right now. Check the name, or type its code like 3617.`, embeds: [], components: [again] };
+}
+
+export async function serverByCode(region: RobRunRegion, id: number) {
+  const data = await robRunServers(region);
+  const srv = data.servers.find((s) => s.id === id);
+  const embed = srv ? serverEmbed(srv, region, "", Date.now()) : closedEmbed(`#${id}`, id, data.closed.find((c) => c.id === id));
+  const again = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setCustomId("gi:srvfind:rr").setLabel("Search again").setEmoji("🔎").setStyle(ButtonStyle.Secondary));
+  return { content: "", embeds: [embed], components: [again] };
 }
 const lastBoard = new Map<string, string>();
 

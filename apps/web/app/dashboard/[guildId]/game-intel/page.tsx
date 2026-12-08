@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion } from "@spartacus/shared";
+import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, findServers, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion } from "@spartacus/shared";
 import { api, type DiscordChannels, type GameIntelView } from "../../../../lib/api";
 import { useAutoSave } from "../../../../lib/useAutoSave";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
@@ -99,13 +99,15 @@ function ClanServerPicker({ guildId, value, onChange }: { guildId: string; value
   }, [guildId, region]);
   const now = Date.now();
   const current = value ? list?.find((s) => s.id === value.id) : undefined;
-  const shown = (list ?? []).filter((s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 60);
+  const shown = q.trim() ? findServers(list ?? [], q, 60) : (list ?? []).slice(0, 60);
   return (
     <div className="grid gap-3 py-3">
       {value ? (
         <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <b>⭐ {value.name}</b>
+            <b>
+              ⭐ {value.name} <span className="font-normal text-slate-400">#{value.id}</span>
+            </b>
             <button type="button" className="text-xs text-slate-400 hover:text-white" onClick={() => onChange(null)}>
               Clear
             </button>
@@ -128,11 +130,11 @@ function ClanServerPicker({ guildId, value, onChange }: { guildId: string; value
           </button>
         ))}
       </div>
-      <input className="w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-base" placeholder="Type the server name, like Iron Sol" value={q} aria-label="Find the clan server" onChange={(e) => setQ(e.target.value)} />
+      <input className="w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-base" placeholder="Server name or code, like Iron Sol or 3617" value={q} aria-label="Find the clan server" onChange={(e) => setQ(e.target.value)} />
       <div className="max-h-64 overflow-auto rounded-lg border border-white/10">
         {!list && !error && <p className="p-3 text-xs text-slate-500">Loading every server… this can take a moment the first time.</p>}
         {error && <p className="p-3 text-xs text-rose-300">{error}</p>}
-        {list && !shown.length && !error && <p className="p-3 text-xs text-slate-500">No server called that in {ROB_RUN_REGIONS.find((r) => r.id === region)?.name}.</p>}
+        {list && !shown.length && !error && <p className="p-3 text-xs text-slate-500">No server with that name or code in {ROB_RUN_REGIONS.find((r) => r.id === region)?.name}.</p>}
         {shown.map((s) => (
           <button
             key={s.id}
@@ -143,6 +145,7 @@ function ClanServerPicker({ guildId, value, onChange }: { guildId: string; value
           >
             <span className="min-w-0 truncate">
               {serverLevel(s.occupancy)[0]} {s.name}
+              <span className="text-slate-500"> · #{s.id}</span>
               {s.vet ? <span className="text-slate-500"> · vet</span> : null}
             </span>
             <span className="text-xs text-slate-500 whitespace-nowrap">up {duration(now - s.startTs)}</span>

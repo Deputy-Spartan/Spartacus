@@ -98,3 +98,13 @@ test("the clan server setting is kept only when it's complete", () => {
   assert.equal(cleanGameIntel({ clanServer: { id: 5 } }).clanServer, null);
   assert.equal(cleanGameIntel({}).clanServer, null);
 });
+
+test("find a ROB RUN server by name or code", async () => {
+  const { findServers } = await import("../packages/shared");
+  const list = [{ id: 3617, name: "Burning Rios" }, { id: 5325, name: "Sunny Creek" }, { id: 361, name: "Rios Grande" }];
+  assert.deepEqual(findServers(list, "3617").map((s) => s.id), [3617]);
+  assert.deepEqual(findServers(list, "#361").map((s) => s.id), [361]);
+  assert.deepEqual(findServers(list, "rios").map((s) => s.id), [361, 3617]);
+  assert.deepEqual(findServers(list, "9999"), []);
+  assert.deepEqual(findServers(list, "  "), []);
+});

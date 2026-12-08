@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALERT_PRESETS_MAX, ALERT_ROW_PRESETS, alertAsksWhere, alertRowsFromConfig, alertRowsMissing, cleanAlertEmoji, cleanRaidAlerts, fillAlertTags, legacyAlertIndex, renderAlertEmbed } from "../packages/shared/raidAlerts";
+import { ALERT_PANEL_PARTS_MAX, ALERT_PRESETS_MAX, ALERT_ROW_PRESETS, alertAsksWhere, alertPanelGrouped, alertPanelParts, alertPanelPlan, splitEven, alertRowsFromConfig, alertRowsMissing, cleanAlertEmoji, cleanRaidAlerts, fillAlertTags, legacyAlertIndex, renderAlertEmbed } from "../packages/shared/raidAlerts";
 
 const ROLE = "123456789012345678";
 const CHAN = "223456789012345678";
@@ -94,6 +94,35 @@ test("the alert message fills tags and hides empty fields", () => {
   assert.equal(e.color, "#abcdef");
   assert.equal(e.footer, "Sale Run");
   assert.equal(fillAlertTags("Hi\n> {note}\n{unknown}", { note: "" }), "Hi\n{unknown}");
+});
+
+test("grouped panel: each place is its own button under its heading (one tap)", () => {
+  const T1 = ["Fairfield", "Port Hale", "Pine Ridge", "Old Mill", "Riverside", "North Dam"];
+  const row = cleanRaidAlerts({ rows: [{ ...ALERT_ROW_PRESETS[1], buttons: ["T1 Sale Center", "T2 Sale Center", "T3 Sale Center"], locations: [T1, ["Kingsport", "Ash Valley", "Crossroads"], ["Summit"]] }] }).rows;
+  assert.equal(alertPanelGrouped(row, "tap"), true);
+  assert.equal(alertPanelGrouped(row, "ask"), false);
+  const [s] = alertPanelPlan(row);
+  assert.deepEqual(s.groups.map((g) => g.heading), ["T1 Sale Center", "T2 Sale Center", "T3 Sale Center"]);
+  assert.deepEqual(s.groups[0].lines.map((l) => l.length), [3, 3]); // 6 = 3 + 3
+  assert.deepEqual(s.groups[1].lines.map((l) => l.map((x) => x.label)), [["Kingsport", "Ash Valley", "Crossroads"]]);
+  assert.deepEqual(s.groups[2].lines[0][0], { label: "Summit", b: 2, place: 0 });
+  assert.ok(alertPanelParts(row) <= ALERT_PANEL_PARTS_MAX);
+  // Typing allowed adds an Other button to each group.
+  const other = alertPanelPlan([{ ...row[0], askLocation: true }])[0].groups[1].lines[0].at(-1);
+  assert.equal(other?.other, true);
+  // Rows with one place per button keep the plain look.
+  const plain = cleanRaidAlerts({ rows: [{ ...ALERT_ROW_PRESETS[0], locations: [["Hill"], [], []] }] }).rows;
+  assert.equal(alertPanelGrouped(plain, "tap"), false);
+});
+
+test("too many place buttons for one panel is flagged", () => {
+  const many = Array.from({ length: 5 }, (_, i) => `B${i}`);
+  const locs = many.map(() => Array.from({ length: 10 }, (_, k) => `P${k}`));
+  const rows = cleanRaidAlerts({ rows: [{ ...ALERT_ROW_PRESETS[1], buttons: many, locations: locs, roleId: ROLE, alertChannelId: CHAN }] }).rows;
+  assert.ok(alertPanelParts(rows) > ALERT_PANEL_PARTS_MAX);
+  assert.equal(alertRowsMissing(rows, "tap").length, 1);
+  assert.equal(alertRowsMissing(rows, "ask").length, 0);
+  assert.deepEqual(splitEven([1, 2, 3, 4, 5, 6, 7]), [[1, 2, 3, 4], [5, 6, 7]]);
 });
 
 test("each panel has its own name, kept short and never blank", () => {

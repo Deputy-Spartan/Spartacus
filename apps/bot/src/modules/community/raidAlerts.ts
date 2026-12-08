@@ -3,8 +3,13 @@ import {
   ButtonBuilder,
   ButtonStyle,
   Client,
+  ContainerBuilder,
   EmbedBuilder,
+  MessageFlags,
   ModalBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
   StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -15,7 +20,7 @@ import {
   type StringSelectMenuInteraction,
 } from "discord.js";
 import type { RaidAlert, RaidAlertConfig } from "@prisma/client";
-import { RAID_ALERT_UNDO_SECONDS, alertAsksWhere, alertLocations, alertRowsFromConfig, legacyAlertIndex, renderAlertEmbed, type AlertButtonRow } from "@spartacus/shared";
+import { ALERT_PANEL_PARTS_MAX, RAID_ALERT_UNDO_SECONDS, alertAsksWhere, alertLocations, alertPanelGrouped, alertPanelParts, alertPanelPlan, alertRowsFromConfig, legacyAlertIndex, renderAlertEmbed, type AlertButtonRow } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
@@ -94,7 +99,54 @@ function panelRows(cfg: RaidAlertConfig): Row[] {
   });
 }
 
+// The grouped panel: every place is its own button under its heading, so one tap
+// sends the alert. Uses Discord's newer layout (a box with text between rows).
+// Button ids: raid:tap:<row>:<button>:<panel>:<place> ("-" = the button itself).
+async function groupedPanel(guildId: string, cfg: RaidAlertConfig): Promise<BaseMessageOptions & { flags: number }> {
+  const list = rowsOf(cfg);
+  // The text on top: the panel's own, or the saved embed's title, text and color.
+  let title = cfg.panelTitle;
+  let text = cfg.panelText;
+  let color = hex(cfg.embedColor);
+  const saved = await resolveSavedEmbed(cfg.savedEmbedId);
+  if (saved) {
+    const first = (await buildSavedEmbedPayload(guildId, saved)).embeds?.[0];
+    const e = first ? ("toJSON" in first ? first.toJSON() : first) : null;
+    if (e) (title = e.title ?? ""), (text = e.description ?? ""), (color = e.color ?? color);
+  }
+  const box = new ContainerBuilder().setAccentColor(color).addTextDisplayComponents(new TextDisplayBuilder().setContent([title && `## ${title}`, text].filter(Boolean).join("\n").slice(0, 3900) || "​"));
+  for (const s of alertPanelPlan(list)) {
+    const r = list[s.g];
+    const style = STYLES[r.color] ?? ButtonStyle.Danger;
+    if (list.length > 1) {
+      box.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large));
+      box.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${[r.emoji, r.name].filter(Boolean).join(" ")}`));
+    }
+    for (const grp of s.groups) {
+      if (grp.heading) {
+        box.addSeparatorComponents(new SeparatorBuilder());
+        box.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**${[r.emoji, grp.heading].filter(Boolean).join(" ")}**${grp.places > 1 ? ` · ${grp.places} places` : ""}`));
+      } else if (list.length === 1) box.addSeparatorComponents(new SeparatorBuilder());
+      for (const line of grp.lines) {
+        box.addActionRowComponents(
+          new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+            line.map((x) =>
+              x.other
+                ? new ButtonBuilder().setCustomId(`raid:where:${s.g}:${x.b}:${cfg.id}`).setLabel("Other").setEmoji("✏️").setStyle(ButtonStyle.Secondary)
+                : x.place === null && !grp.heading
+                  ? withEmoji(new ButtonBuilder().setCustomId(`raid:tap:${s.g}:${x.b}:${cfg.id}`).setLabel(x.label.slice(0, 80)).setStyle(style), r.emoji)
+                  : new ButtonBuilder().setCustomId(`raid:tap:${s.g}:${x.b}:${cfg.id}:${x.place ?? "-"}`).setLabel(x.label.slice(0, 80)).setEmoji(x.place === null ? r.emoji || "📍" : "📍").setStyle(style),
+            ),
+          ),
+        );
+      }
+    }
+  }
+  return { components: [box], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+}
+
 async function panelMessage(guildId: string, cfg: RaidAlertConfig): Promise<BaseMessageOptions> {
+  if (cfg.style !== "ask" && alertPanelGrouped(rowsOf(cfg), "tap")) return groupedPanel(guildId, cfg);
   const rows = panelRows(cfg);
   const saved = await resolveSavedEmbed(cfg.savedEmbedId);
   if (saved) {
@@ -118,9 +170,12 @@ export async function syncRaidAlertPanel(client: Client, guildId: string, panelI
   if (!(await isModuleEnabled(guildId, "RAID_ALERTS"))) return "Turn on Alert Buttons first.";
   const channel = await client.channels.fetch(cfg.panelChannelId).catch(() => null);
   if (!isSendableChannel(channel)) return "Spartacus can't post in that channel. Check it can see the channel and send messages there.";
+  if (cfg.style !== "ask" && alertPanelGrouped(rowsOf(cfg), "tap") && alertPanelParts(rowsOf(cfg)) > ALERT_PANEL_PARTS_MAX) return "Too many place buttons for one panel. Remove some places, or move a row to a new panel.";
   const body = await panelMessage(guildId, cfg);
   const old = cfg.panelMessageId ? await channel.messages.fetch(cfg.panelMessageId).catch(() => null) : null;
-  if (old && !fresh && (await old.edit(body).catch(() => null))) return null;
+  // A message can't switch between the classic look and the grouped one, so post a new one then.
+  const sameKind = !!old && old.flags.has(MessageFlags.IsComponentsV2) === ("flags" in body);
+  if (old && !fresh && sameKind && (await old.edit(body).catch(() => null))) return null;
   const sent = await channel.send(body).catch((err) => {
     logError("bot", err, guildId);
     return null;
@@ -249,7 +304,8 @@ export async function handleRaidAlert(i: Press) {
     const base = r?.buttons[b];
     if (!r || !base) return void (await i.reply({ content: gone, ephemeral: true }));
     const place = i.fields.getTextInputValue("where").trim().slice(0, 100) || null;
-    if (i.isFromMessage()) await i.deferUpdate();
+    // From the "Which one?" reply, replace it; from the panel itself, answer privately.
+    if (i.isFromMessage() && i.message.flags.has(MessageFlags.Ephemeral)) await i.deferUpdate();
     else await i.deferReply({ ephemeral: true });
     const res = await sendAlert(i, cfg, g, r, base, place, null, null);
     if (typeof res === "string") return void (await i.editReply({ content: res, components: [] }));
@@ -320,10 +376,15 @@ export async function handleRaidAlert(i: Press) {
       const r = rows[g];
       const base = r?.buttons[b];
       if (!r || !base) return void (await i.reply({ content: gone, ephemeral: true }));
-      // Several places (or typing allowed): ask which one first.
-      if (value !== undefined && alertAsksWhere(r, b)) return void (await i.reply({ ...whereReply(cfg, g, b, r), ephemeral: true }));
+      // Grouped panels say which place: raid:tap:<row>:<button>:<panel>:<place>, "-" = the button itself.
+      const placeId = parts[5];
+      const places = alertLocations(r, b);
+      const place = placeId !== undefined && placeId !== "-" ? places[Number(placeId)] : places[0];
+      if (placeId !== undefined && placeId !== "-" && !place) return void (await i.reply({ content: "That place was changed. The panel will update soon.", ephemeral: true }));
+      // Panels posted before the grouped layout: ask which place first.
+      if (placeId === undefined && value !== undefined && alertAsksWhere(r, b)) return void (await i.reply({ ...whereReply(cfg, g, b, r), ephemeral: true }));
       await i.deferReply({ ephemeral: true });
-      const res = await sendAlert(i, cfg, g, r, base, alertLocations(r, b)[0] ?? null, null, null);
+      const res = await sendAlert(i, cfg, g, r, base, place ?? null, null, null);
       if (typeof res === "string") return void (await i.editReply(res));
       await i.editReply(sentReply(r, res, true));
       return;

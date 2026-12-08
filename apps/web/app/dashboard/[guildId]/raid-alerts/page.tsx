@@ -5,7 +5,11 @@ import {
   ALERT_EMBED_FIELDS_MAX,
   ALERT_LOCATIONS_MAX,
   ALERT_PANELS_MAX,
+  ALERT_PANEL_PARTS_MAX,
   ALERT_PRESETS_MAX,
+  alertPanelGrouped,
+  alertPanelParts,
+  alertPanelPlan,
   ALERT_TAGS,
   defaultAlertEmbed,
   renderAlertEmbed,
@@ -109,7 +113,7 @@ function ButtonPlaces({ r, tap, onChange }: { r: AlertButtonRow; tap: boolean; o
           </div>
           <div className="grid gap-1.5 pl-1">
             <span className="text-xs text-slate-500">
-              📍 Real places{locs[i].length > 1 ? ` (${locs[i].length}, they pick one${tap ? " after tapping" : " from the list"})` : locs[i].length ? "" : ": none, the alert shows the button name"}
+              📍 Real places{locs[i].length > 1 ? ` (${locs[i].length}, ${tap ? "each is its own button: one tap" : "each is a choice in the list"})` : locs[i].length ? "" : ": none, the alert shows the button name"}
             </span>
             {locs[i].map((p, k) => (
               <div key={k} className="flex items-center gap-2">
@@ -338,7 +342,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const saved = useSaved ? presets.find((p) => p.id === d.savedEmbedId) : undefined;
   const posted = !!postedAs.current;
   const dirty = posted && postedAs.current !== panelShape(d);
-  const missing = [!on && "Turn it on", !d.panelChannelId && "Pick the panel channel", ...alertRowsMissing(d.rows), useSaved && !d.savedEmbedId && "Pick a saved embed"].filter(Boolean) as string[];
+  const missing = [!on && "Turn it on", !d.panelChannelId && "Pick the panel channel", ...alertRowsMissing(d.rows, d.style), useSaved && !d.savedEmbedId && "Pick a saved embed"].filter(Boolean) as string[];
 
   async function post() {
     setBusy(true);
@@ -459,7 +463,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const pr = d.rows[pg] ?? d.rows[0];
   const pbase = pr.buttons[pb] || pr.buttons[0] || "Button";
   const pPlaces = (pr.locations[pb] ?? []).filter((p) => p.trim());
-  const pplace = pPlaces[peekPlace] || pPlaces[0] || pbase;
+  const pplace = (pr.locations[pb] ?? [])[peekPlace]?.trim() || pPlaces[0] || pbase;
   const pe = renderAlertEmbed(
     pr,
     {
@@ -493,11 +497,66 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
     </div>
   );
   const rowFields = d.rows.length > 1 ? d.rows.map((row) => ({ name: `${row.emoji} ${row.name}`.trim(), value: row.roleId ? "Pings @role" : "No role yet", inline: true })) : undefined;
+  // The grouped panel: a heading per button and one button per place, so one tap sends.
+  const grouped = alertPanelGrouped(d.rows, d.style);
+  const parts = grouped ? alertPanelParts(d.rows) : 0;
+  const groupedPanel = (
+    <DiscordMessage>
+      <div className="grid max-w-[460px] gap-2 rounded-lg border-l-4 bg-[#2b2d31] px-4 py-3" style={{ borderColor: d.embedColor }}>
+        <div>
+          <p className="text-lg font-bold text-[#f2f3f5]">{useSaved ? (saved?.name ?? "Your saved embed") : d.panelTitle}</p>
+          <p className="text-sm whitespace-pre-wrap">{useSaved ? "The title and text come from your saved embed." : d.panelText}</p>
+        </div>
+        {alertPanelPlan(d.rows).map((s) => {
+          const row = d.rows[s.g];
+          return (
+            <div key={s.g} className="grid gap-2">
+              {d.rows.length > 1 && (
+                <>
+                  <hr className="border-white/15" />
+                  <p className="font-bold text-[#f2f3f5]">
+                    {row.emoji} {row.name}
+                  </p>
+                </>
+              )}
+              {s.groups.map((grp, k) => (
+                <div key={k} className="grid gap-1.5">
+                  {(grp.heading || d.rows.length === 1) && <hr className="border-white/10" />}
+                  {grp.heading && (
+                    <p className="text-sm text-[#dbdee1]">
+                      <b className="text-[#f2f3f5]">
+                        {row.emoji} {grp.heading}
+                      </b>
+                      {grp.places > 1 && <span className="text-[#949ba4]"> · {grp.places} places</span>}
+                    </p>
+                  )}
+                  {grp.lines.map((line, n) => (
+                    <DiscordButtonRow key={n}>
+                      {line.map((x, m) =>
+                        x.other ? (
+                          <DiscordButton key={m} emoji="✏️" label="Other" style="secondary" />
+                        ) : (
+                          <span key={m} role="button" tabIndex={0} title="Preview this alert" onClick={() => (setPeekRaw([s.g, x.b]), setPeekPlace(x.place ?? 0), setPeekDone(false))} onKeyDown={(e) => e.key === "Enter" && (setPeekRaw([s.g, x.b]), setPeekPlace(x.place ?? 0))} className={`cursor-pointer rounded ${pg === s.g && pb === x.b && (x.place ?? 0) === peekPlace ? "ring-2 ring-white/70" : ""}`}>
+                            <DiscordButton emoji={grp.heading ? (x.place === null ? row.emoji || "📍" : "📍") : row.emoji || undefined} label={x.label || "Place"} style={BUTTON_STYLE[row.color]} />
+                          </span>
+                        ),
+                      )}
+                    </DiscordButtonRow>
+                  ))}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </DiscordMessage>
+  );
   const previews = (
     <div className="grid gap-4">
       <div>
-        <p className="text-xs text-slate-500 mb-1.5">🚨 The panel. Tap a button to preview its alert.</p>
-        {saved ? (
+        <p className="text-xs text-slate-500 mb-1.5">🚨 The panel. {grouped ? "Each place is its own button: one tap sends the alert. Tap one to preview it." : "Tap a button to preview its alert."}</p>
+        {grouped && parts > ALERT_PANEL_PARTS_MAX && <p className="mb-1.5 text-xs text-rose-400">Too many place buttons for one panel ({parts} of {ALERT_PANEL_PARTS_MAX} parts). Remove some places, or move a row to a new panel.</p>}
+        {grouped ? groupedPanel : saved ? (
           <EmbedCreatorPreview guildId={guildId} state={saved.data} extra={panelButtons} />
         ) : (
           <DiscordMessage>
@@ -506,23 +565,18 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
           </DiscordMessage>
         )}
       </div>
-      {pPlaces.length > 1 || pr.askLocation ? (
+      {!tap && pPlaces.length > 1 && (
         <div>
-          <p className="text-xs text-slate-500 mb-1.5">📍 {tap ? `After tapping ${pbase}, only they see this. Tap a place to preview it.` : "In Ask first, each place is its own choice in the dropdown."}</p>
-          <DiscordMessage content={`${pr.emoji} Which **${pbase}**?`.trim()}>
-            <div className="mt-1 grid gap-1.5">
-              <DiscordButtonRow>
-                {pPlaces.map((p, k) => (
-                  <span key={k} role="button" tabIndex={0} onClick={() => (setPeekPlace(k), setPeekDone(false))} onKeyDown={(e) => e.key === "Enter" && setPeekPlace(k)} className={`cursor-pointer rounded ${k === peekPlace ? "ring-2 ring-white/70" : ""}`}>
-                    <DiscordButton emoji="📍" label={p || "Place"} style={BUTTON_STYLE[pr.color]} />
-                  </span>
-                ))}
-                {pr.askLocation && <DiscordButton emoji="✏️" label={pPlaces.length ? "Somewhere else" : "Type where"} style="secondary" />}
-              </DiscordButtonRow>
-            </div>
-          </DiscordMessage>
+          <p className="text-xs text-slate-500 mb-1.5">📍 In Ask first, each place is its own choice in the dropdown. Tap one to preview it.</p>
+          <DiscordButtonRow>
+            {pPlaces.map((p, k) => (
+              <span key={k} role="button" tabIndex={0} onClick={() => (setPeekPlace(k), setPeekDone(false))} onKeyDown={(e) => e.key === "Enter" && setPeekPlace(k)} className={`cursor-pointer rounded ${k === peekPlace ? "ring-2 ring-white/70" : ""}`}>
+                <DiscordButton emoji="📍" label={`${pbase} · ${p || "Place"}`} style="secondary" />
+              </span>
+            ))}
+          </DiscordButtonRow>
         </div>
-      ) : null}
+      )}
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <p className="text-xs text-slate-500">📣 {peekDone ? "After someone taps finish" : `The alert for ${pplace}`}</p>
@@ -632,7 +686,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
         <span className={label}>{tap ? `Buttons and their real places (up to ${ALERT_ROW_BUTTONS_MAX} buttons)` : "Choices in the dropdown and their real places"}</span>
         <ButtonPlaces r={r} tap={tap} onChange={ch} />
       </div>
-      {switchRow("✏️ Let them type a place", "Adds Somewhere else, for a place that isn't on the list.", r.askLocation, (askLocation) => ch({ askLocation }))}
+      {switchRow("✏️ Let them type a place", "Adds an Other button to type a place that isn't on the list.", r.askLocation, (askLocation) => ch({ askLocation }))}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className={label}>Role to ping</label>
@@ -730,7 +784,7 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
 
   const tones: Record<string, StepTone | undefined> = {
     on: !on || !d.panelChannelId ? "bad" : undefined,
-    rows: alertRowsMissing(d.rows).length ? "bad" : d.rows.some((row) => row.buttons.some((b) => !b.trim())) ? "warn" : undefined,
+    rows: alertRowsMissing(d.rows, d.style).length ? "bad" : d.rows.some((row) => row.buttons.some((b) => !b.trim())) ? "warn" : undefined,
     msg: useSaved && !d.savedEmbedId ? "bad" : undefined,
   };
 

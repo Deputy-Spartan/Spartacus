@@ -195,8 +195,77 @@ export function renderAlertEmbed(r: AlertButtonRow, v: AlertTagValues, over: boo
 
 // The places to pick from for one button ([] = just the button name).
 export const alertLocations = (r: AlertButtonRow, b: number): string[] => r.locations[b] ?? [];
-// True when tapping the button asks which place first.
+// True when tapping the button asks which place first (panels posted before the grouped layout).
 export const alertAsksWhere = (r: AlertButtonRow, b: number) => alertLocations(r, b).length > 1 || r.askLocation;
+
+// ---- The grouped panel (one tap per place) ----
+// A row whose buttons have several places is shown grouped: each button becomes a
+// heading ("T1 Sale Center") with one button per place under it, so a single tap
+// sends the alert for that place. Discord needs its newer message layout for the
+// headings, which allows 40 parts in one message.
+export const ALERT_PANEL_PARTS_MAX = 40;
+export const alertRowGrouped = (r: AlertButtonRow) => r.askLocation || r.locations.some((l) => l.length > 1);
+export const alertPanelGrouped = (rows: AlertButtonRow[], style: "tap" | "ask") => style === "tap" && rows.some(alertRowGrouped);
+
+// Splits a list into even lines of at most 5 (6 becomes 3 + 3, not 5 + 1).
+export function splitEven<T>(list: T[], max = 5): T[][] {
+  const lines = Math.max(1, Math.ceil(list.length / max));
+  const per = Math.ceil(list.length / lines) || 1;
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per));
+  return out;
+}
+
+export interface AlertPanelButton {
+  label: string;
+  b: number; // the button
+  place: number | null; // which of its places, null = the button itself
+  other?: boolean; // "Other": type a place
+}
+export interface AlertPanelGroup {
+  heading: string | null; // null = a plain row of buttons
+  places: number; // how many places the heading has
+  lines: AlertPanelButton[][];
+}
+export interface AlertPanelSection {
+  g: number;
+  groups: AlertPanelGroup[];
+}
+
+export function alertPanelPlan(rows: AlertButtonRow[]): AlertPanelSection[] {
+  return rows.map((r, g) => {
+    if (!alertRowGrouped(r)) return { g, groups: [{ heading: null, places: 0, lines: [r.buttons.map((label, b) => ({ label, b, place: null }))] }] };
+    return {
+      g,
+      groups: r.buttons.map((name, b) => {
+        const places = alertLocations(r, b);
+        const lines = splitEven<AlertPanelButton>(places.length ? places.map((p, n) => ({ label: p, b, place: n })) : [{ label: name, b, place: null }]);
+        if (r.askLocation) {
+          const other = { label: "Other", b, place: null, other: true };
+          const last = lines[lines.length - 1];
+          if (last.length < 5) last.push(other);
+          else lines.push([other]);
+        }
+        return { heading: name, places: places.length, lines };
+      }),
+    };
+  });
+}
+
+// How many parts the grouped panel uses (the bot builds it the same way):
+// the box and its text, then per row a line + its name when there are several
+// rows, then per group a line + heading, and each line of buttons with its buttons.
+export function alertPanelParts(rows: AlertButtonRow[]): number {
+  let n = 2;
+  for (const s of alertPanelPlan(rows)) {
+    if (rows.length > 1) n += 2;
+    for (const grp of s.groups) {
+      n += grp.heading ? 2 : rows.length > 1 ? 0 : 1;
+      for (const line of grp.lines) n += 1 + line.length;
+    }
+  }
+  return n;
+}
 
 export const ALERT_PANELS_MAX = 10;
 
@@ -345,11 +414,12 @@ export function cleanRaidAlerts(b: Record<string, unknown>): RaidAlertSettings {
 }
 
 // What's still missing before the panel can work, in plain words.
-export function alertRowsMissing(rows: AlertButtonRow[]): string[] {
+export function alertRowsMissing(rows: AlertButtonRow[], style: "tap" | "ask" = "ask"): string[] {
   const out: string[] = [];
   for (const r of rows) {
     if (!r.roleId) out.push(`Pick the role to ping for ${r.name}`);
     if (!r.alertChannelId) out.push(`Pick the alerts channel for ${r.name}`);
   }
+  if (alertPanelGrouped(rows, style) && alertPanelParts(rows) > ALERT_PANEL_PARTS_MAX) out.push("Too many place buttons for one panel: remove some places, or move a row to a new panel");
   return out;
 }

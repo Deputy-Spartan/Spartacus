@@ -14,11 +14,14 @@ const ROLE_FIELD_LABELS: Record<SignupRole, string> = {
 
 export async function handleEventSignupInteraction(interaction: ButtonInteraction) {
   const [, eventId, role, optionKey] = interaction.customId.split(":") as [string, string, string, string | undefined];
+  // Answer Discord first: it gives up after 3 seconds ("The application
+  // didn't respond in time"), and the database work below can take longer.
+  await interaction.deferUpdate();
   if (role === "OPT") return handleCustomOption(interaction, eventId, optionKey ?? "");
 
-  const event = await prisma.event.findUnique({ where: { id: eventId }, include: { signups: true } });
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
   if (!event) {
-    await interaction.reply({ content: "This event no longer exists.", ephemeral: true });
+    await interaction.followUp({ content: "This event no longer exists.", ephemeral: true });
     return;
   }
 
@@ -32,7 +35,7 @@ export async function handleEventSignupInteraction(interaction: ButtonInteractio
   if (interaction.message.embeds.length === 0) {
     // Embed disabled for this event — RSVP is still recorded, there's just
     // no info card to update the role counts on.
-    await interaction.reply({ content: `Marked you as **${ROLE_FIELD_LABELS[signupRole]}**.`, ephemeral: true });
+    await interaction.followUp({ content: `Marked you as **${ROLE_FIELD_LABELS[signupRole]}**.`, ephemeral: true });
     return;
   }
 
@@ -57,7 +60,7 @@ export async function handleEventSignupInteraction(interaction: ButtonInteractio
     })
   );
 
-  await interaction.update({ embeds: [embed] });
+  await interaction.editReply({ embeds: [embed] });
 }
 
 // A custom RSVP button (dashboard "RSVP buttons" list). Re-renders the
@@ -65,12 +68,12 @@ export async function handleEventSignupInteraction(interaction: ButtonInteractio
 async function handleCustomOption(interaction: ButtonInteraction, eventId: string, key: string) {
   const event = await prisma.event.findUnique({ where: { id: eventId } });
   if (!event) {
-    await interaction.reply({ content: "This event no longer exists.", ephemeral: true });
+    await interaction.followUp({ content: "This event no longer exists.", ephemeral: true });
     return;
   }
   const option = sanitizeRsvpOptions(event.rsvpOptions).find((o) => o.key === key);
   if (!option) {
-    await interaction.reply({ content: "That button was removed from this event.", ephemeral: true });
+    await interaction.followUp({ content: "That button was removed from this event.", ephemeral: true });
     return;
   }
 
@@ -82,11 +85,10 @@ async function handleCustomOption(interaction: ButtonInteraction, eventId: strin
   });
 
   if (interaction.message.embeds.length === 0) {
-    await interaction.reply({ content: `Marked you as **${rsvpOptionName(option)}**.`, ephemeral: true });
+    await interaction.followUp({ content: `Marked you as **${rsvpOptionName(option)}**.`, ephemeral: true });
     return;
   }
 
-  await interaction.deferUpdate();
   const signups = await prisma.eventSignup.findMany({ where: { eventId } });
   const payload = await buildEventPayload(event, signups);
   await interaction.editReply(payload);

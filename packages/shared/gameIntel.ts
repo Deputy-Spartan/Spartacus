@@ -78,6 +78,7 @@ export interface IntelGameSettings {
   channelIds: string[]; // where it works; empty channels and categories = everywhere
   categoryIds: string[];
   panelChannelId: string | null; // the drop-down panel
+  shareChannelId: string | null; // where 📢 Share posts; null = where it was tapped
 }
 
 export type RobRunRegion = "eu" | "na";
@@ -112,6 +113,7 @@ export function cleanGameIntel(b: Record<string, unknown>): GameIntelSettings {
       channelIds: ids(x.channelIds),
       categoryIds: ids(x.categoryIds),
       panelChannelId: snowflake(x.panelChannelId),
+      shareChannelId: snowflake(x.shareChannelId),
     };
   }
   const f = typeof b.playersFormat === "string" ? b.playersFormat.replace(/\s+/g, " ").trim().slice(0, 90) : "";

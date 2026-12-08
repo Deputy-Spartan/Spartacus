@@ -158,6 +158,22 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
               </button>
               <div className="mt-1">{say(`panel:${game.id}`)}</div>
             </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-300 mb-1">Where 📢 Share posts</p>
+              <ChannelSelect guildId={guildId} value={g.shareChannelId} onChange={(id) => setGame(game.id, { shareChannelId: id || null })} placeholder="Same channel as the panel" />
+              <p className="text-[11px] text-slate-500 -mt-2">
+                {g.shareChannelId ? (
+                  <>
+                    Shared answers post in #{nameOf(g.shareChannelId)}.{" "}
+                    <button type="button" className="text-neon-blue hover:underline" onClick={() => setGame(game.id, { shareChannelId: null })}>
+                      Post where it&apos;s tapped instead
+                    </button>
+                  </>
+                ) : (
+                  "Answers members look up stay hidden until they tap 📢 Share. Pick a channel to send shared answers there, like a chat channel. Leave it empty to post in the channel where they tapped it."
+                )}
+              </p>
+            </div>
           </div>
         )}
       </div>
@@ -296,7 +312,7 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
                 <DiscordEmbed
                   color={hex(pg.color)}
                   title={`${pg.emoji} ${pg.name} Intel`}
-                  description={`${pg.sets.length ? "Pick what you want to look up from the menu below, or tap **🔎 Search** and type a name." : "Pick from the menu below."}\nAnswers only show to you. Tap **📢 Share** on one to post it here.`}
+                  description={`${pg.sets.length ? "Pick what you want to look up from the menu below, or tap **🔎 Search** and type a name." : "Pick from the menu below."}\nAnswers only show to you. Tap **📢 Share** on one to show everyone.`}
                   footer="Data from MetaForge · metaforge.app"
                 />
                 <DiscordSelect

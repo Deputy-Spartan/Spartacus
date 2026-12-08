@@ -170,7 +170,7 @@ export function panelMessage(game: IntelGame) {
     .setDescription(
       [
         game.sets.length ? "Pick what you want to look up from the menu below, or tap **🔎 Search** and type a name." : "Pick from the menu below.",
-        "Answers only show to you. Tap **📢 Share** on one to post it here.",
+        "Answers only show to you. Tap **📢 Share** on one to show everyone.",
         game.sets.length ? `You can also type \`/intel\` here.` : "",
       ]
         .filter(Boolean)
@@ -318,7 +318,13 @@ export async function handleGameIntel(i: Ix) {
     const [setId, id] = rest.join(":").split("|");
     const e = await intelEntry(game.id, setId, id).catch(() => null);
     if (!e) return void (await i.reply({ content: "That one isn't there anymore.", ephemeral: true }));
-    return void (await i.reply({ content: `${i.user} shared:`, embeds: [await entryEmbed(game, setId, e)], components: [row(creditRow(game))], allowedMentions: { parse: [] } }));
+    const body = { embeds: [await entryEmbed(game, setId, e)], components: [row(creditRow(game))], allowedMentions: { parse: [] as [] } };
+    const to = s.games[game.id].shareChannelId;
+    if (!to || to === i.channelId) return void (await i.reply({ content: `${i.user} shared:`, ...body }));
+    // Shares go to the channel picked on the dashboard.
+    const channel = await i.client.channels.fetch(to).catch(() => null);
+    const sent = isSendableChannel(channel) ? await channel.send({ content: `${i.user} shared from <#${i.channelId}>:`, ...body }).catch(() => null) : null;
+    return void (await i.reply({ content: sent ? `✅ Shared in <#${to}>: ${sent.url}` : "Spartacus couldn't post in the share channel. Ask staff to check it can send messages there.", ephemeral: true }));
   }
 
   // Everything else answers privately: a new hidden reply from the panel, or

@@ -31,6 +31,8 @@ test("settings: ROB RUN starts on, the rest off, bad ids dropped", () => {
   assert.equal(s.games["rob-run"].on, true);
   assert.equal(s.games["wardogs"].on, false);
   assert.deepEqual(s.games["arc-raiders"].channelIds, [A]);
+  assert.equal(cleanGameIntel({ games: { "rob-run": { shareChannelId: B } } }).games["rob-run"].shareChannelId, B);
+  assert.equal(s.games["rob-run"].shareChannelId, null);
   assert.equal(s.boardRegion, "eu");
   assert.equal(s.playersFormat, "🎮 ROB RUN: {count} playing");
   assert.equal(Object.keys(s.games).length, INTEL_GAMES.length);
@@ -38,8 +40,8 @@ test("settings: ROB RUN starts on, the rest off, bad ids dropped", () => {
 });
 
 test("a game only works in its channels and categories", () => {
-  const open = { on: true, channelIds: [], categoryIds: [], panelChannelId: null };
-  const locked = { on: true, channelIds: [A], categoryIds: [CAT], panelChannelId: null };
+  const open = { on: true, channelIds: [], categoryIds: [], panelChannelId: null, shareChannelId: null };
+  const locked = { on: true, channelIds: [A], categoryIds: [CAT], panelChannelId: null, shareChannelId: null };
   assert.equal(intelAllowed(open, B, []), true);
   assert.equal(intelAllowed({ ...open, on: false }, B, []), false);
   assert.equal(intelAllowed(locked, A, []), true);

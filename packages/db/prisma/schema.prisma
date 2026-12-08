@@ -2078,6 +2078,7 @@ model CommandToggle {
   commandName String
   enabled     Boolean @default(true)
   minRoleId   String? // only this role or higher (or admins) can use it; others get a hidden warning
+  roleIds     Json    @default("[]") // only members with one of these roles (or admins); empty = no role list
 
   @@unique([guildId, commandName])
 }

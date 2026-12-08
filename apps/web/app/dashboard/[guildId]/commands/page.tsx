@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
 import { ActionCatalog, CommandBuilder, CommandLog } from "../../../../components/commands/CommandBuilder";
 import { TextTriggers } from "../../../../components/commands/TextTriggers";
 import { CommandListPost } from "../../../../components/commands/CommandListPost";
 import { AllCommands } from "../../../../components/commands/AllCommands";
-import type { CustomSlashCommandRow } from "../../../../lib/api";
+import { api, type CustomSlashCommandRow } from "../../../../lib/api";
 
 // Custom Commands: your own /commands (the Command Builder), !text triggers,
 // the Command Log, and the list of every action.
 type Tab = "slash" | "all" | "text" | "log" | "list" | "posted";
 const TABS: Array<[Tab, string]> = [
-  ["slash", "⚡ Slash commands"],
   ["all", "🗂️ All commands"],
+  ["slash", "⚡ Slash commands"],
   ["text", "💬 Text triggers"],
   ["log", "📜 Command Log"],
   ["list", "📋 All actions"],
@@ -21,8 +21,12 @@ const TABS: Array<[Tab, string]> = [
 ];
 
 export default function CommandsPage({ params }: { params: { guildId: string } }) {
-  const [tab, setTab] = useState<Tab>("slash");
+  const [tab, setTab] = useState<Tab>("all");
   const [commands, setCommands] = useState<CustomSlashCommandRow[]>([]);
+  // The Command Log's filter needs these even before the Slash commands tab is opened.
+  useEffect(() => {
+    api.getCustomSlashCommands(params.guildId).then(setCommands).catch(() => null);
+  }, [params.guildId]);
   return (
     <div>
       <ModuleHeader guildId={params.guildId} moduleKey="CUSTOM_COMMANDS" title="Custom Commands" description="Your own /commands that can do anything Spartacus can, plus !text triggers." />

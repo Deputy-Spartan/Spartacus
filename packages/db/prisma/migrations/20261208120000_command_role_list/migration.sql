@@ -1,0 +1,1 @@
+ALTER TABLE "CommandToggle" ADD COLUMN "roleIds" JSONB NOT NULL DEFAULT '[]';

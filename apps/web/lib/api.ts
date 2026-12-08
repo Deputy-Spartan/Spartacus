@@ -679,6 +679,7 @@ export interface CommandToggleRow {
   subs?: string[];
   staff?: boolean;
   minRoleId?: string | null;
+  roleIds?: string[];
 }
 
 export type LfgMode = "plain" | "embed";
@@ -2643,8 +2644,10 @@ export const api = {
   getCommandToggles: (guildId: string) => request<CommandToggleRow[]>(`/guilds/${guildId}/command-toggles`),
   setCommandToggle: (guildId: string, name: string, enabled: boolean) =>
     request(`/guilds/${guildId}/command-toggles/${name}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
-  setCommandRoleLock: (guildId: string, name: string, minRoleId: string | null) =>
-    request(`/guilds/${guildId}/command-toggles/${name}`, { method: "PATCH", body: JSON.stringify({ minRoleId }) }),
+  setCommandRoleLock: (guildId: string, name: string, lock: { minRoleId: string | null; roleIds: string[] }) =>
+    request(`/guilds/${guildId}/command-toggles/${name}`, { method: "PATCH", body: JSON.stringify(lock) }),
+  setCommandsBulk: (guildId: string, names: string[], change: { enabled?: boolean; minRoleId?: string | null; roleIds?: string[] }) =>
+    request<{ ok: boolean; count: number }>(`/guilds/${guildId}/command-toggles`, { method: "PATCH", body: JSON.stringify({ names, ...change }) }),
 
   getCustomSlashCommands: (guildId: string) => request<CustomSlashCommandRow[]>(`/guilds/${guildId}/custom-slash-commands`),
   createCustomSlashCommand: (guildId: string, c: import("@spartacus/shared").CommandDraft) =>

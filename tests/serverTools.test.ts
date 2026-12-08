@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { cleanLockRoleIds, lockAllows, lockMode } from "../packages/shared/commandLocks";
 import { cleanMemberTools, cleanOneEmoji, cleanStaffTools, countRuns, lootMoney, parseAmount, sameEmoji, snoozeUntil, splitLoot, waitedFor } from "../packages/shared/serverTools";
 
 test("amounts can be written the way people type them", () => {
@@ -75,4 +76,23 @@ test("snooze lengths and waiting times read right", () => {
   assert.equal(waitedFor(new Date(now - 5 * 60_000), now), "5 min");
   assert.equal(waitedFor(new Date(now - 3 * 3600_000), now), "3 hours");
   assert.equal(waitedFor(new Date(now - 3 * 86400_000), now), "3 days");
+});
+
+test("a command locked to some roles lets only those roles in", () => {
+  const roles = new Map([["111111111111111111", { position: 5 }], ["222222222222222222", { position: 2 }], ["333333333333333333", { position: 9 }]]);
+  const member = (ids: string[], top: number) => ({ boss: false, roleIds: ids, topPosition: top });
+  const only = { minRoleId: null, roleIds: ["222222222222222222"] };
+  assert.equal(lockAllows(only, member(["222222222222222222"], 2), roles), true);
+  // A higher role is not enough when the lock lists exact roles.
+  assert.equal(lockAllows(only, member(["333333333333333333"], 9), roles), false);
+  assert.equal(lockAllows(only, { boss: true, roleIds: [], topPosition: 0 }, roles), true);
+  const higher = { minRoleId: "111111111111111111", roleIds: [] };
+  assert.equal(lockAllows(higher, member(["333333333333333333"], 9), roles), true);
+  assert.equal(lockAllows(higher, member(["222222222222222222"], 2), roles), false);
+  // A deleted role doesn't lock everyone out.
+  assert.equal(lockAllows({ minRoleId: null, roleIds: ["999999999999999999"] }, member([], 0), roles), true);
+  assert.equal(lockMode(only), "roles");
+  assert.equal(lockMode(higher), "higher");
+  assert.equal(lockMode({ minRoleId: null, roleIds: [] }), "everyone");
+  assert.deepEqual(cleanLockRoleIds(["111111111111111111", "x", "111111111111111111"]), ["111111111111111111"]);
 });

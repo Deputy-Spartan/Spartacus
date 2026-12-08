@@ -2,6 +2,7 @@ import { Events, Interaction } from "discord.js";
 import { logError, prisma } from "@spartacus/db";
 import { isModuleEnabled } from "../lib/moduleGate";
 import { commands } from "../commands";
+import { cleanLockRoleIds, lockAllows } from "@spartacus/shared";
 
 export const name = Events.InteractionCreate;
 
@@ -351,13 +352,21 @@ async function route(interaction: Interaction) {
       return;
     }
 
-    // Role lock (Commands tab): only the picked role or anyone above it. Admins and the owner always pass.
-    if (toggle?.minRoleId && interaction.inCachedGuild()) {
-      const role = interaction.guild.roles.cache.get(toggle.minRoleId);
+    // Role lock (Commands tab): only the picked roles, or the picked role and
+    // anyone above it. Admins and the owner always pass.
+    const roleLock = toggle ? { minRoleId: toggle.minRoleId, roleIds: cleanLockRoleIds(toggle.roleIds) } : null;
+    if (roleLock && (roleLock.minRoleId || roleLock.roleIds.length) && interaction.inCachedGuild()) {
       const member = interaction.member;
-      const allowed = !role || member.permissions.has("Administrator") || interaction.guild.ownerId === member.id || member.roles.highest.position >= role.position;
+      const roles = interaction.guild.roles.cache;
+      const allowed = lockAllows(
+        roleLock,
+        { boss: member.permissions.has("Administrator") || interaction.guild.ownerId === member.id, roleIds: [...member.roles.cache.keys()], topPosition: member.roles.highest.position },
+        new Map([...roles.values()].map((r) => [r.id, { position: r.position }])),
+      );
       if (!allowed) {
-        await interaction.reply({ content: `🔒 \`/${interaction.commandName}\` is only for ${role} and higher.`, ephemeral: true, allowedMentions: { parse: [] } });
+        const list = roleLock.roleIds.filter((id) => roles.has(id));
+        const who = list.length ? list.map((id) => `<@&${id}>`).join(", ") : `<@&${roleLock.minRoleId}> and higher`;
+        await interaction.reply({ content: `🔒 \`/${interaction.commandName}\` is only for ${who}.`, ephemeral: true, allowedMentions: { parse: [] } });
         return;
       }
     }

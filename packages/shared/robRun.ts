@@ -7,6 +7,7 @@ export const ROB_RUN_CREDIT = "Data from MetaForge · metaforge.app";
 
 export interface RobRunGear {
   name: string;
+  icon?: string | null;
   why?: string | null;
   role?: string | null;
 }
@@ -20,7 +21,7 @@ export interface RobRunHeist {
   security?: { cameras?: number; alarms?: number };
   potential?: number | null;
   guaranteed?: { cash?: [number, number] | null } | null;
-  bestFind?: { name: string; sell?: number | null } | null;
+  bestFind?: { name: string; sell?: number | null; icon?: string | null } | null;
   possible?: Array<{ name: string; sell?: number | null }>;
   openSeconds?: number | null;
   spots?: Array<{ type: string; count: number }>;
@@ -28,6 +29,7 @@ export interface RobRunHeist {
 export interface RobRunItem {
   slug: string;
   name: string;
+  icon?: string | null;
   category?: string;
   type?: string | null;
   tier?: number | null;

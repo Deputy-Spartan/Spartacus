@@ -219,7 +219,7 @@ const CAT_KEYS = ["tab", "category", "item_type", "subcategory", "kind", "type"]
 // Finds every list of named things in a MetaForge answer, however it's
 // shaped (an array, tabs of arrays, keyed objects…), and turns each into an
 // entry with a short list of facts.
-export function intelEntries(json: unknown, skip?: RegExp): IntelEntry[] {
+export function intelEntries(json: unknown, skip?: RegExp, iconUrl?: (x: Record<string, unknown>) => string | null): IntelEntry[] {
   const lists: Array<{ path: string[]; items: Record<string, unknown>[] }> = [];
   const walk = (v: unknown, path: string[], depth: number) => {
     if (depth > 5 || !v || typeof v !== "object") return;
@@ -255,12 +255,28 @@ export function intelEntries(json: unknown, skip?: RegExp): IntelEntry[] {
         cat,
         desc: desc.slice(0, 600),
         facts: factsOf(x, many ? null : catKey, desc),
-        image: image ?? null,
+        image: image ?? iconUrl?.(x) ?? null,
       });
     }
   }
   return out;
 }
+
+// A small picture for an entry, for games whose data names the file without
+// its address. (Aniimo and Marathon pictures have no public address.)
+const STATIC = "https://static.metaforge.app";
+const file = (x: Record<string, unknown>) => (typeof x.icon === "string" && /^[\w./-]{2,160}$/.test(x.icon) ? x.icon : null);
+export const INTEL_ICONS: Record<string, (x: Record<string, unknown>) => string | null> = {
+  "rob-run": (x) => (file(x) ? `${STATIC}/rob-run/items/${file(x)}.webp` : null),
+  "gta-6": (x) => {
+    const f = [x.icon, x.thumb, x.image].find((v) => typeof v === "string" && /^gta-6\/[\w./-]+\.(webp|png|jpg)$/.test(v)) as string | undefined;
+    return f ? `${STATIC}/${f}` : null;
+  },
+  "star-rupture": (x) => (file(x) ? `${STATIC}/star-rupture/icons/${file(x)}` : null),
+  wardogs: (x) => (file(x) ? `${STATIC}/wardogs/icons/${file(x)}.webp` : null),
+  "wow-forever": (x) => (file(x) ? `${STATIC}/wow-forever/icons/${file(x)}.webp` : null),
+  "runescape-dragonwilds": (x) => (file(x) ? `${STATIC}/dragonwilds/icons/${file(x)}.png` : null),
+};
 
 const norm = (s: string) =>
   s

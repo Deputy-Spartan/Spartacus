@@ -1,4 +1,4 @@
-import { intelEntries, intelGame, shortCash, words, type IntelEntry, type RobRunHeist, type RobRunItem, type RobRunRegion, type RobRunWeapon } from "@spartacus/shared";
+import { INTEL_ICONS, intelEntries, intelGame, shortCash, words, type IntelEntry, type RobRunHeist, type RobRunItem, type RobRunRegion, type RobRunWeapon } from "@spartacus/shared";
 
 // Game data from MetaForge's free API (no key, 20 requests a minute per IP).
 // MetaForge asks for caching on our side: game databases are kept for 6
@@ -133,10 +133,10 @@ async function robRunSet(setId: string): Promise<IntelEntry[]> {
     const heists = await robRunHeists();
     return [...heists]
       .sort((a, b) => (b.potential ?? 0) - (a.potential ?? 0))
-      .map((h) => ({ id: h.slug.slice(0, 56), name: h.name, cat: "Heists", hint: [h.potential ? `Up to ${shortCash(h.potential)}` : "", words(h.type)].filter(Boolean).join(" · "), desc: h.description ?? "", facts: [], image: null, raw: h }));
+      .map((h) => ({ id: h.slug.slice(0, 56), name: h.name, cat: "Heists", hint: [h.potential ? `Up to ${shortCash(h.potential)}` : "", words(h.type)].filter(Boolean).join(" · "), desc: h.description ?? "", facts: [], image: INTEL_ICONS["rob-run"]({ icon: h.bestFind?.icon ?? h.gear?.find((g) => g.icon)?.icon }), raw: h }));
   }
   const data = await robRunItems();
-  return data.items.map((x) => ({ id: x.slug.slice(0, 56), name: x.name, cat: data.categories[x.category ?? ""] ?? (words(x.category) || "Other"), desc: x.text ?? "", facts: [], image: null, raw: x }));
+  return data.items.map((x) => ({ id: x.slug.slice(0, 56), name: x.name, cat: data.categories[x.category ?? ""] ?? (words(x.category) || "Other"), desc: x.text ?? "", facts: [], image: INTEL_ICONS["rob-run"]({ icon: x.icon }), raw: x }));
 }
 
 // Every entry in a set (a search set gives only what's been searched).
@@ -150,7 +150,7 @@ export async function intelSet(gameId: string, setId: string): Promise<IntelEntr
     const pages = [first];
     const total = (first as { pagination?: { totalPages?: number } })?.pagination?.totalPages ?? 1;
     for (let p = 2; p <= Math.min(total, src.pages ?? 1); p++) pages.push(await rawJson(`${src.path}&page=${p}`).catch(() => null));
-    return intelEntries(pages.length > 1 ? { data: pages.flatMap((x) => (x as { data?: unknown[] })?.data ?? []) } : first, src.skip);
+    return intelEntries(pages.length > 1 ? { data: pages.flatMap((x) => (x as { data?: unknown[] })?.data ?? []) } : first, src.skip, INTEL_ICONS[gameId]);
   });
 }
 
@@ -159,7 +159,7 @@ export async function intelSearch(gameId: string, setId: string, q: string): Pro
   const src = SOURCES[gameId]?.[setId];
   const text = q.trim().slice(0, 60).toLowerCase();
   if (!src || !("search" in src) || text.length < 3) return [];
-  const found = await get(src.search(text), HOUR, (j) => intelEntries(j));
+  const found = await get(src.search(text), HOUR, (j) => intelEntries(j, undefined, INTEL_ICONS[gameId]));
   for (const e of found) searched.set(`${gameId}|${setId}|${e.id}`, e);
   if (searched.size > 5000) for (const k of [...searched.keys()].slice(0, 1000)) searched.delete(k);
   return found;

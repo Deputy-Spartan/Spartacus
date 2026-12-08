@@ -101,13 +101,15 @@ function plainCard(game: IntelGame, e: IntelEntry) {
   return embed;
 }
 
+const withPic = (embed: EmbedBuilder, url: string | null) => (url ? embed.setThumbnail(url) : embed);
+
 export async function entryEmbed(game: IntelGame, setId: string, e: IntelEntry) {
   if (game.id === "rob-run" && e.raw) {
-    if (setId === "heists") return heistEmbed(e.raw as RobRunHeist);
+    if (setId === "heists") return withPic(heistEmbed(e.raw as RobRunHeist), e.image);
     const x = e.raw as RobRunItem;
     const [data, weapons] = await Promise.all([robRunItems().catch(() => null), robRunWeapons().catch(() => [])]);
     const w = weapons.find((wp) => wp.slug === x.slug || wp.name.toLowerCase() === x.name.toLowerCase());
-    return itemEmbed(x, w, data?.categories ?? {});
+    return withPic(itemEmbed(x, w, data?.categories ?? {}), e.image);
   }
   return plainCard(game, e);
 }

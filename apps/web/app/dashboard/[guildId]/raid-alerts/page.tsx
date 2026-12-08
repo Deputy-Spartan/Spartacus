@@ -2,8 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ALERT_EMBED_FIELDS_MAX,
+  ALERT_LOCATIONS_MAX,
   ALERT_PANELS_MAX,
   ALERT_PRESETS_MAX,
+  ALERT_TAGS,
+  defaultAlertEmbed,
+  renderAlertEmbed,
+  type AlertEmbed,
+  type AlertEmbedField,
   ALERT_ROWS_MAX,
   ALERT_ROW_ANSWERS_MAX,
   ALERT_ROW_BUTTONS_MAX,
@@ -86,6 +93,179 @@ function WordList({ items, max, len, placeholder, onChange, empty }: { items: st
   );
 }
 
+// The buttons of a row, each with its real places. 2+ places = they pick one after tapping.
+function ButtonPlaces({ r, tap, onChange }: { r: AlertButtonRow; tap: boolean; onChange: (p: Pick<AlertButtonRow, "buttons" | "locations">) => void }) {
+  const locs = r.buttons.map((_, i) => r.locations[i] ?? []);
+  const setPlaces = (i: number, list: string[]) => onChange({ buttons: r.buttons, locations: locs.map((l, j) => (j === i ? list : l)) });
+  return (
+    <div className="grid gap-2.5">
+      {r.buttons.map((b, i) => (
+        <div key={i} className="grid gap-2 rounded-lg border border-white/10 bg-base-950/60 p-2.5">
+          <div className="flex items-center gap-2">
+            <input className={`${field} flex-1 font-semibold`} value={b} maxLength={40} placeholder="Button name" aria-label={`Button ${i + 1} name`} onChange={(e) => onChange({ buttons: r.buttons.map((x, j) => (j === i ? e.target.value : x)), locations: locs })} />
+            <button type="button" aria-label={`Remove ${b || "button"}`} disabled={r.buttons.length < 2} onClick={() => onChange({ buttons: r.buttons.filter((_, j) => j !== i), locations: locs.filter((_, j) => j !== i) })} className="px-2 text-slate-500 hover:text-rose-400 disabled:opacity-30">
+              ✕
+            </button>
+          </div>
+          <div className="grid gap-1.5 pl-1">
+            <span className="text-xs text-slate-500">
+              📍 Real places{locs[i].length > 1 ? ` (${locs[i].length}, they pick one${tap ? " after tapping" : " from the list"})` : locs[i].length ? "" : ": none, the alert shows the button name"}
+            </span>
+            {locs[i].map((p, k) => (
+              <div key={k} className="flex items-center gap-2">
+                <input className={`${field} flex-1`} value={p} maxLength={100} placeholder="Like Fairfield" aria-label={`${b} place ${k + 1}`} onChange={(e) => setPlaces(i, locs[i].map((x, j) => (j === k ? e.target.value : x)))} />
+                <button type="button" aria-label={`Remove ${p || "place"}`} onClick={() => setPlaces(i, locs[i].filter((_, j) => j !== k))} className="px-2 text-slate-500 hover:text-rose-400">
+                  ✕
+                </button>
+              </div>
+            ))}
+            {locs[i].length < ALERT_LOCATIONS_MAX && (
+              <button type="button" onClick={() => setPlaces(i, [...locs[i], ""])} className="justify-self-start text-sm font-semibold text-neon-blue hover:underline">
+                + Add a place
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+      {r.buttons.length < ALERT_ROW_BUTTONS_MAX ? (
+        <button type="button" onClick={() => onChange({ buttons: [...r.buttons, ""], locations: [...locs, []] })} className="justify-self-start text-sm font-semibold text-neon-blue hover:underline">
+          + Add a button
+        </button>
+      ) : (
+        <p className="text-xs text-slate-500">That's the most: {ALERT_ROW_BUTTONS_MAX}.</p>
+      )}
+    </div>
+  );
+}
+
+// The alert message a row posts: title, text, color, fields and the finished look.
+// Tapping a tag drops it into the box last clicked.
+function AlertEmbedEditor({ r, onChange }: { r: AlertButtonRow; onChange: (e: AlertEmbed) => void }) {
+  const e = r.embed;
+  const last = useRef<{ el: HTMLInputElement | HTMLTextAreaElement; put: (v: string) => void } | null>(null);
+  const set = (p: Partial<AlertEmbed>) => onChange({ ...e, ...p });
+  const setField = (i: number, p: Partial<AlertEmbedField>) => set({ fields: e.fields.map((f, j) => (j === i ? { ...f, ...p } : f)) });
+  const moveField = (i: number, dir: -1 | 1) => {
+    const f = [...e.fields];
+    if (!f[i + dir]) return;
+    [f[i], f[i + dir]] = [f[i + dir], f[i]];
+    set({ fields: f });
+  };
+  // Remembers the box so a tag can go into it.
+  const track = (put: (v: string) => void) => ({ onFocus: (ev: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => (last.current = { el: ev.currentTarget, put }) });
+  function addTag(tag: string) {
+    const t = last.current;
+    if (!t || !document.body.contains(t.el)) return set({ title: `${e.title}${tag}` });
+    const s = t.el.selectionStart ?? t.el.value.length;
+    const end = t.el.selectionEnd ?? s;
+    t.put(t.el.value.slice(0, s) + tag + t.el.value.slice(end));
+    requestAnimationFrame(() => {
+      t.el.focus();
+      t.el.setSelectionRange(s + tag.length, s + tag.length);
+    });
+  }
+  const sw = (title: string, value: boolean, onCh: (v: boolean) => void) => (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm">{title}</span>
+      <ToggleSwitch enabled={value} onChange={onCh} label={title} />
+    </div>
+  );
+  return (
+    <div className="grid gap-3">
+      <div>
+        <span className={label}>Tags (tap to add to the box you clicked last)</span>
+        <div className="flex flex-wrap gap-1.5">
+          {ALERT_TAGS.map(([tag, about]) => (
+            <button key={tag} type="button" title={about} onMouseDown={(ev) => ev.preventDefault()} onClick={() => addTag(tag)} className="rounded-full border border-dashed border-white/25 px-2.5 py-1 font-mono text-xs text-slate-300 hover:border-neon-blue hover:text-neon-blue">
+              {tag}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-slate-500">{"{location}"} is the place they picked. A line whose tags are all empty is left out.</p>
+      </div>
+      <div>
+        <label className={label}>Title</label>
+        <input className={field} value={e.title} maxLength={256} {...track((title) => set({ title }))} onChange={(ev) => set({ title: ev.target.value })} />
+      </div>
+      <div>
+        <label className={label}>Text under the title</label>
+        <textarea className={field} rows={2} value={e.description} maxLength={4000} placeholder="Optional. **bold**, *italic*, > quote" {...track((description) => set({ description }))} onChange={(ev) => set({ description: ev.target.value })} />
+      </div>
+      <div>
+        <span className={label}>Side color</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={!e.color} onClick={() => set({ color: "" })} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${!e.color ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+            Same as buttons
+          </button>
+          {EMBED_COLORS.map((c) => (
+            <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={e.color.toUpperCase() === c} onClick={() => set({ color: c.toLowerCase() })} className={`w-8 h-8 rounded-full border-2 ${e.color.toUpperCase() === c ? "border-white" : "border-transparent"} ring-1 ring-black/30`} style={{ background: c }} />
+          ))}
+          <input type="color" aria-label="Pick any color" value={e.color || BUTTON_HEX[r.color]} onChange={(ev) => set({ color: ev.target.value.toLowerCase() })} className="w-9 h-9 rounded-md bg-transparent border border-white/10 cursor-pointer" />
+        </div>
+      </div>
+      <div>
+        <span className={label}>Fields</span>
+        <div className="grid gap-2">
+          {e.fields.map((f, i) => (
+            <div key={i} className={`grid gap-2 rounded-lg border border-white/10 bg-base-950/60 p-2.5 ${f.on ? "" : "opacity-60"}`}>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input className={field} value={f.name} maxLength={256} placeholder="Name" aria-label={`Field ${i + 1} name`} {...track((name) => setField(i, { name }))} onChange={(ev) => setField(i, { name: ev.target.value })} />
+                <input className={field} value={f.value} maxLength={1024} placeholder="Value, like {location}" aria-label={`Field ${i + 1} value`} {...track((value) => setField(i, { value }))} onChange={(ev) => setField(i, { value: ev.target.value })} />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label className="flex items-center gap-2 text-xs text-slate-300">
+                  <ToggleSwitch enabled={f.on} onChange={(on) => setField(i, { on })} label="Show" /> Show
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-300">
+                  <ToggleSwitch enabled={f.inline} onChange={(inline) => setField(i, { inline })} label="Side by side" /> Side by side
+                </label>
+                <span className="ml-auto flex gap-1">
+                  <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => moveField(i, -1)} className="rounded border border-white/10 px-2 py-1 text-xs disabled:opacity-30">
+                    ↑
+                  </button>
+                  <button type="button" aria-label="Move down" disabled={i === e.fields.length - 1} onClick={() => moveField(i, 1)} className="rounded border border-white/10 px-2 py-1 text-xs disabled:opacity-30">
+                    ↓
+                  </button>
+                  <button type="button" aria-label="Delete field" onClick={() => set({ fields: e.fields.filter((_, j) => j !== i) })} className="px-2 text-slate-500 hover:text-rose-400">
+                    ✕
+                  </button>
+                </span>
+              </div>
+            </div>
+          ))}
+          {e.fields.length < ALERT_EMBED_FIELDS_MAX && (
+            <button type="button" onClick={() => set({ fields: [...e.fields, { name: "New field", value: "", inline: true, on: true }] })} className="justify-self-start text-sm font-semibold text-neon-blue hover:underline">
+              + Add a field
+            </button>
+          )}
+        </div>
+      </div>
+      <div>
+        <label className={label}>Footer</label>
+        <input className={field} value={e.footer} maxLength={200} placeholder="Optional" {...track((footer) => set({ footer }))} onChange={(ev) => set({ footer: ev.target.value })} />
+      </div>
+      {sw("Show the time", e.timestamp, (timestamp) => set({ timestamp }))}
+      {sw("Ping the row's role above the message", e.ping, (ping) => set({ ping }))}
+      {!e.ping && <p className="-mt-2 text-xs text-amber-300">With this off, nobody gets a notification.</p>}
+      <div className="grid gap-3 rounded-lg border border-white/10 p-3">
+        <p className="text-sm font-semibold">✅ When it's finished</p>
+        <div>
+          <label className={label}>Finished title</label>
+          <input className={field} value={e.doneTitle} maxLength={256} {...track((doneTitle) => set({ doneTitle }))} onChange={(ev) => set({ doneTitle: ev.target.value })} />
+        </div>
+        <div>
+          <label className={label}>Finished text</label>
+          <textarea className={field} rows={2} value={e.doneDescription} maxLength={4000} placeholder="Optional" {...track((doneDescription) => set({ doneDescription }))} onChange={(ev) => set({ doneDescription: ev.target.value })} />
+        </div>
+        {sw("Keep the fields", e.doneKeepFields, (doneKeepFields) => set({ doneKeepFields }))}
+      </div>
+      <button type="button" onClick={() => onChange(defaultAlertEmbed(r))} className="justify-self-start text-xs text-slate-400 hover:text-slate-200 hover:underline">
+        Reset the message to the starting look
+      </button>
+    </div>
+  );
+}
+
 export default function RaidAlertsPage({ params }: { params: { guildId: string } }) {
   const guildId = params.guildId;
   const modules = useModules(guildId);
@@ -100,7 +280,10 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const [picking, setPicking] = useState(false); // the "add a row" picker
   const [editPreset, setEditPreset] = useState<number | null>(null); // the preset being edited
   const [note, setNote] = useState<string | null>(null);
-  const [peek, setPeek] = useState<[number, number]>([0, 0]); // the button whose alert is previewed
+  const [peek, setPeekRaw] = useState<[number, number]>([0, 0]); // the button whose alert is previewed
+  const [peekPlace, setPeekPlace] = useState(0); // which of its places
+  const [peekDone, setPeekDone] = useState(false); // preview the finished look
+  const setPeek = (p: [number, number]) => (setPeekRaw(p), setPeekPlace(0), setPeekDone(false));
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -275,6 +458,21 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
   const [pg, pb] = peek;
   const pr = d.rows[pg] ?? d.rows[0];
   const pbase = pr.buttons[pb] || pr.buttons[0] || "Button";
+  const pPlaces = (pr.locations[pb] ?? []).filter((p) => p.trim());
+  const pplace = pPlaces[peekPlace] || pPlaces[0] || pbase;
+  const pe = renderAlertEmbed(
+    pr,
+    {
+      button: pbase,
+      location: pplace,
+      answer: pr.question ? (pr.answers[pr.answers.length - 1] ?? "Their answer") : "",
+      reporter: "@Draven",
+      coming: pr.onMyWay ? "@Raz" : "",
+      count: "1",
+      note: d.style === "ask" ? "Two on the roof" : "",
+    },
+    peekDone,
+  );
   const panelButtons = (
     <div className="mt-2 grid gap-1.5">
       {d.rows.map((row, g) => (
@@ -308,25 +506,42 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
           </DiscordMessage>
         )}
       </div>
+      {pPlaces.length > 1 || pr.askLocation ? (
+        <div>
+          <p className="text-xs text-slate-500 mb-1.5">📍 {tap ? `After tapping ${pbase}, only they see this. Tap a place to preview it.` : "In Ask first, each place is its own choice in the dropdown."}</p>
+          <DiscordMessage content={`${pr.emoji} Which **${pbase}**?`.trim()}>
+            <div className="mt-1 grid gap-1.5">
+              <DiscordButtonRow>
+                {pPlaces.map((p, k) => (
+                  <span key={k} role="button" tabIndex={0} onClick={() => (setPeekPlace(k), setPeekDone(false))} onKeyDown={(e) => e.key === "Enter" && setPeekPlace(k)} className={`cursor-pointer rounded ${k === peekPlace ? "ring-2 ring-white/70" : ""}`}>
+                    <DiscordButton emoji="📍" label={p || "Place"} style={BUTTON_STYLE[pr.color]} />
+                  </span>
+                ))}
+                {pr.askLocation && <DiscordButton emoji="✏️" label={pPlaces.length ? "Somewhere else" : "Type where"} style="secondary" />}
+              </DiscordButtonRow>
+            </div>
+          </DiscordMessage>
+        </div>
+      ) : null}
       <div>
-        <p className="text-xs text-slate-500 mb-1.5">📣 When someone taps {pbase}</p>
-        <DiscordMessage content="@your role">
-          <DiscordEmbed
-            color={BUTTON_HEX[pr.color]}
-            title={`${pr.emoji} ${pr.title.replaceAll("{button}", pbase)}`.trim()}
-            fields={[
-              { name: pr.spotLabel, value: pbase, inline: true },
-              ...(pr.question ? [{ name: pr.question, value: pr.answers[1] ?? pr.answers[0] ?? "Their answer", inline: true }] : []),
-              { name: "Reported by", value: "@Draven", inline: true },
-              ...(pr.onMyWay ? [{ name: pr.joinLabel, value: "Nobody yet" }] : []),
-            ]}
-          />
-          <div className="mt-2">
-            <DiscordButtonRow>
-              {pr.onMyWay && <DiscordButton label={`${pr.joinLabel} (0)`} style="primary" />}
-              <DiscordButton emoji="✅" label={pr.doneLabel} style="success" />
-            </DiscordButtonRow>
-          </div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">📣 {peekDone ? "After someone taps finish" : `The alert for ${pplace}`}</p>
+          <button type="button" onClick={() => setPeekDone((v) => !v)} className="text-xs font-semibold text-neon-blue hover:underline">
+            {peekDone ? "Show it live" : "Show it finished"}
+          </button>
+        </div>
+        <DiscordMessage content={pr.embed.ping ? "@your role" : undefined}>
+          <DiscordEmbed color={pe.color} title={pe.title} description={pe.description} fields={pe.fields} footer={pe.footer || null} timestamp={pe.timestamp} />
+          {!peekDone && (
+            <div className="mt-2">
+              <DiscordButtonRow>
+                {pr.onMyWay && <DiscordButton label={`${pr.joinLabel} (1)`} style="primary" />}
+                <span role="button" tabIndex={0} title="Preview the finished look" onClick={() => setPeekDone(true)} onKeyDown={(e) => e.key === "Enter" && setPeekDone(true)} className="cursor-pointer">
+                  <DiscordButton emoji="✅" label={pr.doneLabel} style="success" />
+                </span>
+              </DiscordButtonRow>
+            </div>
+          )}
         </DiscordMessage>
       </div>
     </div>
@@ -414,9 +629,10 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
         </div>
       </div>
       <div>
-        <span className={label}>{tap ? `Buttons (up to ${ALERT_ROW_BUTTONS_MAX})` : "Choices in the dropdown"}</span>
-        <WordList items={r.buttons} max={ALERT_ROW_BUTTONS_MAX} len={40} placeholder="Button name" onChange={(buttons) => ch({ buttons })} />
+        <span className={label}>{tap ? `Buttons and their real places (up to ${ALERT_ROW_BUTTONS_MAX} buttons)` : "Choices in the dropdown and their real places"}</span>
+        <ButtonPlaces r={r} tap={tap} onChange={ch} />
       </div>
+      {switchRow("✏️ Let them type a place", "Adds Somewhere else, for a place that isn't on the list.", r.askLocation, (askLocation) => ch({ askLocation }))}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className={label}>Role to ping</label>
@@ -428,17 +644,18 @@ export default function RaidAlertsPage({ params }: { params: { guildId: string }
         </div>
       </div>
       <p className="-mt-2 text-xs text-slate-500">If the role can't be mentioned by everyone, Spartacus needs the Mention All Roles permission.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className={label}>Alert title</label>
-          <input className={field} value={r.title} maxLength={200} onChange={(e) => ch({ title: e.target.value })} />
-          <p className="mt-1 text-xs text-slate-500">{"{button}"} becomes the button they tapped.</p>
+      <details className="group rounded-xl border border-white/10 px-3 py-2.5">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">📣 The alert message</span>
+            <span className="block text-xs text-slate-500">Title, text, color, fields and the finished look. The preview shows it.</span>
+          </span>
+          <span className="text-slate-400 group-open:rotate-180">▾</span>
+        </summary>
+        <div className="mt-3">
+          <AlertEmbedEditor r={r} onChange={(embed) => ch({ embed })} />
         </div>
-        <div>
-          <label className={label}>Label for what they tapped</label>
-          <input className={field} value={r.spotLabel} maxLength={40} placeholder="Base" onChange={(e) => ch({ spotLabel: e.target.value })} />
-        </div>
-      </div>
+      </details>
       {switchRow("❓ Ask a quick question", tap ? "After the tap, they pick an answer, like how many raiders." : "The form asks it, like how many raiders.", !!r.question, (v) => ch({ question: v ? "How many" : "", answers: v ? (r.answers.length ? r.answers : ["1-2", "3-5", "6+"]) : r.answers }), (
         <div className="grid gap-3">
           <input className={field} value={r.question} maxLength={40} placeholder="Raiders" aria-label="Question" onChange={(e) => ch({ question: e.target.value })} />

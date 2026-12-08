@@ -3832,6 +3832,7 @@ model RaidAlert {
   panelId    String? // null = alerts from before there were several panels
   groupIndex Int      @default(0)
   base       String
+  location   String? // the real place picked or typed; null = the button name
   count      String?
   note       String?
   reporterId String

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALERT_PRESETS_MAX, ALERT_ROW_PRESETS, alertRowsFromConfig, alertRowsMissing, cleanAlertEmoji, cleanRaidAlerts, legacyAlertIndex } from "../packages/shared/raidAlerts";
+import { ALERT_PRESETS_MAX, ALERT_ROW_PRESETS, alertAsksWhere, alertRowsFromConfig, alertRowsMissing, cleanAlertEmoji, cleanRaidAlerts, fillAlertTags, legacyAlertIndex, renderAlertEmbed } from "../packages/shared/raidAlerts";
 
 const ROLE = "123456789012345678";
 const CHAN = "223456789012345678";
@@ -61,6 +61,41 @@ test("presets start as the 10 defaults, and the server's own list is kept as sav
   const lots = Array.from({ length: 30 }, (_, i) => ({ name: `P${i}` }));
   assert.equal(cleanRaidAlerts({ presets: lots }).presets.length, ALERT_PRESETS_MAX);
 });
+test("each button keeps its own real places, even when a button is dropped", () => {
+  const s = cleanRaidAlerts({ rows: [{ ...ALERT_ROW_PRESETS[1], buttons: ["T1 Sale Center", "", "T2 Sale Center"], locations: [["Fairfield", "Port Hale", "fairfield"], ["lost"], ["Riverside"]] }] });
+  assert.deepEqual(s.rows[0].buttons, ["T1 Sale Center", "T2 Sale Center"]);
+  assert.deepEqual(s.rows[0].locations, [["Fairfield", "Port Hale"], ["Riverside"]]);
+  assert.equal(alertAsksWhere(s.rows[0], 0), true);
+  assert.equal(alertAsksWhere(s.rows[0], 1), false);
+  assert.equal(alertAsksWhere({ ...s.rows[0], askLocation: true }, 1), true);
+});
+
+test("rows saved before the message editor get the same alert as before", () => {
+  const row = cleanRaidAlerts({ rows: [{ ...ALERT_ROW_PRESETS[1], spotLabel: "Location", question: "Answer" }] }).rows[0];
+  const values = { button: "T1 Sale Center", location: "T1 Sale Center", answer: "6+", reporter: "<@1>", coming: "Nobody yet", count: "0", note: "" };
+  const e = renderAlertEmbed(row, values, false);
+  assert.equal(e.title, "💰 Sale run to T1 Sale Center");
+  assert.equal(e.description, "");
+  assert.deepEqual(e.fields.map((f) => [f.name, f.value]), [["Location", "T1 Sale Center"], ["Answer", "6+"], ["Reported by", "<@1>"], [row.joinLabel, "Nobody yet"]]);
+  const done = renderAlertEmbed(row, { ...values, note: "Bring bags" }, true);
+  assert.equal(done.title, "✅ Run done");
+  assert.equal(done.description, "> Bring bags");
+  assert.equal(done.color, "#4e5058");
+});
+
+test("the alert message fills tags and hides empty fields", () => {
+  const row = cleanRaidAlerts({
+    rows: [{ ...ALERT_ROW_PRESETS[1], embed: { title: "Run to **{location}**", fields: [{ name: "Spot", value: "{button} at {location}" }, { name: "Answer", value: "{answer}" }, { name: "", value: "" }], color: "#ABCDEF", footer: "{row}" } }],
+  }).rows[0];
+  assert.equal(row.embed.fields.length, 2);
+  const e = renderAlertEmbed(row, { button: "T1", location: "Fairfield", answer: "", reporter: "x", coming: "", count: "0", note: "" }, false);
+  assert.equal(e.title, "Run to **Fairfield**");
+  assert.deepEqual(e.fields.map((f) => f.value), ["T1 at Fairfield"]);
+  assert.equal(e.color, "#abcdef");
+  assert.equal(e.footer, "Sale Run");
+  assert.equal(fillAlertTags("Hi\n> {note}\n{unknown}", { note: "" }), "Hi\n{unknown}");
+});
+
 test("each panel has its own name, kept short and never blank", () => {
   assert.equal(cleanRaidAlerts({ name: "  Trading   panel " }).name, "Trading panel");
   assert.equal(cleanRaidAlerts({ name: "   " }).name, "Alert Buttons");

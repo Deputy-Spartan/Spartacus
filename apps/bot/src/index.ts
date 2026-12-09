@@ -306,6 +306,7 @@ export function startBot() {
     startPollCloserJob(c);
     startAnnouncementPosterJob(c);
     import("./modules/squads/squads").then((m) => m.startSquadJob(c)).catch(() => null);
+    import("./jobs/eventVoice").then((m) => m.startEventVoiceJob(c)).catch(() => null);
     startAutoPurgeJob(c);
     startBirthdayAnnouncerJob(c);
     startBirthdayPanelPosterJob(c);

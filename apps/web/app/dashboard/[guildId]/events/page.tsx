@@ -71,6 +71,8 @@ const EMPTY_EVENT: EventInput = {
   enabledRoles: [...ALL_ROLES],
   rsvpOptions: [],
   embedExtra: {},
+  vcEnabled: false,
+  vcCategoryId: null,
 };
 
 
@@ -162,6 +164,8 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
       rsvpOptions: event.rsvpOptions ?? [],
       embedExtra: event.embedExtra ?? {},
       savedEmbedId: event.savedEmbedId ?? null,
+      vcEnabled: event.vcEnabled ?? false,
+      vcCategoryId: event.vcCategoryId ?? null,
     });
     setError(null);
     setView("create");
@@ -222,8 +226,16 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
       rsvpOptions: event.rsvpOptions ?? [],
       embedExtra: event.embedExtra ?? {},
       savedEmbedId: event.savedEmbedId ?? null,
+      vcEnabled: event.vcEnabled ?? false,
+      vcCategoryId: event.vcCategoryId ?? null,
     });
     setReposting(null);
+    refreshEvents();
+  }
+
+  // Brings back a voice channel that closed; the bot remakes it in ~15 seconds.
+  async function reopenVoice(event: EventRow) {
+    await api.reopenEventVoice(params.guildId, event.id).catch(() => null);
     refreshEvents();
   }
 
@@ -356,6 +368,34 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
                     onChange={(e) => setForm({ ...form, reminderMinutesBefore: Number(e.target.value) })}
                   />
                 </div>
+              </div>
+
+              <div className="mb-4 pb-4 border-b border-white/5">
+                <label className="flex items-center gap-2 text-sm text-slate-300">
+                  <ToggleSwitch
+                    enabled={Boolean(form.vcEnabled)}
+                    onChange={(vcEnabled) => setForm({ ...form, vcEnabled })}
+                    label="Make a private voice channel at the start time"
+                  />
+                  Make a private voice channel at the start time
+                </label>
+                {form.vcEnabled && (
+                  <div className="mt-3">
+                    <p className="text-xs text-slate-500 mb-2">
+                      Only people who said they&apos;re coming can join (not Absent). Anyone who signs up later is let in too. The bot pings them when it
+                      opens, and deletes it once everyone has left for 15 minutes. If nobody joins, it waits an hour. Turning this on for an event that
+                      already started opens it right away.
+                    </p>
+                    <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Put it in this category (optional)</label>
+                    <ChannelSelect
+                      guildId={params.guildId}
+                      kind="category"
+                      value={form.vcCategoryId ?? null}
+                      onChange={(vcCategoryId) => setForm({ ...form, vcCategoryId: vcCategoryId || null })}
+                    />
+                    <p className="text-xs text-slate-600 mt-1">No roles needed. Spartacus just needs the Manage Channels permission.</p>
+                  </div>
+                )}
               </div>
 
               <div className="mb-4 pb-4 border-b border-white/5">
@@ -492,6 +532,7 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
               events={view === "scheduled" ? current.filter((e) => e.status === "SCHEDULED") : current}
               onEdit={goEdit}
               onDelete={removeEvent}
+              onReopenVoice={reopenVoice}
               empty="no events found"
             />
           </NeonCard>
@@ -502,7 +543,7 @@ export default function EventsPage({ params }: { params: { guildId: string } }) 
         <div>
           <PanelHeader title="Past Events" onBack={() => setView("root")} />
           <NeonCard>
-            <EventList events={past} onEdit={goEdit} onDelete={removeEvent} onRepost={setReposting} empty="no events found" dim />
+            <EventList events={past} onEdit={goEdit} onDelete={removeEvent} onRepost={setReposting} onReopenVoice={reopenVoice} empty="no events found" dim />
           </NeonCard>
         </div>
       )}
@@ -618,6 +659,7 @@ function EventList({
   onEdit,
   onDelete,
   onRepost,
+  onReopenVoice,
   empty,
   dim,
 }: {
@@ -625,6 +667,7 @@ function EventList({
   onEdit: (e: EventRow) => void;
   onDelete: (id: string) => void;
   onRepost?: (e: EventRow) => void;
+  onReopenVoice?: (e: EventRow) => void;
   empty: string;
   dim?: boolean;
 }) {
@@ -642,9 +685,17 @@ function EventList({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold truncate">⚔️ {event.title}</p>
-                <p className="text-xs text-slate-500 mt-1">{new Date(event.startTime).toLocaleString()}</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  {new Date(event.startTime).toLocaleString()}
+                  {event.vcEnabled ? (event.vcChannelId && !event.vcClosedAt ? " · 🔊 voice open" : event.vcClosedAt ? " · voice closed" : " · 🔊 voice at start") : ""}
+                </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                {onReopenVoice && event.vcEnabled && event.vcClosedAt && (
+                  <button onClick={() => onReopenVoice(event)} className="text-neon-blue hover:text-white text-xs font-medium">
+                    Reopen voice
+                  </button>
+                )}
                 {onRepost && (
                   <button onClick={() => onRepost(event)} className="text-neon-blue hover:text-white text-xs font-medium">
                     Repost

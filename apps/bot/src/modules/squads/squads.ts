@@ -1,4 +1,4 @@
-import { ButtonInteraction, ChannelType, Client, PermissionFlagsBits, type OverwriteResolvable } from "discord.js";
+import { ButtonInteraction, Client } from "discord.js";
 import { logError } from "@spartacus/db";
 import { rsvpOptionName, sanitizeRsvpOptions } from "@spartacus/shared";
 import { prisma } from "../../lib/prisma";
@@ -6,13 +6,7 @@ import { isSendableChannel } from "../../lib/channels";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { buildSquadPayload, takenSpots } from "../../lib/squadRender";
 import { isLeader } from "../../lib/leader";
-
-// Squad voice is removed once it's been empty this long after opening,
-// and always this long after the start time.
-const EMPTY_GRACE_MS = 15 * 60 * 1000;
-const MAX_LIFE_MS = 12 * 60 * 60 * 1000;
-
-const MEMBER_ALLOW = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak, PermissionFlagsBits.Stream, PermissionFlagsBits.UseVAD];
+import { closePrivateVoiceIfDone, createPrivateVoice, setVoiceAccess, voiceChannelName } from "../../lib/privateVoice";
 
 // A button on a Squad Sign-up (customId squad:<postId>:<key>). One pick per
 // person: another button moves them, their own button again takes them off.
@@ -51,13 +45,7 @@ export async function handleSquadButton(interaction: ButtonInteraction) {
   }
 
   // Keep the squad voice channel's guest list in step.
-  if (post.vcChannelId && !post.vcClosedAt && wasGoing !== nowGoing) {
-    const vc = await interaction.client.channels.fetch(post.vcChannelId).catch(() => null);
-    if (vc && vc.type === ChannelType.GuildVoice) {
-      if (nowGoing) await vc.permissionOverwrites.edit(userId, { ViewChannel: true, Connect: true, Speak: true, Stream: true, UseVAD: true }).catch(() => null);
-      else await vc.permissionOverwrites.delete(userId).catch(() => null);
-    }
-  }
+  if (post.vcChannelId && !post.vcClosedAt && wasGoing !== nowGoing) await setVoiceAccess(interaction.client, post.vcChannelId, userId, nowGoing);
 
   const signups = await prisma.squadSignup.findMany({ where: { postId }, orderBy: { signedUpAt: "asc" } });
   const payload = await buildSquadPayload(post, signups);
@@ -102,47 +90,23 @@ async function openVoice(client: Client, postId: string) {
   const signups = await prisma.squadSignup.findMany({ where: { postId } });
   const squad = takenSpots(options, signups).map((s) => s.userId);
 
-  const parent = post.vcCategoryId ? guild.channels.cache.get(post.vcCategoryId) : null;
-  const overwrites: OverwriteResolvable[] = [
-    { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.Connect] },
-    { id: client.user!.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers] },
-    ...squad.map((id) => ({ id, allow: MEMBER_ALLOW })),
-  ];
-
   // The voice channel is named after the post's first embed title.
   const design = post.creatorData as { embeds?: Array<{ title?: string }> } | null;
-  // Channel names can't show server emojis, mentions or markdown, so strip them.
-  const title =
-    (design?.embeds?.find((e) => e.title)?.title ?? "")
-      .replace(/\{[^}]+\}/g, "")
-      .replace(/<a?:\w+:\d+>/g, "")
-      .replace(/<(@[!&]?|#)\d+>/g, "")
-      .replace(/<t:\d+(:\w)?>/g, "")
-      .replace(/[*_~`|>#]/g, "")
-      .replace(/\s+/g, " ")
-      .trim() || "Squad";
-  const vc = await guild.channels
-    .create({
-      name: `🔒 ${title}`.slice(0, 100),
-      type: ChannelType.GuildVoice,
-      parent: parent && parent.type === ChannelType.GuildCategory ? parent.id : undefined,
-      userLimit: post.maxSignups && post.maxSignups <= 99 ? post.maxSignups : 0,
-      permissionOverwrites: overwrites,
-      reason: "Squad Sign-up starting",
-    })
-    .catch((err) => {
-      logError("bot", err, post.guildId);
-      return null;
-    });
+  const vc = await createPrivateVoice(client, guild, {
+    name: voiceChannelName(design?.embeds?.find((e) => e.title)?.title, "Squad"),
+    categoryId: post.vcCategoryId,
+    members: squad,
+    userLimit: post.maxSignups,
+    reason: "Squad Sign-up starting",
+  });
+  const channel = await client.channels.fetch(post.channelId).catch(() => null);
   if (!vc) {
     await prisma.squadPost.update({ where: { id: postId }, data: { vcClosedAt: new Date() } });
-    const channel = await client.channels.fetch(post.channelId).catch(() => null);
     if (isSendableChannel(channel)) await channel.send("⚠️ I couldn't make the squad voice channel. Give Spartacus the **Manage Channels** permission.").catch(() => null);
     return;
   }
   await prisma.squadPost.update({ where: { id: postId }, data: { vcChannelId: vc.id, needsSync: true } });
 
-  const channel = await client.channels.fetch(post.channelId).catch(() => null);
   if (isSendableChannel(channel) && squad.length) {
     await channel
       .send({
@@ -151,19 +115,6 @@ async function openVoice(client: Client, postId: string) {
       })
       .catch(() => null);
   }
-}
-
-async function closeVoiceIfDone(client: Client, post: { id: string; vcChannelId: string | null; vcCreatedAt: Date | null; startsAt: Date | null }) {
-  const vc = post.vcChannelId ? await client.channels.fetch(post.vcChannelId).catch(() => null) : null;
-  const now = Date.now();
-  const opened = post.vcCreatedAt?.getTime() ?? now;
-  const tooOld = now - (post.startsAt?.getTime() ?? opened) > MAX_LIFE_MS;
-  if (vc && vc.type === ChannelType.GuildVoice) {
-    const empty = vc.members.size === 0;
-    if (!tooOld && !(empty && now - opened > EMPTY_GRACE_MS)) return;
-    await vc.delete("Squad finished").catch(() => null);
-  }
-  await prisma.squadPost.update({ where: { id: post.id }, data: { vcClosedAt: new Date(), needsSync: true } });
 }
 
 let running = false;
@@ -184,7 +135,11 @@ export function startSquadJob(client: Client) {
         select: { id: true, vcChannelId: true, vcCreatedAt: true, startsAt: true },
         take: 50,
       });
-      for (const p of open) await closeVoiceIfDone(client, p);
+      for (const p of open) {
+        if (await closePrivateVoiceIfDone(client, p.vcChannelId!, p.vcCreatedAt, p.startsAt)) {
+          await prisma.squadPost.update({ where: { id: p.id }, data: { vcClosedAt: new Date(), needsSync: true } });
+        }
+      }
     } catch (err) {
       logError("bot", err);
     } finally {

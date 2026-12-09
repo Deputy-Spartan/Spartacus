@@ -461,6 +461,13 @@ model Event {
   rsvpOptions           Json          @default("[]")
   needsSync            Boolean       @default(true) // true = bot must (re)post/edit the Discord message
   discordEventId        String? // native Discord "Scheduled Event" (Events tab) mirroring this — separate from messageId's RSVP embed
+  // Private voice channel opened at the start time; only people who said
+  // they're coming can join (per-person permissions, no roles).
+  vcEnabled             Boolean       @default(false)
+  vcCategoryId          String?
+  vcChannelId           String?
+  vcCreatedAt           DateTime?
+  vcClosedAt            DateTime?
   signups               EventSignup[]
   createdAt             DateTime      @default(now())
 

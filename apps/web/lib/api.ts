@@ -477,6 +477,11 @@ export interface EventRow {
   signups: Array<{ userId: string; role: string; choice?: string | null }>;
   embedExtra?: EmbedExtra;
   savedEmbedId?: string | null;
+  vcEnabled?: boolean;
+  vcCategoryId?: string | null;
+  vcChannelId?: string | null;
+  vcCreatedAt?: string | null;
+  vcClosedAt?: string | null;
 }
 export interface EventInput {
   title: string;
@@ -491,6 +496,8 @@ export interface EventInput {
   rsvpOptions: RsvpOption[];
   embedExtra?: EmbedExtra;
   savedEmbedId?: string | null;
+  vcEnabled?: boolean;
+  vcCategoryId?: string | null;
 }
 
 export interface EventTemplateRow {
@@ -2609,6 +2616,7 @@ export const api = {
   updateEvent: (guildId: string, id: string, body: Partial<EventInput>) =>
     request<EventRow>(`/guilds/${guildId}/events/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteEvent: (guildId: string, id: string) => request(`/guilds/${guildId}/events/${id}`, { method: "DELETE" }),
+  reopenEventVoice: (guildId: string, id: string) => request<EventRow>(`/guilds/${guildId}/events/${id}/reopen-voice`, { method: "POST" }),
 
   getEventTemplates: (guildId: string) => request<EventTemplateRow[]>(`/guilds/${guildId}/event-templates`),
   saveEventTemplate: (guildId: string, input: EventTemplateInput) =>
@@ -2928,6 +2936,7 @@ export const api = {
   updateSquad: (guildId: string, id: string, body: SquadInput) =>
     request<SquadRow>(`/guilds/${guildId}/squads/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteSquad: (guildId: string, id: string) => request(`/guilds/${guildId}/squads/${id}`, { method: "DELETE" }),
+  reopenSquadVoice: (guildId: string, id: string) => request<SquadRow>(`/guilds/${guildId}/squads/${id}/reopen-voice`, { method: "POST" }),
 
   getAutoPurgeConfigs: (guildId: string) => request<AutoPurgeConfigRow[]>(`/guilds/${guildId}/auto-purge`),
   addAutoPurgeConfig: (guildId: string, body: Partial<AutoPurgeConfigRow> & { channelId: string }) =>

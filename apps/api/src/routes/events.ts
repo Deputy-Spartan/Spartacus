@@ -3,6 +3,7 @@ import { Prisma, prisma } from "@spartacus/db";
 import { sanitizeRsvpOptions } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
+import { getBotClient } from "../lib/botClient";
 import {
   deleteChannelMessage,
   getGuildChannels,
@@ -17,6 +18,20 @@ async function channelLocation(guildId: string, channelId: string): Promise<stri
   const channels = await getGuildChannels(guildId).catch(() => []);
   const channel = channels.find((c) => c.id === channelId);
   return channel ? `#${channel.name}` : "Discord";
+}
+
+// Private voice channel settings from the dashboard form.
+function voiceFields(body: any) {
+  const out: { vcEnabled?: boolean; vcCategoryId?: string | null } = {};
+  if (body.vcEnabled !== undefined) out.vcEnabled = Boolean(body.vcEnabled);
+  if (body.vcCategoryId !== undefined) out.vcCategoryId = typeof body.vcCategoryId === "string" && /^\d{15,25}$/.test(body.vcCategoryId) ? body.vcCategoryId : null;
+  return out;
+}
+
+async function deleteVoiceChannel(channelId: string | null) {
+  if (!channelId) return;
+  const vc = await getBotClient()?.channels.fetch(channelId).catch(() => null);
+  if (vc && "delete" in vc) await vc.delete("Event deleted").catch(() => null);
 }
 
 const router = Router();
@@ -68,6 +83,7 @@ router.post("/guilds/:guildId/events", requireAuth, requireGuildPermission, asyn
       rsvpOptions: sanitizeRsvpOptions(rsvpOptions) as unknown as Prisma.InputJsonValue,
       embedExtra: (embedExtra ?? Prisma.JsonNull) as Prisma.InputJsonValue,
       savedEmbedId: typeof savedEmbedId === "string" && savedEmbedId ? savedEmbedId : null,
+      ...voiceFields(req.body),
       createdById: req.user.id,
       needsSync: true, // the bot's eventSync job (runs every 15s) picks this up and posts it
     },
@@ -115,6 +131,7 @@ router.put("/guilds/:guildId/events/:id", requireAuth, requireGuildPermission, a
       rsvpOptions: rsvpOptions !== undefined ? (sanitizeRsvpOptions(rsvpOptions) as unknown as Prisma.InputJsonValue) : undefined,
       embedExtra: embedExtra !== undefined ? ((embedExtra ?? Prisma.JsonNull) as Prisma.InputJsonValue) : undefined,
       savedEmbedId: savedEmbedId !== undefined ? (typeof savedEmbedId === "string" && savedEmbedId ? savedEmbedId : null) : undefined,
+      ...voiceFields(req.body),
       needsSync: true, // re-sync the already-posted message with the new content
     },
   });
@@ -145,8 +162,24 @@ router.delete("/guilds/:guildId/events/:id", requireAuth, requireGuildPermission
     await deleteGuildScheduledEvent(req.params.guildId, existing.discordEventId);
   }
 
+  if (!existing.vcClosedAt) await deleteVoiceChannel(existing.vcChannelId);
+
   await prisma.event.delete({ where: { id: req.params.id } });
   res.status(204).send();
+});
+
+// Brings back an event's voice channel after it closed: the bot makes a new
+// one within about 15 seconds with everyone who's coming.
+router.post("/guilds/:guildId/events/:id/reopen-voice", requireAuth, requireGuildPermission, async (req, res) => {
+  const existing = await prisma.event.findUnique({ where: { id: req.params.id } });
+  if (!existing || existing.guildId !== req.params.guildId) return res.status(404).json({ error: "Event not found" });
+  if (existing.vcChannelId && !existing.vcClosedAt) return res.status(400).json({ error: "The voice channel is already open." });
+  if (existing.startTime.getTime() > Date.now()) return res.status(400).json({ error: "It opens on its own at the start time." });
+  const event = await prisma.event.update({
+    where: { id: existing.id },
+    data: { vcEnabled: true, vcCreatedAt: null, vcChannelId: null, vcClosedAt: null },
+  });
+  res.json(event);
 });
 
 export default router;

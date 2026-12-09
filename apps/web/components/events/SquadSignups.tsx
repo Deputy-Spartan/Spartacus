@@ -184,7 +184,7 @@ export function SquadSignups({ guildId, onBack }: { guildId: string; onBack: () 
               <div className="mt-3">
                 <p className="text-xs text-slate-500 mb-2">
                   Only the people who took a spot can join it. Anyone who signs up later is let in too. The bot pings the squad when it opens, and deletes the
-                  channel once it&apos;s been empty for 15 minutes (or 12 hours after the start).
+                  channel once everyone has left for 15 minutes. If nobody joins, it waits an hour. If it closes too early, tap Reopen voice.
                 </p>
                 <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Put it in this category (optional)</label>
                 <ChannelSelect guildId={guildId} kind="category" value={form.vcCategoryId} onChange={(vcCategoryId) => setForm({ ...form, vcCategoryId: vcCategoryId || null })} />
@@ -261,6 +261,18 @@ export function SquadSignups({ guildId, onBack }: { guildId: string; onBack: () 
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      {r.vcEnabled && r.vcClosedAt && (
+                        <button
+                          onClick={async () => {
+                            const ok = await api.reopenSquadVoice(guildId, r.id).then(() => true).catch(() => false);
+                            setNotice(ok ? "Reopening the squad voice. It shows up in Discord in about 15 seconds." : "Couldn't reopen it. Try again in a moment.");
+                            refresh();
+                          }}
+                          className="text-neon-blue hover:text-white text-xs font-medium"
+                        >
+                          Reopen voice
+                        </button>
+                      )}
                       <button onClick={() => startEdit(r, true)} className="text-neon-blue hover:text-white text-xs font-medium">
                         Repost
                       </button>

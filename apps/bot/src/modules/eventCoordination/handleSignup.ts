@@ -2,6 +2,12 @@ import { ButtonInteraction, EmbedBuilder } from "discord.js";
 import { prisma } from "../../lib/prisma";
 import { buildEventPayload } from "../../lib/eventRender";
 import { rsvpOptionName, sanitizeRsvpOptions, type SignupRole } from "@spartacus/shared";
+import { setVoiceAccess } from "../../lib/privateVoice";
+
+// If the event's private voice channel is open, let them in or take them off.
+async function syncEventVoice(interaction: ButtonInteraction, event: { vcChannelId: string | null; vcClosedAt: Date | null }, role: SignupRole) {
+  if (event.vcChannelId && !event.vcClosedAt) await setVoiceAccess(interaction.client, event.vcChannelId, interaction.user.id, role !== "ABSENT");
+}
 
 const ROLE_FIELD_LABELS: Record<SignupRole, string> = {
   TANK: "🛡️ Tank",
@@ -31,6 +37,7 @@ export async function handleEventSignupInteraction(interaction: ButtonInteractio
     create: { eventId, userId: interaction.user.id, role: signupRole },
     update: { role: signupRole, choice: null },
   });
+  await syncEventVoice(interaction, event, signupRole);
 
   if (interaction.message.embeds.length === 0) {
     // Embed disabled for this event — RSVP is still recorded, there's just
@@ -83,6 +90,7 @@ async function handleCustomOption(interaction: ButtonInteraction, eventId: strin
     create: { eventId, userId: interaction.user.id, role, choice: option.key },
     update: { role, choice: option.key },
   });
+  await syncEventVoice(interaction, event, role);
 
   if (interaction.message.embeds.length === 0) {
     await interaction.followUp({ content: `Marked you as **${rsvpOptionName(option)}**.`, ephemeral: true });

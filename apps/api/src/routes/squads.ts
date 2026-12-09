@@ -71,6 +71,19 @@ router.patch("/guilds/:guildId/squads/:id", requireAuth, requireGuildPermission,
   res.json(row);
 });
 
+// Brings back the squad voice after it closed: the bot makes a new one within
+// about 15 seconds with everyone who has a spot.
+router.post("/guilds/:guildId/squads/:id/reopen-voice", requireAuth, requireGuildPermission, async (req, res) => {
+  const existing = await prisma.squadPost.findUnique({ where: { id: req.params.id } });
+  if (!existing || existing.guildId !== req.params.guildId) return res.status(404).json({ error: "Not found" });
+  if (existing.vcChannelId && !existing.vcClosedAt) return res.status(400).json({ error: "The squad voice is already open." });
+  if (!existing.startsAt || existing.startsAt.getTime() > Date.now()) return res.status(400).json({ error: "It opens on its own at the start time." });
+  const row = await prisma.squadPost.update({
+    where: { id: existing.id },
+    data: { vcEnabled: true, vcCreatedAt: null, vcChannelId: null, vcClosedAt: null, needsSync: true },
+  });
+  res.json(row);
+});
 // Removes the post in Discord and the squad voice channel too.
 router.delete("/guilds/:guildId/squads/:id", requireAuth, requireGuildPermission, async (req, res) => {
   const existing = await prisma.squadPost.findUnique({ where: { id: req.params.id } });

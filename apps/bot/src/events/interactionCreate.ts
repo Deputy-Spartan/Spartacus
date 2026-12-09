@@ -582,6 +582,16 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  if (interaction.customId.startsWith("squad:")) {
+    if (!(await isModuleEnabled(interaction.guildId, "EVENTS"))) {
+      await interaction.reply({ content: "⚠️ Events are turned off for this server.", ephemeral: true });
+      return;
+    }
+    const { handleSquadButton } = await import("../modules/squads/squads");
+    await handleSquadButton(interaction);
+    return;
+  }
+
   if (interaction.customId.startsWith("setuptestmodules:")) {
     const [, action, token] = interaction.customId.split(":");
     const { handleSetupTestModules } = await import("../modules/owner/setupTestModules");

@@ -1240,6 +1240,26 @@ export interface AnnouncementRow {
   savedEmbedId?: string | null;
   creatorData?: Pick<EmbedCreatorState, "content" | "embeds" | "components"> | null;
 }
+// Squad Sign-ups (Events page).
+export interface SquadInput {
+  channelId: string;
+  creatorData: Pick<EmbedCreatorState, "content" | "embeds" | "components">;
+  savedEmbedId: string | null;
+  rsvpOptions: RsvpOption[];
+  maxSignups: number | null;
+  startsAt: string | null;
+  vcEnabled: boolean;
+  vcCategoryId: string | null;
+}
+export interface SquadRow extends SquadInput {
+  id: string;
+  messageId: string | null;
+  vcChannelId: string | null;
+  vcCreatedAt: string | null;
+  vcClosedAt: string | null;
+  createdAt: string;
+  signups: Array<{ userId: string; choice: string }>;
+}
 // What the Embed Creator-style composer saves.
 export interface AnnouncementComposeInput {
   channelId: string;
@@ -2903,6 +2923,11 @@ export const api = {
   publishAnnouncement: (guildId: string, id: string) =>
     request<{ ok: true }>(`/guilds/${guildId}/announcements/${id}/publish`, { method: "POST" }),
   deleteAnnouncement: (guildId: string, id: string) => request(`/guilds/${guildId}/announcements/${id}`, { method: "DELETE" }),
+  getSquads: (guildId: string) => request<SquadRow[]>(`/guilds/${guildId}/squads`),
+  addSquad: (guildId: string, body: SquadInput) => request<SquadRow>(`/guilds/${guildId}/squads`, { method: "POST", body: JSON.stringify(body) }),
+  updateSquad: (guildId: string, id: string, body: SquadInput) =>
+    request<SquadRow>(`/guilds/${guildId}/squads/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteSquad: (guildId: string, id: string) => request(`/guilds/${guildId}/squads/${id}`, { method: "DELETE" }),
 
   getAutoPurgeConfigs: (guildId: string) => request<AutoPurgeConfigRow[]>(`/guilds/${guildId}/auto-purge`),
   addAutoPurgeConfig: (guildId: string, body: Partial<AutoPurgeConfigRow> & { channelId: string }) =>

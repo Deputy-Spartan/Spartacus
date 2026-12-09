@@ -58,20 +58,39 @@ const OPTION_STYLE: Record<RsvpOptionColor, ButtonStyle> = {
 // One custom button. A server emoji (<:name:id>) goes in the emoji slot; a
 // normal emoji goes in the label text, so a mistyped emoji can never stop
 // the event from posting.
-function optionButton(eventId: string, o: RsvpOption) {
-  const button = new ButtonBuilder().setCustomId(`event:${eventId}:OPT:${o.key}`).setStyle(OPTION_STYLE[o.color]);
+function optionButton(customId: string, o: RsvpOption) {
+  const button = new ButtonBuilder().setCustomId(customId).setStyle(OPTION_STYLE[o.color]);
   const server = /^<(a?):(\w{2,32}):(\d{15,25})>$/.exec(o.emoji);
   if (server) return button.setEmoji({ id: server[3], name: server[2], animated: server[1] === "a" }).setLabel(o.label.slice(0, 80));
   return button.setLabel(rsvpOptionName(o));
 }
 
-// Custom buttons, five to a row.
-function optionRows(eventId: string, options: RsvpOption[]) {
+// Custom buttons, five to a row. Announcements use these too, with their
+// own custom id.
+export function rsvpButtonRows(options: RsvpOption[], customIdFor: (key: string) => string) {
   const rows: ActionRowBuilder<ButtonBuilder>[] = [];
   for (let i = 0; i < options.length; i += 5) {
-    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(options.slice(i, i + 5).map((o) => optionButton(eventId, o))));
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(options.slice(i, i + 5).map((o) => optionButton(customIdFor(o.key), o))));
   }
   return rows;
+}
+
+// One inline embed field per button, listing who picked it.
+export function rsvpSignupFields(options: RsvpOption[], signups: Array<{ userId: string; choice?: string | null }>) {
+  return options.map((o) => ({
+    name: rsvpOptionName(o),
+    value:
+      signups
+        .filter((s) => s.choice === o.key)
+        .map((s) => `<@${s.userId}>`)
+        .join("\n")
+        .slice(0, 1024) || "—",
+    inline: true,
+  }));
+}
+
+function optionRows(eventId: string, options: RsvpOption[]) {
+  return rsvpButtonRows(options, (key) => `event:${eventId}:OPT:${key}`);
 }
 
 function linkButtonsRow(buttons: unknown) {

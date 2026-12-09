@@ -3954,3 +3954,45 @@ model GameIntelConfig {
   alertGear        Boolean @default(true)
   clanServer       Json? // {region, id, name}: the clan's ROB RUN server
 }
+
+// ---- Squad Sign-ups (Events page) ----
+// A post with sign-up buttons. Each button lists who picked it on the post.
+// Optional spot limit, start time, and a private voice channel made at the
+// start time that only the people signed up can join.
+model SquadPost {
+  id           String        @id @default(cuid())
+  guildId      String
+  channelId    String
+  // The post's look (Embed Creator message), or a saved embed.
+  creatorData  Json?
+  savedEmbedId String?
+  // Same shape as Event.rsvpOptions. going = takes a spot.
+  rsvpOptions  Json          @default("[]")
+  maxSignups   Int?
+  startsAt     DateTime?
+  vcEnabled    Boolean       @default(false)
+  vcCategoryId String?
+  vcChannelId  String?
+  vcCreatedAt  DateTime?
+  vcClosedAt   DateTime?
+  messageId    String?
+  needsSync    Boolean       @default(true) // the bot posts or updates it
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  signups      SquadSignup[]
+
+  @@index([guildId])
+  @@index([needsSync])
+}
+
+model SquadSignup {
+  id         String    @id @default(cuid())
+  post       SquadPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId     String
+  userId     String
+  choice     String // the button's key in SquadPost.rsvpOptions
+  signedUpAt DateTime  @default(now())
+
+  @@unique([postId, userId])
+  @@index([postId])
+}

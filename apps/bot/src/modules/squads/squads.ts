@@ -111,7 +111,16 @@ async function openVoice(client: Client, postId: string) {
 
   // The voice channel is named after the post's first embed title.
   const design = post.creatorData as { embeds?: Array<{ title?: string }> } | null;
-  const title = design?.embeds?.find((e) => e.title)?.title?.replace(/\{[^}]+\}/g, "").trim() || "Squad";
+  // Channel names can't show server emojis, mentions or markdown, so strip them.
+  const title =
+    (design?.embeds?.find((e) => e.title)?.title ?? "")
+      .replace(/\{[^}]+\}/g, "")
+      .replace(/<a?:\w+:\d+>/g, "")
+      .replace(/<(@[!&]?|#)\d+>/g, "")
+      .replace(/<t:\d+(:\w)?>/g, "")
+      .replace(/[*_~`|>#]/g, "")
+      .replace(/\s+/g, " ")
+      .trim() || "Squad";
   const vc = await guild.channels
     .create({
       name: `🔒 ${title}`.slice(0, 100),

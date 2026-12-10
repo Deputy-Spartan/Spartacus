@@ -66,6 +66,23 @@ export function changedWithin(ms: number) {
   return Date.now() - lastChangeAt <= ms;
 }
 
+// Runs changes to the same thing one at a time (the bot and the API share this
+// process). A counter press reads the number, adds to it and saves it; two
+// quick presses at once would both read the old number and one would be lost.
+const lines = new Map<string, Promise<unknown>>();
+export function oneAtATime<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const run = (lines.get(key) ?? Promise.resolve()).then(fn, fn);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  lines.set(key, tail);
+  void tail.then(() => {
+    if (lines.get(key) === tail) lines.delete(key);
+  });
+  return run;
+}
+
 // Best-effort error logging — never lets a logging failure become a
 // second error. Used by both the API's global error handler and the
 // bot's command/event error handlers so everything shows up in one place

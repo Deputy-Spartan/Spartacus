@@ -26,6 +26,10 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const frame = useRef<HTMLIFrameElement | null>(null);
+  // Taps not sent yet, and the send in progress. Quick taps are added up and
+  // sent together, so the buttons never lock and no tap is lost.
+  const pending = useRef(0);
+  const sending = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     api
@@ -41,10 +45,12 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
   // Stream Deck presses change it too, so keep this page in step.
   useEffect(() => {
     const t = setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || sending.current || pending.current) return;
       api
         .getMoneyCounter(guildId)
-        .then((m) => setAmount(m.amount))
+        .then((m) => {
+          if (!sending.current && !pending.current) setAmount(m.amount);
+        })
         .catch(() => null);
     }, 3000);
     return () => clearInterval(t);
@@ -67,9 +73,37 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
   const typed = Number(entry.replace(/[^0-9-]/g, ""));
   const valid = entry.replace(/[^0-9-]/g, "") !== "" && Number.isFinite(typed);
 
-  async function change(c: { add: number } | { set: number }) {
+  function flush(): Promise<void> {
+    if (!sending.current) {
+      sending.current = (async () => {
+        while (pending.current) {
+          const add = pending.current;
+          pending.current = 0;
+          try {
+            const r = await api.changeMoney(guildId, { add });
+            setAmount(r.amount + pending.current);
+          } catch (e) {
+            pending.current = 0;
+            setErr(e instanceof Error ? e.message : "Couldn't change it. Try again.");
+            await api.getMoneyCounter(guildId).then((m) => setAmount(m.amount)).catch(() => null);
+          }
+        }
+        sending.current = null;
+      })();
+    }
+    return sending.current;
+  }
+  // Shows the new total right away, then sends it.
+  function add(n: number) {
+    setErr("");
+    pending.current += n;
+    setAmount((a) => a + n);
+    void flush();
+  }
+  async function change(c: { set: number }) {
     setBusy(true);
     setErr("");
+    await flush();
     try {
       setAmount((await api.changeMoney(guildId, c)).amount);
     } catch (e) {
@@ -131,10 +165,10 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
             <input className={`${field} mt-1 text-base`} inputMode="numeric" value={entry} maxLength={16} onChange={(e) => setEntry(e.target.value)} placeholder="100000" />
           </label>
           <div className="grid grid-cols-3 gap-2 mt-2">
-            <button className="neon-button" disabled={busy || !valid} onClick={() => change({ add: Math.abs(typed) })}>
+            <button className="neon-button" disabled={busy || !valid} onClick={() => add(Math.abs(typed))}>
               + Add
             </button>
-            <button className={button} disabled={busy || !valid} onClick={() => change({ add: -Math.abs(typed) })}>
+            <button className={button} disabled={busy || !valid} onClick={() => add(-Math.abs(typed))}>
               − Take away
             </button>
             <button className={button} disabled={busy || !valid} onClick={() => change({ set: typed })}>

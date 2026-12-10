@@ -1,5 +1,6 @@
 import { ChannelType, EmbedBuilder, PermissionFlagsBits, type Client, type Guild, type GuildMember, type GuildTextBasedChannel, type VoiceBasedChannel } from "discord.js";
 import { messageText, ALL_OVERLAYS, OVERLAY_VISIBILITY_KEY, cleanVisibility, isOverlayId, TOOL_COMMANDS, applyOverlayAction, cleanOverlay, formatClock, overlayStateKey, timerNow, type OverlayAction, type OverlayKind, KD_STATE_KEY, changeKd, cleanKd, MODULE_KEYS, MODULE_LABELS, MONEY_STATE_KEY, cleanMoney, clampMoney, cleanTempGameChoices, formatMoney, shortMoney, type ModuleKey } from "@spartacus/shared";
+import { oneAtATime } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { invalidateModuleCache } from "../../lib/moduleGate";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
@@ -89,19 +90,23 @@ const moneyAmount = (s: Settings, d: number) => {
   return t && Number.isFinite(Number(t)) ? Number(t) : d;
 };
 const getMoney = async (guildId: string) => cleanMoney(await getState(guildId, MONEY_STATE_KEY));
-async function changeMoney(guildId: string, f: (cur: number) => number) {
-  const m = await getMoney(guildId);
-  m.amount = clampMoney(f(m.amount));
-  await setState(guildId, MONEY_STATE_KEY, m);
-  return m;
+function changeMoney(guildId: string, f: (cur: number) => number) {
+  return oneAtATime(`${guildId}:${MONEY_STATE_KEY}`, async () => {
+    const m = await getMoney(guildId);
+    m.amount = clampMoney(f(m.amount));
+    await setState(guildId, MONEY_STATE_KEY, m);
+    return m;
+  });
 }
 
 // Streaming › K/D Counter (same idea, its own row).
 const getKd = async (guildId: string) => cleanKd(await getState(guildId, KD_STATE_KEY));
-async function changeKdState(guildId: string, stat: "kills" | "deaths" | "both", op: { add: number } | { set: number }) {
-  const next = changeKd(await getKd(guildId), stat, op);
-  await setState(guildId, KD_STATE_KEY, next);
-  return next;
+function changeKdState(guildId: string, stat: "kills" | "deaths" | "both", op: { add: number } | { set: number }) {
+  return oneAtATime(`${guildId}:${KD_STATE_KEY}`, async () => {
+    const next = changeKd(await getKd(guildId), stat, op);
+    await setState(guildId, KD_STATE_KEY, next);
+    return next;
+  });
 }
 const kdStat = (s: Settings) => (s.stat === "deaths" ? "deaths" : s.stat === "both" ? "both" : "kills");
 const kdLine = (k: { kills: number; deaths: number }) => `${k.kills} / ${k.deaths}`;
@@ -109,11 +114,13 @@ const kdLine = (k: { kills: number; deaths: number }) => `${k.kills} / ${k.death
 // Streaming › Overlays: Game, Win/Loss, Timer, Goal bar, Challenge (and the
 // Latest follower, from Kick follows). One row each.
 const getOverlay = async (guildId: string, kind: OverlayKind) => cleanOverlay(kind, await getState(guildId, overlayStateKey(kind)));
-export async function changeOverlay(guildId: string, kind: OverlayKind, action: OverlayAction) {
-  const next = applyOverlayAction(kind, await getOverlay(guildId, kind), action);
-  if ("error" in next) return next;
-  await setState(guildId, overlayStateKey(kind), next);
-  return next;
+export function changeOverlay(guildId: string, kind: OverlayKind, action: OverlayAction) {
+  return oneAtATime(`${guildId}:${overlayStateKey(kind)}`, async () => {
+    const next = applyOverlayAction(kind, await getOverlay(guildId, kind), action);
+    if ("error" in next) return next;
+    await setState(guildId, overlayStateKey(kind), next);
+    return next;
+  });
 }
 const ovMinutes = (s: Settings, d: number) => moneyAmount(s, d) * 60_000;
 

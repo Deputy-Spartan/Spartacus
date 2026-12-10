@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { prisma } from "@spartacus/db";
+import { oneAtATime, prisma } from "@spartacus/db";
 import {
   KD_STATE_KEY,
   MONEY_STATE_KEY,
@@ -48,18 +48,23 @@ router.get("/guilds/:guildId/money-counter", requireAuth, requireGuildPermission
 // The look only. The number is changed with /amount, so saving the look never
 // undoes a Stream Deck press that happened a second earlier.
 router.put("/guilds/:guildId/money-counter", requireAuth, requireGuildPermission, async (req, res) => {
-  const cur = await loadMoney(req.params.guildId);
-  res.json(await saveState(req.params.guildId, MONEY_STATE_KEY, cleanMoney({ ...(req.body as object), amount: cur.amount })));
+  const g = req.params.guildId;
+  res.json(await oneAtATime(`${g}:${MONEY_STATE_KEY}`, async () => saveState(g, MONEY_STATE_KEY, cleanMoney({ ...(req.body as object), amount: (await loadMoney(g)).amount }))));
 });
 
 // { add: 500 } or { set: 0 }
 router.post("/guilds/:guildId/money-counter/amount", requireAuth, requireGuildPermission, async (req, res) => {
   const b = req.body as { add?: unknown; set?: unknown };
-  const cur = await loadMoney(req.params.guildId);
-  if (b.set !== undefined && Number.isFinite(Number(b.set))) cur.amount = clampMoney(Number(b.set));
-  else if (b.add !== undefined && Number.isFinite(Number(b.add))) cur.amount = clampMoney(cur.amount + Number(b.add));
-  else return res.status(400).json({ error: "Type an amount." });
-  res.json(await saveState(req.params.guildId, MONEY_STATE_KEY, cur));
+  const isSet = b.set !== undefined && Number.isFinite(Number(b.set));
+  if (!isSet && !(b.add !== undefined && Number.isFinite(Number(b.add)))) return res.status(400).json({ error: "Type an amount." });
+  const g = req.params.guildId;
+  res.json(
+    await oneAtATime(`${g}:${MONEY_STATE_KEY}`, async () => {
+      const cur = await loadMoney(g);
+      cur.amount = clampMoney(isSet ? Number(b.set) : cur.amount + Number(b.add));
+      return saveState(g, MONEY_STATE_KEY, cur);
+    }),
+  );
 });
 
 router.get("/public/money-counter/:guildId", async (req, res) => {
@@ -76,20 +81,25 @@ router.get("/guilds/:guildId/kd-counter", requireAuth, requireGuildPermission, a
 
 // The look only; kills, deaths and the streak are kept as they are.
 router.put("/guilds/:guildId/kd-counter", requireAuth, requireGuildPermission, async (req, res) => {
-  const cur = await loadKd(req.params.guildId);
-  res.json(await saveState(req.params.guildId, KD_STATE_KEY, cleanKd({ ...(req.body as object), kills: cur.kills, deaths: cur.deaths, streak: cur.streak })));
+  const g = req.params.guildId;
+  res.json(
+    await oneAtATime(`${g}:${KD_STATE_KEY}`, async () => {
+      const cur = await loadKd(g);
+      return saveState(g, KD_STATE_KEY, cleanKd({ ...(req.body as object), kills: cur.kills, deaths: cur.deaths, streak: cur.streak }));
+    }),
+  );
 });
 
 // { stat: "kills" | "deaths" | "both", add: 1 } or { stat, set: 0 }
 router.post("/guilds/:guildId/kd-counter/change", requireAuth, requireGuildPermission, async (req, res) => {
   const b = req.body as { stat?: unknown; add?: unknown; set?: unknown };
   const stat = b.stat === "deaths" ? "deaths" : b.stat === "both" ? "both" : "kills";
-  const cur = await loadKd(req.params.guildId);
-  let next;
-  if (b.set !== undefined && Number.isFinite(Number(b.set))) next = changeKd(cur, stat, { set: Number(b.set) });
-  else if (b.add !== undefined && Number.isFinite(Number(b.add)) && stat !== "both") next = changeKd(cur, stat, { add: Number(b.add) });
+  let op: { set: number } | { add: number };
+  if (b.set !== undefined && Number.isFinite(Number(b.set))) op = { set: Number(b.set) };
+  else if (b.add !== undefined && Number.isFinite(Number(b.add)) && stat !== "both") op = { add: Number(b.add) };
   else return res.status(400).json({ error: "Type an amount." });
-  res.json(await saveState(req.params.guildId, KD_STATE_KEY, next));
+  const g = req.params.guildId;
+  res.json(await oneAtATime(`${g}:${KD_STATE_KEY}`, async () => saveState(g, KD_STATE_KEY, changeKd(await loadKd(g), stat, op))));
 });
 
 router.get("/public/kd-counter/:guildId", async (req, res) => {
@@ -109,16 +119,20 @@ router.get("/guilds/:guildId/overlay/:kind", requireAuth, requireGuildPermission
 router.put("/guilds/:guildId/overlay/:kind", requireAuth, requireGuildPermission, async (req, res) => {
   const kind = req.params.kind;
   if (!isOverlayKind(kind)) return res.status(404).json({ error: "No overlay like that." });
-  const cur = await loadOverlay(req.params.guildId, kind);
-  res.json(await saveState(req.params.guildId, overlayStateKey(kind), mergeOverlayLook(kind, cur, req.body)));
+  const g = req.params.guildId;
+  res.json(await oneAtATime(`${g}:${overlayStateKey(kind)}`, async () => saveState(g, overlayStateKey(kind), mergeOverlayLook(kind, await loadOverlay(g, kind), req.body))));
 });
 
 router.post("/guilds/:guildId/overlay/:kind/action", requireAuth, requireGuildPermission, async (req, res) => {
   const kind = req.params.kind;
   if (!isOverlayKind(kind)) return res.status(404).json({ error: "No overlay like that." });
-  const next = applyOverlayAction(kind, await loadOverlay(req.params.guildId, kind), (req.body ?? {}) as Record<string, unknown>);
+  const g = req.params.guildId;
+  const next = await oneAtATime(`${g}:${overlayStateKey(kind)}`, async () => {
+    const n = applyOverlayAction(kind, await loadOverlay(g, kind), (req.body ?? {}) as Record<string, unknown>);
+    return "error" in n ? n : saveState(g, overlayStateKey(kind), n);
+  });
   if ("error" in next) return res.status(400).json(next);
-  res.json(await saveState(req.params.guildId, overlayStateKey(kind), next));
+  res.json(next);
 });
 
 // Live member and online counts for the Discord box, asked of Discord at most

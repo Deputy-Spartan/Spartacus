@@ -56,6 +56,8 @@ interface SdRequest extends Request {
 }
 const lastUsed = new Map<string, number>();
 const presses = new Map<string, number[]>();
+// Keys that only change an on-stream counter or box (nothing sent to Discord).
+const SD_COUNTER_ACTIONS = new Set(["money", "dmoney", "kd", "dkd", "ovwl", "ovgoal", "ovchal", "ovtimer", "ovmsg"]);
 
 async function sdAuth(req: SdRequest, res: Response, next: NextFunction) {
   const raw = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
@@ -121,12 +123,17 @@ router.post("/sd/v1/faces", sdAuth, async (req: SdRequest, res) => {
 router.post("/sd/v1/run", sdAuth, async (req: SdRequest, res) => {
   const ctx = await guildFor(req, res);
   if (!ctx) return;
-  // 30 presses a minute per key, so a stuck key can't spam Discord.
-  const now = Date.now();
-  const recent = (presses.get(req.sd!.keyId) ?? []).filter((t) => now - t < 60_000);
-  if (recent.length >= 30) return res.status(429).json({ ok: false, message: "Slow down: 30 presses a minute." });
-  presses.set(req.sd!.keyId, [...recent, now]);
   const { action, settings, op, value } = req.body ?? {};
+  // 30 presses a minute per Stream Deck, so a stuck key can't spam Discord.
+  // Counter keys (money, K/D, win/loss, goal...) post nothing to Discord, so
+  // they get their own, much bigger allowance for fast tapping on stream.
+  const counter = SD_COUNTER_ACTIONS.has(String(action));
+  const bucket = `${req.sd!.keyId}:${counter ? "counter" : "discord"}`;
+  const limit = counter ? 600 : 30;
+  const now = Date.now();
+  const recent = (presses.get(bucket) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= limit) return res.status(429).json({ ok: false, message: `Slow down: ${limit} presses a minute.` });
+  presses.set(bucket, [...recent, now]);
   const need = SD_ACTION_TIER[String(action)];
   if (need && plansEnforced() && !(await guildHasFeature(ctx.guild.id, SD_ACTION_FEATURE[String(action)] ?? null, need)))
     return res.json({ ok: false, message: `Needs ${TIER_INFO[need].name}` });

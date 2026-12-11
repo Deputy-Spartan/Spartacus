@@ -1,7 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LOCK_AUTOMOD_NOTE_DEFAULT, LOCK_AUTOMOD_NOTE_MAX, LOCK_NOTICE_SECONDS, LOCK_TEXT_DEFAULTS, LOCK_TEXT_MAX_LIST, lockTextProblem, lockTextSummary, type LockTextLength, type LockTextMode, type LockTextRule } from "@spartacus/shared";
+import {
+  LOCK_AUTOMOD_NOTE_DEFAULT,
+  LOCK_AUTOMOD_NOTE_MAX,
+  LOCK_IMAGE_DEFAULTS,
+  LOCK_IMAGE_LEVELS,
+  LOCK_IMAGE_MAX_PICS,
+  LOCK_IMAGE_SIZE,
+  LOCK_IMAGE_THUMB_MAX,
+  LOCK_NOTICE_SECONDS,
+  LOCK_TEXT_DEFAULTS,
+  LOCK_TEXT_MAX_LIST,
+  lockImageFingerprint,
+  lockImageMatch,
+  lockImageSummary,
+  lockTextProblem,
+  lockTextSummary,
+  type LockImageFingerprint,
+  type LockImageLevel,
+  type LockImagePic,
+  type LockImageRule,
+  type LockImageVerdict,
+  type LockTextLength,
+  type LockTextMode,
+  type LockTextRule,
+} from "@spartacus/shared";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
@@ -29,6 +53,7 @@ const EMPTY_FORM: ChannelLockInput = {
   requiredPrefixes: [],
   bannedWords: [],
   textRule: null,
+  imageRule: null,
   noticeSeconds: 0,
   useAutomod: false,
   automodNote: "",
@@ -322,6 +347,250 @@ function TextRules({ value, onChange }: { value: LockTextRule | null; onChange: 
   );
 }
 
+// ---- Image rules ----
+// The browser shrinks a picture to 64x64 on black in halving steps (close to
+// how the bot's sharp shrinks it), then uses the same shared fingerprint.
+function loadImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("That file isn't a picture this browser can open."));
+    };
+    img.src = url;
+  });
+}
+
+function canvasOf(w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  return { c, ctx };
+}
+
+async function readPicture(file: File): Promise<{ fp: LockImageFingerprint; thumb: string }> {
+  const img = await loadImage(file);
+  try {
+    const S = LOCK_IMAGE_SIZE;
+    let src: CanvasImageSource = img;
+    let w = img.naturalWidth || S;
+    let h = img.naturalHeight || S;
+    // Flatten onto black once, at full size (capped), like sharp's flatten.
+    const scale = Math.min(1, 1024 / Math.max(w, h));
+    w = Math.max(1, Math.round(w * scale));
+    h = Math.max(1, Math.round(h * scale));
+    const base = canvasOf(w, h);
+    base.ctx.fillStyle = "#000";
+    base.ctx.fillRect(0, 0, w, h);
+    base.ctx.drawImage(img, 0, 0, w, h);
+    src = base.c;
+    while (w > S * 2 || h > S * 2) {
+      const nw = w > S * 2 ? Math.round(w / 2) : w;
+      const nh = h > S * 2 ? Math.round(h / 2) : h;
+      const step = canvasOf(nw, nh);
+      step.ctx.drawImage(src, 0, 0, nw, nh);
+      src = step.c;
+      w = nw;
+      h = nh;
+    }
+    const small = canvasOf(S, S);
+    small.ctx.drawImage(src, 0, 0, S, S);
+    const fp = lockImageFingerprint(small.ctx.getImageData(0, 0, S, S).data, 4);
+
+    const T = 112;
+    const t = canvasOf(T, T);
+    t.ctx.fillStyle = "#000";
+    t.ctx.fillRect(0, 0, T, T);
+    const k = Math.min(T / base.c.width, T / base.c.height);
+    const tw = base.c.width * k, th = base.c.height * k;
+    t.ctx.drawImage(base.c, (T - tw) / 2, (T - th) / 2, tw, th);
+    const thumb = t.c.toDataURL("image/jpeg", 0.8);
+    return { fp, thumb: thumb.length <= LOCK_IMAGE_THUMB_MAX ? thumb : "" };
+  } finally {
+    URL.revokeObjectURL(img.src);
+  }
+}
+
+function Meter({ label, value, need }: { label: string; value: number; need: number }) {
+  return (
+    <div className="grid grid-cols-[48px_minmax(0,1fr)_40px] items-center gap-2 text-xs text-slate-500">
+      {label}
+      <span className="relative block h-2 rounded bg-white/10">
+        <span className="absolute inset-y-0 left-0 rounded bg-neon-blue" style={{ width: `${value}%` }} />
+        <span className="absolute -inset-y-0.5 w-0.5 bg-slate-200" style={{ left: `${need}%` }} />
+      </span>
+      <span className="text-right text-slate-200 tabular-nums">{value}%</span>
+    </div>
+  );
+}
+
+const IMAGE_LEVELS = Object.entries(LOCK_IMAGE_LEVELS) as Array<[LockImageLevel, (typeof LOCK_IMAGE_LEVELS)[LockImageLevel]]>;
+
+function ImageRules({ value, onChange }: { value: LockImageRule | null; onChange: (rule: LockImageRule | null) => void }) {
+  const rule = value ?? LOCK_IMAGE_DEFAULTS;
+  const set = (p: Partial<LockImageRule>) => onChange({ ...rule, ...p });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [test, setTest] = useState<{ thumb: string; fp: LockImageFingerprint; name: string } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const addRef = useRef<HTMLInputElement>(null);
+  const need = LOCK_IMAGE_LEVELS[rule.level];
+  const verdict: LockImageVerdict | null = value && test ? lockImageMatch(rule, test.fp) : null;
+
+  async function addFiles(files: FileList | File[]) {
+    setErr(null);
+    setBusy(true);
+    const next: LockImagePic[] = [...rule.pics];
+    try {
+      for (const f of Array.from(files)) {
+        if (!f.type.startsWith("image/")) continue;
+        if (next.length >= LOCK_IMAGE_MAX_PICS) {
+          setErr(`Up to ${LOCK_IMAGE_MAX_PICS} pictures.`);
+          break;
+        }
+        try {
+          const { fp, thumb } = await readPicture(f);
+          const name = f.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Picture";
+          next.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, thumb, ...fp });
+        } catch (e) {
+          setErr(e instanceof Error ? e.message : "Couldn't read that picture.");
+        }
+      }
+      set({ pics: next });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function testFile(f: File | undefined) {
+    if (!f) return;
+    setErr(null);
+    try {
+      const { fp, thumb } = await readPicture(f);
+      setTest({ fp, thumb, name: f.name });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't read that picture.");
+    }
+  }
+
+  return (
+    <div className="pt-4 border-t border-white/5 mb-4">
+      <Row label="Image rules" hint="Only pictures that look like the ones you add stay. Every other image is deleted." enabled={!!value} onChange={(on) => onChange(on ? { ...LOCK_IMAGE_DEFAULTS, pics: [] } : null)} />
+      {value && (
+        <div className="grid gap-4 pt-3">
+          <div>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Allowed pictures</label>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2">
+              {rule.pics.map((p) => (
+                <div key={p.id} className="relative rounded-lg border border-white/10 bg-base-950 p-1.5">
+                  {p.thumb ? <img src={p.thumb} alt="" className="w-full aspect-square object-contain rounded bg-black" /> : <div className="w-full aspect-square rounded bg-black" />}
+                  <p className="text-[11px] text-slate-500 truncate mt-1">{p.name}</p>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${p.name}`}
+                    onClick={() => set({ pics: rule.pics.filter((x) => x.id !== p.id) })}
+                    className="absolute top-1 right-1 h-8 w-8 rounded-full bg-black/70 text-white hover:bg-rose-600"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              {rule.pics.length < LOCK_IMAGE_MAX_PICS && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => addRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOver(true);
+                  }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOver(false);
+                    void addFiles(e.dataTransfer.files);
+                  }}
+                  className={`min-h-[120px] rounded-lg border border-dashed text-sm text-slate-400 flex flex-col items-center justify-center gap-1 ${dragOver ? "border-neon-blue bg-neon-blue/10" : "border-white/15 hover:border-white/30"}`}
+                >
+                  <span className="text-2xl text-neon-blue leading-none">+</span>
+                  {busy ? "Reading…" : "Add picture"}
+                  <span className="text-[11px] text-slate-600">or drop it here</span>
+                </button>
+              )}
+            </div>
+            <input
+              ref={addRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) void addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <p className="text-xs text-slate-600 mt-1">Up to {LOCK_IMAGE_MAX_PICS}. A posted picture only has to match one of them.</p>
+            {rule.pics.length === 0 && <p className="text-xs text-amber-300 mt-1">Add at least one picture. Until then every image posted here is deleted.</p>}
+            {err && <p className="text-xs text-rose-400 mt-1">{err}</p>}
+          </div>
+
+          <div>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">How close it has to look</label>
+            <div className="flex flex-wrap gap-1.5">
+              {IMAGE_LEVELS.map(([level, l]) => (
+                <Chip key={level} on={rule.level === level} onClick={() => set({ level })}>
+                  {l.name}
+                  <span className="block text-[11px] font-normal text-slate-500">{l.about}</span>
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Row label="Colors must match too" hint="Off: the same picture in other colors still counts" enabled={rule.colors} onChange={(colors) => set({ colors })} />
+            <Row label="Allow a caption" hint="Off: the message must be the picture only, no text" enabled={rule.caption} onChange={(caption) => set({ caption })} />
+            <Row label="One picture per message" hint="A message with 2 or more pictures is deleted" enabled={rule.onePerMessage} onChange={(onePerMessage) => set({ onePerMessage })} />
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-base-950 p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 mb-2">Try a picture</p>
+            <div className="flex flex-wrap items-start gap-3">
+              {test ? <img src={test.thumb} alt="Picture being tested" className="h-24 w-24 rounded-lg object-contain bg-black border border-white/10" /> : <div className="h-24 w-24 rounded-lg border border-dashed border-white/15 grid place-items-center text-[11px] text-slate-600 text-center p-2">No picture</div>}
+              <div className="min-w-[180px] flex-1 grid gap-2">
+                <label className="neon-button-sm w-fit cursor-pointer">
+                  Choose a picture
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { void testFile(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+                {verdict ? (
+                  <>
+                    <p className={`text-sm font-semibold ${verdict.ok ? "text-emerald-400" : "text-rose-400"}`} aria-live="polite">
+                      {verdict.ok ? "✓ Allowed" : "✕ Deleted"}: {verdict.reason}
+                    </p>
+                    {verdict.pic && (
+                      <div className="grid gap-1.5">
+                        <Meter label="Shape" value={verdict.shape} need={need.shape} />
+                        {rule.colors && <Meter label="Color" value={verdict.color} need={need.color} />}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">Pick a picture to see if the bot would keep it.</p>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 mt-2">The bot checks every picture in a message. If Discord won&apos;t let it download one, that picture is let through.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LockFields({
   guildId,
   channelId,
@@ -404,6 +673,8 @@ function LockFields({
               <AutomodChoice lock={value} error={automodError} onChange={onChange} />
             </div>
           )}
+
+          {value.allowImages && <ImageRules value={value.imageRule ?? null} onChange={(imageRule) => onChange({ imageRule })} />}
         </>
       )}
 
@@ -505,6 +776,7 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
       requiredPrefixes: row.requiredPrefixes,
       bannedWords: row.bannedWords,
       textRule: row.textRule ?? null,
+      imageRule: row.imageRule ?? null,
       noticeSeconds: row.noticeSeconds ?? 0,
       useAutomod: row.useAutomod ?? false,
       automodNote: row.automodNote ?? "",
@@ -620,6 +892,7 @@ export default function ChannelLocksPage({ params }: { params: { guildId: string
                             r.requiredPrefixes.length > 0 && `prefix required`,
                             r.bannedWords.length > 0 && `${r.bannedWords.length} banned word(s)`,
                             r.textRule && lockTextSummary(r.textRule),
+                            r.allowImages && r.imageRule && lockImageSummary(r.imageRule),
                             r.useAutomod && (r.automodError ? "AutoMod off (see Edit)" : "AutoMod block"),
                           ]
                             .filter(Boolean)

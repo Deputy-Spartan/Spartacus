@@ -41,6 +41,7 @@ export * from "./rsvpOptions";
 export * from "./raidAlerts";
 export * from "./timers";
 export * from "./channelLockText";
+export * from "./channelLockImage";
 export * from "./serverTools";
 export * from "./commandLocks";
 export * from "./robRun";

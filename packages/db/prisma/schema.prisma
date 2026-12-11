@@ -1624,6 +1624,9 @@ model ChannelLock {
   // Text rules: numbers / letters / both (with a length) or an exact-match
   // list. Null means no text rule. Shape: LockTextRule in packages/shared.
   textRule          Json?
+  // Image rules: only pictures that look like one of the allowed pictures
+  // stay. Null means no image rule. Shape: LockImageRule in packages/shared.
+  imageRule         Json?
   // How a member is told: "notice" (public notice + button, removed after
   // noticeSeconds, 0 = kept) or "automod" (Discord AutoMod blocks it and
   // shows only the sender automodNote). automodRuleId is the rule Spartacus

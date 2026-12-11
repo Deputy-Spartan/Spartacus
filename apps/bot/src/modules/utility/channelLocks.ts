@@ -3,7 +3,8 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
-import { LOCK_AUTOMOD_NOTE_DEFAULT, cleanLockTextRule, fillAutomodNote, lockTextProblem } from "@spartacus/shared";
+import { LOCK_AUTOMOD_NOTE_DEFAULT, cleanLockImageRule, cleanLockTextRule, fillAutomodNote, lockImageMatch, lockImageQuickProblem, lockTextProblem } from "@spartacus/shared";
+import { fingerprintImageUrl } from "../../lib/imageFingerprint";
 
 export const name = Events.MessageCreate;
 
@@ -66,6 +67,24 @@ function shouldDelete(message: Message, lock: {
   return false;
 }
 
+// Image rules: every picture in the message must look like one of the
+// allowed pictures. A picture that can't be downloaded or read is let
+// through, so a Discord hiccup never wipes good posts.
+async function breaksImageRule(message: Message, imageRule: unknown): Promise<boolean> {
+  const rule = cleanLockImageRule(imageRule);
+  if (!rule) return false;
+  const images = [...message.attachments.values()].filter((a) => (a.contentType ?? "").startsWith("image/"));
+  if (images.length === 0) return false;
+  if (lockImageQuickProblem(rule, images.length, message.content.trim().length > 0)) return true;
+  if (rule.pics.length === 0) return true;
+  for (const a of images) {
+    const fp = await fingerprintImageUrl(a.url, a.proxyURL).catch(() => null);
+    if (!fp) continue;
+    if (!lockImageMatch(rule, fp).ok) return true;
+  }
+  return false;
+}
+
 function buildNoticeText(notifyContent: string | null, authorMention: string, channelId: string): string {
   return (notifyContent || "{user}, that message isn't allowed in {channel}.")
     .replace(/{user}/g, authorMention)
@@ -81,7 +100,7 @@ export async function execute(message: Message) {
   const lock = await prisma.channelLock.findUnique({ where: { channelId: message.channelId } });
   if (!lock) return;
 
-  if (!shouldDelete(message, lock)) return;
+  if (!shouldDelete(message, lock) && !(await breaksImageRule(message, lock.imageRule))) return;
 
   await message.delete().catch(() => null);
   // AutoMod never applies to the owner or anyone with Administrator / Manage

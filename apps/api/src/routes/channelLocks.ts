@@ -2,11 +2,12 @@ import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
-import { LOCK_AUTOMOD_NOTE_MAX, LOCK_NOTICE_SECONDS, cleanLockTextRule } from "@spartacus/shared";
+import { LOCK_AUTOMOD_NOTE_MAX, LOCK_NOTICE_SECONDS, cleanLockImageRule, cleanLockTextRule } from "@spartacus/shared";
 import { getBotClient } from "../lib/botClient";
 
 // Prisma wants DbNull, not null, to clear a JSON column.
 const textRuleData = (v: unknown) => (cleanLockTextRule(v) as unknown as Prisma.InputJsonObject | null) ?? Prisma.DbNull;
+const imageRuleData = (v: unknown) => (cleanLockImageRule(v) as unknown as Prisma.InputJsonObject | null) ?? Prisma.DbNull;
 
 // How the member is told: auto-removing notice, or Discord AutoMod.
 function noticeData(b: Record<string, unknown>) {
@@ -70,6 +71,7 @@ router.post("/guilds/:guildId/channel-locks", requireAuth, requireGuildPermissio
     notifyContent,
     savedEmbedId,
     textRule,
+    imageRule,
   } = req.body;
 
   const data = {
@@ -84,6 +86,7 @@ router.post("/guilds/:guildId/channel-locks", requireAuth, requireGuildPermissio
     requiredPrefixes: sanitizeStringList(requiredPrefixes),
     bannedWords: sanitizeStringList(bannedWords),
     textRule: textRuleData(textRule),
+    imageRule: imageRuleData(imageRule),
     ...noticeData(req.body ?? {}),
     allowedUserIds: sanitizeStringList(allowedUserIds),
     allowedRoleIds: sanitizeStringList(allowedRoleIds),
@@ -121,6 +124,7 @@ router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermis
     notifyContent,
     savedEmbedId,
     textRule,
+    imageRule,
   } = req.body;
   const row = await prisma.channelLock.update({
     where: { id: req.params.id },
@@ -134,6 +138,7 @@ router.put("/guilds/:guildId/channel-locks/:id", requireAuth, requireGuildPermis
       requiredPrefixes: sanitizeStringList(requiredPrefixes),
       bannedWords: sanitizeStringList(bannedWords),
       textRule: textRuleData(textRule),
+      imageRule: imageRuleData(imageRule),
       ...noticeData(req.body ?? {}),
       allowedUserIds: sanitizeStringList(allowedUserIds),
       allowedRoleIds: sanitizeStringList(allowedRoleIds),

@@ -78,3 +78,10 @@ export function sanitizeRsvpOptions(input: unknown): RsvpOption[] {
   }
   return out;
 }
+
+// Squad Sign-ups: the buttons that take a spot. If none is marked, every
+// button does, so a lone "Sign Up" button still fills the spots.
+export function spotKeys(options: RsvpOption[]): Set<string> {
+  const marked = options.filter((o) => o.going);
+  return new Set((marked.length ? marked : options).map((o) => o.key));
+}

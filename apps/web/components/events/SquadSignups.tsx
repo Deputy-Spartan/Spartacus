@@ -11,7 +11,7 @@ import { Required } from "../ui/Required";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { ModuleMessage } from "../embedCreator/ModuleMessage";
 import { OPTION_COLORS, RsvpOptionsEditor } from "../ui/RsvpOptionsEditor";
-import { MAX_RSVP_OPTIONS, type RsvpOption } from "@spartacus/shared";
+import { MAX_RSVP_OPTIONS, spotKeys, type RsvpOption } from "@spartacus/shared";
 import { api, type EmbedCreatorEmbed, type EmbedCreatorState, type SquadInput, type SquadRow } from "../../lib/api";
 
 type Design = Pick<EmbedCreatorState, "content" | "embeds" | "components">;
@@ -42,7 +42,7 @@ function emptyForm(): SquadInput {
 }
 
 function spotsTaken(row: SquadRow) {
-  const going = new Set(row.rsvpOptions.filter((o) => o.going).map((o) => o.key));
+  const going = spotKeys(row.rsvpOptions);
   return row.signups.filter((s) => going.has(s.choice)).length;
 }
 function titleOf(row: SquadRow) {
@@ -163,7 +163,7 @@ export function SquadSignups({ guildId, onBack }: { guildId: string; onBack: () 
               {form.maxSignups !== null
                 ? `Once ${form.maxSignups} people are in, it locks: nobody new can join. If someone drops out, their spot opens up again.`
                 : "No limit. Anyone can sign up."}
-              {goingCount === 0 && " No button takes a spot yet, so nobody would count toward the limit."}
+              {goingCount === 0 && " No button is set to take a spot, so every button takes one."}
             </p>
           </NeonCard>
 

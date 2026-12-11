@@ -61,3 +61,11 @@ test("rsvp options: button name", () => {
   assert.equal(rsvpOptionName({ emoji: "💰", label: "Loot Runner" }), "💰 Loot Runner");
   assert.equal(rsvpOptionName({ emoji: "", label: "Late" }), "Late");
 });
+
+import { spotKeys as spotKeysOf } from "../packages/shared";
+test("squad spots: marked buttons take spots; if none is marked, every button does", () => {
+  const two = sanitizeRsvpOptions([{ key: "in", label: "In", going: true }, { key: "out", label: "Out", going: false }]);
+  assert.deepEqual([...spotKeysOf(two)], ["in"]);
+  const lone = sanitizeRsvpOptions([{ key: "sign", label: "Sign Up", going: false }]);
+  assert.deepEqual([...spotKeysOf(lone)], ["sign"]);
+});

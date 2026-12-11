@@ -1,14 +1,14 @@
 import { EmbedBuilder, type BaseMessageOptions } from "discord.js";
 import type { SquadPost } from "@prisma/client";
-import { sanitizeRsvpOptions, type RsvpOption } from "@spartacus/shared";
+import { sanitizeRsvpOptions, spotKeys, type RsvpOption } from "@spartacus/shared";
 import { resolveSavedEmbed, buildSavedEmbedPayload, type SavedEmbedData } from "./savedEmbedRender";
 import { rsvpButtonRows, rsvpSignupFields } from "./eventRender";
 
 type Pick = { userId: string; choice: string };
 
-// The people taking a spot: everyone on a button that counts as going.
+// The people taking a spot: everyone on a button that takes one.
 export function takenSpots(options: RsvpOption[], signups: Pick[]) {
-  const going = new Set(options.filter((o) => o.going).map((o) => o.key));
+  const going = spotKeys(options);
   return signups.filter((s) => going.has(s.choice));
 }
 

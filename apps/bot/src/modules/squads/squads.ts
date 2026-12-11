@@ -1,6 +1,6 @@
 import { ButtonInteraction, Client } from "discord.js";
 import { logError } from "@spartacus/db";
-import { rsvpOptionName, sanitizeRsvpOptions } from "@spartacus/shared";
+import { rsvpOptionName, sanitizeRsvpOptions, spotKeys } from "@spartacus/shared";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
 import { isModuleEnabled } from "../../lib/moduleGate";
@@ -26,8 +26,9 @@ export async function handleSquadButton(interaction: ButtonInteraction) {
   const where = { postId_userId: { postId, userId } };
   const all = await prisma.squadSignup.findMany({ where: { postId } });
   const mine = all.find((s) => s.userId === userId);
-  const goingKeys = new Set(options.filter((o) => o.going).map((o) => o.key));
+  const goingKeys = spotKeys(options);
   const wasGoing = Boolean(mine && goingKeys.has(mine.choice));
+  const takesSpot = goingKeys.has(option.key);
 
   let note: string | null = null;
   let nowGoing = wasGoing;
@@ -36,12 +37,12 @@ export async function handleSquadButton(interaction: ButtonInteraction) {
     nowGoing = false;
     note = `Took you off **${rsvpOptionName(option)}**.`;
   } else {
-    if (option.going && !wasGoing && post.maxSignups && takenSpots(options, all).length >= post.maxSignups) {
+    if (takesSpot && !wasGoing && post.maxSignups && takenSpots(options, all).length >= post.maxSignups) {
       await interaction.followUp({ content: `🔒 This squad is full (${post.maxSignups}/${post.maxSignups}). If someone drops out, a spot opens up.`, ephemeral: true });
       return;
     }
     await prisma.squadSignup.upsert({ where, create: { postId, userId, choice: option.key }, update: { choice: option.key } });
-    nowGoing = option.going;
+    nowGoing = takesSpot;
   }
 
   // Keep the squad voice channel's guest list in step.

@@ -2467,6 +2467,10 @@ export const api = {
   deleteTournament: (guildId: string, id: string) => request<TournamentsView>(`/guilds/${guildId}/tournaments/${id}`, { method: "DELETE" }),
   getPlayingNow: (guildId: string) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`),
   getGameIntel: (guildId: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel`),
+  getImageGuard: (guildId: string) => request<import("@spartacus/shared").ImageGuardSettings>(`/guilds/${guildId}/image-guard`),
+  saveImageGuard: (guildId: string, s: import("@spartacus/shared").ImageGuardSettings) =>
+    request<import("@spartacus/shared").ImageGuardSettings>(`/guilds/${guildId}/image-guard`, { method: "PUT", body: JSON.stringify(s) }),
+  testImageGuard: (guildId: string, file: File) => uploadFile(`/guilds/${guildId}/image-guard/test`, file) as unknown as Promise<import("@spartacus/shared").ImageGuardVerdict>,
   saveGameIntel: (guildId: string, s: import("@spartacus/shared").GameIntelSettings) => request<GameIntelView>(`/guilds/${guildId}/game-intel`, { method: "PUT", body: JSON.stringify(s) }),
   postIntelPanel: (guildId: string, game: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel/panel/${encodeURIComponent(game)}`, { method: "POST", body: "{}" }),
   postRobRunBoard: (guildId: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel/post`, { method: "POST", body: "{}" }),

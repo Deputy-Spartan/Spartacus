@@ -191,6 +191,7 @@ enum ModuleKey {
   MEMBER_TOOLS
   STAFF_TOOLS
   GAME_INTEL
+  IMAGE_GUARD
 }
 
 model GrowthSnapshot {
@@ -4002,4 +4003,12 @@ model SquadSignup {
 
   @@unique([postId, userId])
   @@index([postId])
+}
+
+// ---- Image Guard: only approved pictures can be posted in chosen channels ----
+// settings follows ImageGuardSettings in packages/shared/imageGuard.ts.
+model ImageGuardConfig {
+  guildId   String   @id
+  settings  Json     @default("{}")
+  updatedAt DateTime @updatedAt
 }

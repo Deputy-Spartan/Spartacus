@@ -465,6 +465,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     prepared: 'This channel is locked: messages containing the word "blocked" are removed, with a notice.',
     tryIt: ['From a non-staff account, send a message containing "blocked" here.', "It's deleted and a notice button appears.", "Change what's allowed on the dashboard and try again."],
   },
+  "/image-guard": {
+    prepared: "Nothing is set up ahead of time. Add this channel on the dashboard and upload an approved picture.",
+    tryIt: [
+      "From a non-staff account, post the approved picture here. It stays.",
+      "Post any other picture. It's deleted and a notice shows for a few seconds.",
+      "Switch to Words, type the wording on your picture, and post a screenshot of it. It stays.",
+    ],
+    needs: "A second account without staff roles, unless Staff can post anything is off.",
+  },
   "/slow-mode": {
     prepared: "Slow mode is set to 10 seconds in this channel.",
     tryIt: ["From a non-staff account, send 2 messages in a row.", "Turn it off under Active Slow Mode Channels on the dashboard."],

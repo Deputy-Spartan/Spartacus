@@ -192,6 +192,7 @@ export { changeRole, roleBlockReason, bulkTargets, startBulk, undoBulk, isPowerf
 // Same reasoning — apps/api's report-settings route posts/reposts the
 // "Report a Player" panel immediately on save.
 export { postPlayerReportPanel } from "./modules/moderation/playerReports";
+export { forgetImageGuard, testImageGuard } from "./modules/moderation/imageGuard";
 // Re-exported so apps/api's Welcome "Send Test" button can post the real
 // welcome/goodbye message (exact same render as a live join/leave) to the
 // configured channel on demand.

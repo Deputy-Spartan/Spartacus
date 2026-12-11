@@ -5,6 +5,7 @@ export * from "./matchTexts";
 export * from "./rankGroups";
 export * from "./dailyPosts";
 export * from "./honeypot";
+export * from "./imageGuard";
 export * from "./pageGuides";
 export * from "./testGuides";
 

@@ -25,6 +25,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/raid-alerts": ["getRaidAlerts", "getModules"],
   "/member-tools": ["getMemberTools", "getModules"],
   "/game-intel": ["getGameIntel", "getModules"],
+  "/image-guard": ["getImageGuard", "getModules", "getDiscordChannels", "getDiscordRoles"],
   "/staff-tools": ["getStaffTools", "getModules"],
   "/timers": ["getTimers"],
   "/embed-creator": ["getEmbedCreatorPresets"],

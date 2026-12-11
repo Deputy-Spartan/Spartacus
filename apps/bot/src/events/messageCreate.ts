@@ -46,6 +46,13 @@ export async function execute(message: Message) {
     return;
   }
 
+  // --- Image Guard: only approved pictures in the guarded channels ---
+  // Loaded only when a message carries files, so plain chat costs nothing.
+  if (message.attachments.size) {
+    const { handleImageGuard } = await import("../modules/moderation/imageGuard");
+    if (await handleImageGuard(message)) return;
+  }
+
   // A Player Report's own dedicated channel — every message there is
   // appended to the report's transcript so it's preserved even once the
   // channel is closed/deleted. Gated on the module being on so this lookup

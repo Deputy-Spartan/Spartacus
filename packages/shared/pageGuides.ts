@@ -909,6 +909,25 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Write the Notice Message people see, then save.",
     ],
   },
+  "/image-guard": {
+    title: "Image Guard",
+    purpose: "Deletes every picture posted in the channels you pick unless it's one of your approved pictures. It can match how the picture looks, the words on it, or both.",
+    before: ["The approved picture saved on your device.", "Spartacus needs Manage Messages in those channels."],
+    steps: [
+      "Turn it on.",
+      "Add the channels (or whole categories) to guard.",
+      "Upload your approved picture. Add more if you have versions of it.",
+      "Pick Looks, Words or Both. For Words, type the wording that's always on the picture.",
+      "Use Test a picture to see what the bot would do before members try it.",
+      "Pick a log channel and the notice members see.",
+    ],
+    members: ["A picture that doesn't match is deleted at once, with a short notice that removes itself.", "Text messages, videos and files are left alone."],
+    tips: [
+      "Looks: 8 to 12 lets resized and recompressed copies through. Lower is stricter.",
+      "Words reads the picture with AI, so crops and screenshots still pass. It counts toward AI Usage, and Spartacus needs its AI key set.",
+      "Both is the hardest to fool: the picture must look right and carry the wording.",
+    ],
+  },
   "/slow-mode": {
     title: "Slow Mode",
     purpose: "Sets how often members can message in a channel.",

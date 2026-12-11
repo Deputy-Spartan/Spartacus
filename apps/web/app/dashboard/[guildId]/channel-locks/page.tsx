@@ -579,6 +579,31 @@ function ImageRules({
     }
   }
 
+  // Swaps the picture in one slot for a new upload, keeping its place and
+  // name. Pictures saved before the dashboard kept copies use this to get a
+  // copy (and so a focus area).
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  async function replacePic(id: string, f: File | undefined) {
+    if (!f) return;
+    setErr(null);
+    setBusy(true);
+    try {
+      const img = await loadImage(await readFileAsDataUrl(f));
+      const source = sourceOf(img);
+      const fp = await fingerprintSource(source, null);
+      onChange(
+        { ...rule, pics: rule.pics.map((p) => (p.id === id ? { ...p, thumb: thumbOf(img), area: null, w: img.naturalWidth, h: img.naturalHeight, ...fp } : p)) },
+        { ...src, [id]: source },
+      );
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't read that picture.");
+    } finally {
+      setBusy(false);
+      setReplacing(null);
+    }
+  }
+
   async function setArea(pic: LockImagePic, area: LockImageArea | null) {
     const s = src[pic.id];
     if (!s) return;
@@ -641,7 +666,18 @@ function ImageRules({
                       {p.area ? "Edit focus area" : "Focus area"}
                     </button>
                   ) : (
-                    <p className="mt-1 text-[10px] text-slate-600">Add it again to set a focus area</p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title="This picture was added before focus areas existed. Upload it again to use one."
+                      onClick={() => {
+                        setReplacing(p.id);
+                        replaceRef.current?.click();
+                      }}
+                      className="mt-1 w-full rounded-md border border-dashed border-amber-300/40 py-1.5 text-[11px] font-semibold text-amber-200 hover:border-amber-300/70"
+                    >
+                      Upload again for focus area
+                    </button>
                   )}
                   <button
                     type="button"
@@ -688,6 +724,16 @@ function ImageRules({
               className="hidden"
               onChange={(e) => {
                 if (e.target.files) void addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={replaceRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                if (replacing) void replacePic(replacing, e.target.files?.[0]);
                 e.target.value = "";
               }}
             />
@@ -742,7 +788,7 @@ function ImageRules({
             <Row label="One picture per message" hint="A message with 2 or more pictures is deleted" enabled={rule.onePerMessage} onChange={(onePerMessage) => set({ onePerMessage })} />
           </div>
 
-          <details className="rounded-xl border border-white/10 bg-base-950" open={rule.lighting || rule.mirror || rule.zoom || !!rule.minWidth || !!rule.minHeight || !!rule.aspect || !allTypes || !!rule.maxMB || undefined}>
+          <details className="rounded-xl border border-white/10 bg-base-950" open>
             <summary className="cursor-pointer select-none px-3 py-3 text-sm font-semibold">Fine tuning</summary>
             <div className="px-3 pb-3 grid gap-4">
               <div>
@@ -944,8 +990,16 @@ function LockFields({
             </div>
           )}
 
-          {value.allowImages && (
+          {value.allowImages ? (
             <ImageRules value={value.imageRule ?? null} sources={value.imageSources ?? null} onChange={(imageRule, imageSources) => onChange({ imageRule, imageSources })} />
+          ) : (
+            <div className="pt-4 border-t border-white/5 mb-4">
+              <p className="text-sm text-slate-200">Image rules</p>
+              <p className="text-xs text-slate-500">
+                Turn on <b>Allow images</b> above to choose which pictures are allowed here.
+                {value.imageRule ? " Your saved image rules are kept and come back when you do." : ""}
+              </p>
+            </div>
           )}
         </>
       )}

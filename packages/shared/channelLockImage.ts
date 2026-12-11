@@ -1,25 +1,48 @@
 // Channel Locks › Image rules: only pictures that look like one of the
 // allowed pictures stay. Each picture is boiled down to a "fingerprint":
 // a 16x16 gray copy for its shape and a 4x4 grid of average colors.
-// The dashboard (canvas) and the bot (sharp) both shrink a picture to 64x64
-// RGB on black and hand it to lockImageFingerprint, so they agree.
+// The dashboard (canvas) and the bot (sharp) both decode a picture to RGB
+// pixels on black, at most 1024 on its longest side, and hand them to
+// lockImageGrade, so the tester and the bot agree.
 
-export type LockImageLevel = "exact" | "close" | "loose";
+export type LockImageLevel = "exact" | "close" | "loose" | "custom";
+export type LockImageType = "png" | "jpg" | "webp" | "gif";
+
+/** A part of a picture, as fractions 0-1 of its width and height. */
+export interface LockImageArea {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface LockImagePic {
   id: string;
   name: string;
   thumb: string; // small data: URL for the dashboard, "" if too big
-  hash: string; // 16x16 gray picture, 2 hex characters a pixel
+  hash: string; // 16x16 gray copy of the focus area, 2 hex characters a pixel
   colors: number[]; // 48 numbers: 4x4 cells x RGB, 0-255
+  area: LockImageArea | null; // focus area; null = the whole picture
+  w: number; // original size, 0 if unknown (pictures saved before sizes were kept)
+  h: number;
 }
 
 export interface LockImageRule {
   pics: LockImagePic[];
   level: LockImageLevel;
+  shape: number; // shape match needed, 40-100 (set by the level unless custom)
+  color: number; // color match needed, 40-100
   colors: boolean; // colors must match too
   caption: boolean; // text allowed alongside the picture
   onePerMessage: boolean;
+  lighting: boolean; // ignore lighting when comparing colors
+  mirror: boolean; // a flipped copy counts
+  zoom: boolean; // a slightly zoomed in or out copy counts
+  minWidth: number; // 0 = no minimum
+  minHeight: number;
+  aspect: number; // how far off the allowed picture's shape may be, in %; 0 = not checked
+  types: LockImageType[];
+  maxMB: number; // 0 = no limit
 }
 
 export interface LockImageFingerprint {
@@ -29,11 +52,17 @@ export interface LockImageFingerprint {
 
 export const LOCK_IMAGE_MAX_PICS = 10;
 export const LOCK_IMAGE_THUMB_MAX = 30000;
-export const LOCK_IMAGE_SIZE = 64; // the side both sides shrink to
+export const LOCK_IMAGE_SOURCE_MAX = 260000; // the stored copy used to redraw a focus area
+export const LOCK_IMAGE_SOURCE_SIDE = 800;
+export const LOCK_IMAGE_DECODE_SIDE = 1024; // both sides decode pictures to at most this
+export const LOCK_IMAGE_SIZE = 64;
 export const LOCK_IMAGE_HASH_LEN = 512;
+export const LOCK_IMAGE_TYPES: LockImageType[] = ["png", "jpg", "webp", "gif"];
+export const LOCK_IMAGE_MAX_MB_CHOICES = [0, 1, 5, 10] as const;
+export const LOCK_IMAGE_ZOOMS = [1, 0.9, 0.8, 1.12];
 
-/** [name, about, shape needed %, color needed %] */
-export const LOCK_IMAGE_LEVELS: Record<LockImageLevel, { name: string; about: string; shape: number; color: number }> = {
+/** Preset levels: shape and color match needed, in %. */
+export const LOCK_IMAGE_LEVELS: Record<Exclude<LockImageLevel, "custom">, { name: string; about: string; shape: number; color: number }> = {
   // Tuned with sharp: resized / JPG / WebP copies score 96-100 shape, a
   // padded screenshot 90, a 1.08 crop 84, a different logo on the same
   // background under 50; a recolor scores 85 color, a brighter copy 93.
@@ -42,58 +71,117 @@ export const LOCK_IMAGE_LEVELS: Record<LockImageLevel, { name: string; about: st
   loose: { name: "Same look", about: "Small edits and crops", shape: 75, color: 87 },
 };
 
-export const LOCK_IMAGE_DEFAULTS: LockImageRule = { pics: [], level: "close", colors: true, caption: true, onePerMessage: false };
+export const LOCK_IMAGE_DEFAULTS: LockImageRule = {
+  pics: [],
+  level: "close",
+  shape: 88,
+  color: 90,
+  colors: true,
+  caption: true,
+  onePerMessage: false,
+  lighting: false,
+  mirror: false,
+  zoom: false,
+  minWidth: 0,
+  minHeight: 0,
+  aspect: 0,
+  types: [...LOCK_IMAGE_TYPES],
+  maxMB: 0,
+};
 
-const LEVELS = Object.keys(LOCK_IMAGE_LEVELS) as LockImageLevel[];
+const FULL: LockImageArea = { x: 0, y: 0, w: 1, h: 1 };
+const clamp = (v: unknown, lo: number, hi: number, d: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
+};
+
+export function cleanLockImageArea(v: unknown): LockImageArea | null {
+  if (!v || typeof v !== "object") return null;
+  const b = v as Record<string, unknown>;
+  const f = (k: string) => Math.max(0, Math.min(1, Number(b[k])));
+  const a = { x: f("x"), y: f("y"), w: f("w"), h: f("h") };
+  if (![a.x, a.y, a.w, a.h].every(Number.isFinite) || a.w < 0.02 || a.h < 0.02) return null;
+  a.w = Math.min(a.w, 1 - a.x);
+  a.h = Math.min(a.h, 1 - a.y);
+  if (a.w < 0.02 || a.h < 0.02) return null;
+  if (a.x === 0 && a.y === 0 && a.w === 1 && a.h === 1) return null;
+  return a;
+}
 
 function cleanPic(v: unknown): LockImagePic | null {
   if (!v || typeof v !== "object") return null;
   const b = v as Record<string, unknown>;
   if (typeof b.hash !== "string" || !/^[0-9a-f]{512}$/.test(b.hash)) return null;
   if (!Array.isArray(b.colors) || b.colors.length !== 48) return null;
-  const colors = b.colors.map((c) => Math.max(0, Math.min(255, Math.round(Number(c) || 0))));
+  const colors = b.colors.map((c) => clamp(c, 0, 255, 0));
   const thumb = typeof b.thumb === "string" && b.thumb.startsWith("data:image/") && b.thumb.length <= LOCK_IMAGE_THUMB_MAX ? b.thumb : "";
   const name = (typeof b.name === "string" ? b.name.trim() : "").slice(0, 60) || "Picture";
   const id = typeof b.id === "string" && /^[\w-]{1,40}$/.test(b.id) ? b.id : b.hash.slice(0, 12);
-  return { id, name, thumb, hash: b.hash, colors };
+  return { id, name, thumb, hash: b.hash, colors, area: cleanLockImageArea(b.area), w: clamp(b.w, 0, 100000, 0), h: clamp(b.h, 0, 100000, 0) };
 }
 
 /** Cleans a saved or sent rule. null/undefined/false means no image rule. */
 export function cleanLockImageRule(v: unknown): LockImageRule | null {
   if (!v || typeof v !== "object") return null;
   const b = v as Record<string, unknown>;
+  const D = LOCK_IMAGE_DEFAULTS;
   const pics: LockImagePic[] = [];
   for (const p of Array.isArray(b.pics) ? b.pics : []) {
     const c = cleanPic(p);
     if (c && !pics.some((x) => x.id === c.id)) pics.push(c);
     if (pics.length >= LOCK_IMAGE_MAX_PICS) break;
   }
+  const level: LockImageLevel = typeof b.level === "string" && (b.level === "custom" || Object.prototype.hasOwnProperty.call(LOCK_IMAGE_LEVELS, b.level)) ? (b.level as LockImageLevel) : D.level;
+  const preset = level === "custom" ? null : LOCK_IMAGE_LEVELS[level];
+  const types = Array.isArray(b.types) ? LOCK_IMAGE_TYPES.filter((t) => (b.types as unknown[]).includes(t)) : [...D.types];
+  const maxMB = Number(b.maxMB);
   return {
     pics,
-    level: LEVELS.includes(b.level as LockImageLevel) ? (b.level as LockImageLevel) : LOCK_IMAGE_DEFAULTS.level,
+    level,
+    shape: preset ? preset.shape : clamp(b.shape, 40, 100, D.shape),
+    color: preset ? preset.color : clamp(b.color, 40, 100, D.color),
     colors: b.colors !== false,
     caption: b.caption !== false,
     onePerMessage: b.onePerMessage === true,
+    lighting: b.lighting === true,
+    mirror: b.mirror === true,
+    zoom: b.zoom === true,
+    minWidth: clamp(b.minWidth, 0, 8000, 0),
+    minHeight: clamp(b.minHeight, 0, 8000, 0),
+    aspect: clamp(b.aspect, 0, 100, 0),
+    types: types.length ? types : [...D.types],
+    maxMB: (LOCK_IMAGE_MAX_MB_CHOICES as readonly number[]).includes(maxMB) ? maxMB : 0,
   };
 }
 
-// Area-average shrink of an RGB(A) picture to dw x dh, giving RGB floats.
-function shrink(px: ArrayLike<number>, channels: number, sw: number, sh: number, dw: number, dh: number): number[] {
+/** Which of the allowed file types a content type or file name is, or null. */
+export function lockImageTypeOf(contentTypeOrName: string | null | undefined): LockImageType | null {
+  const s = (contentTypeOrName ?? "").toLowerCase();
+  if (/png/.test(s)) return "png";
+  if (/jpe?g/.test(s)) return "jpg";
+  if (/webp/.test(s)) return "webp";
+  if (/gif/.test(s)) return "gif";
+  return null;
+}
+
+// Area-average shrink of part of an RGB(A) picture (stride sw) to dw x dh.
+function shrink(px: ArrayLike<number>, ch: number, sw: number, rx: number, ry: number, rw: number, rh: number, dw: number, dh: number): number[] {
   const out: number[] = [];
   for (let dy = 0; dy < dh; dy++) {
-    const y0 = (dy * sh) / dh, y1 = ((dy + 1) * sh) / dh;
+    const y0 = ry + (dy * rh) / dh, y1 = ry + ((dy + 1) * rh) / dh;
     for (let dx = 0; dx < dw; dx++) {
-      const x0 = (dx * sw) / dw, x1 = ((dx + 1) * sw) / dw;
+      const x0 = rx + (dx * rw) / dw, x1 = rx + ((dx + 1) * rw) / dw;
       let r = 0, g = 0, b = 0, w = 0;
       for (let y = Math.floor(y0); y < Math.ceil(y1); y++) {
         const wy = Math.min(y + 1, y1) - Math.max(y, y0);
         for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
           const ww = wy * (Math.min(x + 1, x1) - Math.max(x, x0));
-          const i = (y * sw + x) * channels;
+          if (ww <= 0) continue;
+          const i = (y * sw + x) * ch;
           r += px[i] * ww; g += px[i + 1] * ww; b += px[i + 2] * ww; w += ww;
         }
       }
-      out.push(r / w, g / w, b / w);
+      out.push(w ? r / w : 0, w ? g / w : 0, w ? b / w : 0);
     }
   }
   return out;
@@ -102,18 +190,42 @@ function shrink(px: ArrayLike<number>, channels: number, sw: number, sh: number,
 /** Fingerprint of a 64x64 picture (RGB or RGBA, alpha already flattened onto black). */
 export function lockImageFingerprint(px: ArrayLike<number>, channels: 3 | 4 = 3): LockImageFingerprint {
   const S = LOCK_IMAGE_SIZE;
-  const g = shrink(px, channels, S, S, 16, 16);
+  const g = shrink(px, channels, S, 0, 0, S, S, 16, 16);
   let hash = "";
   for (let i = 0; i < g.length; i += 3) {
     const l = Math.max(0, Math.min(255, Math.round(0.299 * g[i] + 0.587 * g[i + 1] + 0.114 * g[i + 2])));
     hash += l.toString(16).padStart(2, "0");
   }
-  const colors = shrink(px, channels, S, S, 4, 4).map((c) => Math.round(c));
+  const colors = shrink(px, channels, S, 0, 0, S, S, 4, 4).map((c) => Math.round(c));
   return { hash, colors };
 }
 
+/** Pixels of a decoded picture (RGB or RGBA on black). */
+export interface LockImagePixels {
+  px: ArrayLike<number>;
+  channels: 3 | 4;
+  width: number;
+  height: number;
+}
+
+/** Fingerprint of one area of a decoded picture, optionally mirrored. */
+export function lockImageFingerprintArea(img: LockImagePixels, area: LockImageArea | null, mirror = false): LockImageFingerprint {
+  const a = area ?? FULL;
+  const S = LOCK_IMAGE_SIZE;
+  const small = shrink(img.px, img.channels, img.width, a.x * img.width, a.y * img.height, Math.max(1e-6, a.w * img.width), Math.max(1e-6, a.h * img.height), S, S);
+  if (mirror) {
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S / 2; x++) {
+        const i = (y * S + x) * 3, j = (y * S + S - 1 - x) * 3;
+        for (let k = 0; k < 3; k++) [small[i + k], small[j + k]] = [small[j + k], small[i + k]];
+      }
+    }
+  }
+  return lockImageFingerprint(small, 3);
+}
+
 /** How alike two pictures are, 0-100 for shape and for color. */
-export function lockImageCompare(a: LockImageFingerprint, b: LockImageFingerprint) {
+export function lockImageCompare(a: LockImageFingerprint, b: LockImageFingerprint, ignoreLighting = false) {
   // Shape: how well the 16x16 gray pictures line up (correlation), so a
   // resized or re-saved copy still scores high while a different layout drops.
   const A: number[] = [], B: number[] = [];
@@ -131,36 +243,33 @@ export function lockImageCompare(a: LockImageFingerprint, b: LockImageFingerprin
   // Two plain one-color pictures have no shape: they match only each other.
   const corr = saa < 1 || sbb < 1 ? (saa < 1 && sbb < 1 ? 1 : 0) : sab / Math.sqrt(saa * sbb);
   const shape = Math.max(0, Math.round(100 * corr));
+  let ca = a.colors, cb = b.colors;
+  if (ignoreLighting) {
+    // Take away each picture's overall brightness, keep the differences.
+    const flat = (v: number[]) => { const m = mean(v); return v.map((x) => x - m); };
+    ca = flat(ca); cb = flat(cb);
+  }
   let cd = 0;
-  for (let i = 0; i < 48; i++) cd += Math.abs(a.colors[i] - b.colors[i]);
+  for (let i = 0; i < 48; i++) cd += Math.abs(ca[i] - cb[i]);
   const color = Math.max(0, Math.min(100, Math.round(100 * (1 - cd / 48 / 128))));
   return { shape, color };
 }
 
-export interface LockImageVerdict {
-  ok: boolean;
-  shape: number;
-  color: number;
-  pic: LockImagePic | null; // the closest allowed picture
-  reason: string;
+/** Facts about a posted file that need no download. Sizes of 0 mean unknown. */
+export interface LockImageFile {
+  type: LockImageType | null;
+  bytes: number;
+  width: number;
+  height: number;
 }
 
-/** Checks one posted picture against the allowed pictures. */
-export function lockImageMatch(rule: LockImageRule, fp: LockImageFingerprint): LockImageVerdict {
-  if (!rule.pics.length) return { ok: false, shape: 0, color: 0, pic: null, reason: "No allowed pictures are set, so every image is removed." };
-  const need = LOCK_IMAGE_LEVELS[rule.level];
-  let best: LockImageVerdict | null = null;
-  let bestScore = -1;
-  for (const pic of rule.pics) {
-    const { shape, color } = lockImageCompare(fp, pic);
-    const ok = shape >= need.shape && (!rule.colors || color >= need.color);
-    const score = (ok ? 1000 : 0) + (rule.colors ? Math.min(shape, color) : shape);
-    if (score > bestScore) {
-      bestScore = score;
-      best = { ok, shape, color, pic, reason: ok ? `Looks like "${pic.name}".` : shape < need.shape ? "Doesn't look like an allowed picture." : "Right picture, wrong colors." };
-    }
-  }
-  return best!;
+/** Why a file breaks the type / size rules, or null. */
+export function lockImageFileProblem(rule: LockImageRule, f: LockImageFile): string | null {
+  const allTypes = LOCK_IMAGE_TYPES.every((t) => rule.types.includes(t));
+  if (!allTypes && (!f.type || !rule.types.includes(f.type))) return `${f.type ? f.type.toUpperCase() : "That kind of"} file isn't allowed here.`;
+  if (rule.maxMB && f.bytes > rule.maxMB * 1024 * 1024) return `Bigger than ${rule.maxMB} MB.`;
+  if (f.width && f.height && ((rule.minWidth && f.width < rule.minWidth) || (rule.minHeight && f.height < rule.minHeight))) return `Too small (${f.width}×${f.height}).`;
+  return null;
 }
 
 /** Problems that need no download: too many pictures, or a caption when none is allowed. */
@@ -171,7 +280,78 @@ export function lockImageQuickProblem(rule: LockImageRule, imageCount: number, h
   return null;
 }
 
+function scaled(a: LockImageArea, z: number): LockImageArea {
+  const w = Math.min(1, a.w * z), h = Math.min(1, a.h * z);
+  const x = Math.max(0, Math.min(1 - w, a.x + (a.w - w) / 2));
+  const y = Math.max(0, Math.min(1 - h, a.y + (a.h - h) / 2));
+  return { x, y, w, h };
+}
+
+export interface LockImageVerdict {
+  ok: boolean;
+  shape: number;
+  color: number;
+  pic: LockImagePic | null; // the closest allowed picture
+  mirrored: boolean;
+  zoom: number;
+  reasons: string[]; // empty when kept
+}
+
+/**
+ * Grades one posted picture: file rules, then the closest allowed picture
+ * (trying mirrored and zoomed copies when those are on), then its shape.
+ * Pass a cache to reuse fingerprints between calls on the same picture.
+ */
+export function lockImageGrade(rule: LockImageRule, file: LockImageFile, img: LockImagePixels, cache?: Map<string, LockImageFingerprint>): LockImageVerdict {
+  const reasons: string[] = [];
+  const fileProblem = lockImageFileProblem(rule, file);
+  if (fileProblem) reasons.push(fileProblem);
+  if (!rule.pics.length) return { ok: false, shape: 0, color: 0, pic: null, mirrored: false, zoom: 1, reasons: [...reasons, "No allowed pictures are set, so every image is removed."] };
+
+  const fp = (area: LockImageArea, mirror: boolean) => {
+    const key = `${area.x.toFixed(4)},${area.y.toFixed(4)},${area.w.toFixed(4)},${area.h.toFixed(4)},${mirror ? 1 : 0}`;
+    let f = cache?.get(key);
+    if (!f) {
+      f = lockImageFingerprintArea(img, area, mirror);
+      cache?.set(key, f);
+    }
+    return f;
+  };
+  const zooms = rule.zoom ? LOCK_IMAGE_ZOOMS : [1];
+  const mirrors = rule.mirror ? [false, true] : [false];
+  let best: (LockImageVerdict & { score: number }) | null = null;
+  for (const pic of rule.pics) {
+    for (const m of mirrors) {
+      for (const z of zooms) {
+        const { shape, color } = lockImageCompare(fp(scaled(pic.area ?? FULL, z), m), pic, rule.lighting);
+        const pass = shape >= rule.shape && (!rule.colors || color >= rule.color);
+        const score = (pass ? 1000 : 0) + (rule.colors ? Math.min(shape - rule.shape, color - rule.color) : shape - rule.shape);
+        if (!best || score > best.score) best = { ok: pass, shape, color, pic, mirrored: m, zoom: z, reasons: [], score };
+      }
+    }
+  }
+  const b = best!;
+  if (b.shape < rule.shape) reasons.push(rule.pics.length > 1 ? "Doesn't look like any allowed picture." : "Doesn't look like the allowed picture.");
+  else if (rule.colors && b.color < rule.color) reasons.push("Right picture, wrong colors.");
+  if (rule.aspect && b.pic && b.pic.w && b.pic.h && file.width && file.height) {
+    const off = Math.round(100 * Math.abs(Math.log(file.width / file.height / (b.pic.w / b.pic.h))));
+    if (off > rule.aspect) reasons.push(`Different shape (${off}% off).`);
+  }
+  return { ok: reasons.length === 0, shape: b.shape, color: b.color, pic: b.pic, mirrored: b.mirrored, zoom: b.zoom, reasons };
+}
+
 /** A short line for the locks list. */
 export function lockImageSummary(rule: LockImageRule): string {
   return `only ${rule.pics.length} allowed picture${rule.pics.length === 1 ? "" : "s"}`;
+}
+
+/** Cleans the stored copies of the allowed pictures: { picId: data URL }. */
+export function cleanLockImageSources(v: unknown, rule: LockImageRule | null): Record<string, string> | null {
+  if (!rule || !v || typeof v !== "object") return null;
+  const out: Record<string, string> = {};
+  for (const p of rule.pics) {
+    const s = (v as Record<string, unknown>)[p.id];
+    if (typeof s === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(s) && s.length <= LOCK_IMAGE_SOURCE_MAX) out[p.id] = s;
+  }
+  return Object.keys(out).length ? out : null;
 }

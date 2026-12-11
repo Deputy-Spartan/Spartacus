@@ -1,9 +1,10 @@
 import sharp from "sharp";
-import { LOCK_IMAGE_SIZE, lockImageFingerprint, type LockImageFingerprint } from "@spartacus/shared";
+import { LOCK_IMAGE_DECODE_SIDE, type LockImagePixels } from "@spartacus/shared";
 
-// Channel Locks › Image rules: download a posted picture and fingerprint it
-// the same way the dashboard does (64x64 RGB on black). Discord's media
-// proxy shrinks it first, so even a big screenshot is a small download.
+// Channel Locks › Image rules: download a posted picture and decode it the
+// same way the dashboard does (RGB on black, at most 1024 on its longest
+// side). Discord's media proxy shrinks it first, so even a big screenshot
+// is a small download.
 
 const MAX_BYTES = 12 * 1024 * 1024;
 
@@ -16,23 +17,24 @@ async function download(url: string): Promise<Buffer | null> {
   return buf.length > MAX_BYTES ? null : buf;
 }
 
-/** The fingerprint of a picture at a URL, or null when it can't be read. */
-export async function fingerprintImageUrl(url: string, proxyUrl?: string): Promise<LockImageFingerprint | null> {
+/** The pixels of a picture at a URL, or null when it can't be read. */
+export async function decodeImageUrl(url: string, proxyUrl?: string): Promise<LockImagePixels | null> {
+  const S = LOCK_IMAGE_DECODE_SIDE;
   let buf: Buffer | null = null;
   if (proxyUrl) {
-    const small = `${proxyUrl}${proxyUrl.includes("?") ? "&" : "?"}width=256&height=256`;
+    const small = `${proxyUrl}${proxyUrl.includes("?") ? "&" : "?"}width=${S}&height=${S}`;
     buf = await download(small).catch(() => null);
   }
   if (!buf) buf = await download(url).catch(() => null);
   if (!buf) return null;
   try {
-    const raw = await sharp(buf, { limitInputPixels: 80_000_000 })
+    const { data, info } = await sharp(buf, { limitInputPixels: 80_000_000 })
       .flatten({ background: "#000000" })
-      .resize(LOCK_IMAGE_SIZE, LOCK_IMAGE_SIZE, { fit: "fill" })
+      .resize(S, S, { fit: "inside", withoutEnlargement: true })
       .removeAlpha()
       .raw()
-      .toBuffer();
-    return lockImageFingerprint(raw, 3);
+      .toBuffer({ resolveWithObject: true });
+    return { px: data, channels: 3, width: info.width, height: info.height };
   } catch {
     return null;
   }

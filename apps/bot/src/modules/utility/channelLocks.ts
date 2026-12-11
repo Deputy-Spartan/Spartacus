@@ -3,8 +3,18 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
-import { LOCK_AUTOMOD_NOTE_DEFAULT, cleanLockImageRule, cleanLockTextRule, fillAutomodNote, lockImageMatch, lockImageQuickProblem, lockTextProblem } from "@spartacus/shared";
-import { fingerprintImageUrl } from "../../lib/imageFingerprint";
+import {
+  LOCK_AUTOMOD_NOTE_DEFAULT,
+  cleanLockImageRule,
+  cleanLockTextRule,
+  fillAutomodNote,
+  lockImageFileProblem,
+  lockImageGrade,
+  lockImageQuickProblem,
+  lockImageTypeOf,
+  lockTextProblem,
+} from "@spartacus/shared";
+import { decodeImageUrl } from "../../lib/imageFingerprint";
 
 export const name = Events.MessageCreate;
 
@@ -78,9 +88,12 @@ async function breaksImageRule(message: Message, imageRule: unknown): Promise<bo
   if (lockImageQuickProblem(rule, images.length, message.content.trim().length > 0)) return true;
   if (rule.pics.length === 0) return true;
   for (const a of images) {
-    const fp = await fingerprintImageUrl(a.url, a.proxyURL).catch(() => null);
-    if (!fp) continue;
-    if (!lockImageMatch(rule, fp).ok) return true;
+    // Type, file size and picture size come with the message: no download.
+    const file = { type: lockImageTypeOf(a.contentType ?? a.name), bytes: a.size, width: a.width ?? 0, height: a.height ?? 0 };
+    if (lockImageFileProblem(rule, file)) return true;
+    const pixels = await decodeImageUrl(a.url, a.proxyURL).catch(() => null);
+    if (!pixels) continue;
+    if (!lockImageGrade(rule, file, pixels, new Map()).ok) return true;
   }
   return false;
 }
@@ -97,7 +110,28 @@ export async function execute(message: Message) {
   const enabled = await isModuleEnabled(message.guildId, "CHANNEL_LOCKS");
   if (!enabled) return;
 
-  const lock = await prisma.channelLock.findUnique({ where: { channelId: message.channelId } });
+  // Not imageSources: those are the dashboard's copies of the allowed
+  // pictures, too big to load for every message.
+  const lock = await prisma.channelLock.findUnique({
+    where: { channelId: message.channelId },
+    select: {
+      id: true,
+      allowImages: true,
+      allowLinks: true,
+      allowFiles: true,
+      allowMessages: true,
+      slashCommandsOnly: true,
+      requiredPrefixes: true,
+      bannedWords: true,
+      allowedUserIds: true,
+      allowedRoleIds: true,
+      textRule: true,
+      imageRule: true,
+      useAutomod: true,
+      notifyEnabled: true,
+      noticeSeconds: true,
+    },
+  });
   if (!lock) return;
 
   if (!shouldDelete(message, lock) && !(await breaksImageRule(message, lock.imageRule))) return;

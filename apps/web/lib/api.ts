@@ -1806,6 +1806,7 @@ export interface ChannelLockRow {
   bannedWords: string[];
   textRule?: import("@spartacus/shared").LockTextRule | null;
   imageRule?: import("@spartacus/shared").LockImageRule | null;
+  imageSources?: Record<string, string> | null;
   noticeSeconds?: number;
   useAutomod?: boolean;
   automodNote?: string;
@@ -1828,6 +1829,7 @@ export interface ChannelLockInput {
   bannedWords: string[];
   textRule?: import("@spartacus/shared").LockTextRule | null;
   imageRule?: import("@spartacus/shared").LockImageRule | null;
+  imageSources?: Record<string, string> | null;
   noticeSeconds?: number;
   useAutomod?: boolean;
   automodNote?: string;

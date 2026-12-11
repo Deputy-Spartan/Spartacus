@@ -1627,6 +1627,9 @@ model ChannelLock {
   // Image rules: only pictures that look like one of the allowed pictures
   // stay. Null means no image rule. Shape: LockImageRule in packages/shared.
   imageRule         Json?
+  // The dashboard's copies of the allowed pictures ({ picId: data URL }),
+  // kept so a focus area can be redrawn later. The bot never loads these.
+  imageSources      Json?
   // How a member is told: "notice" (public notice + button, removed after
   // noticeSeconds, 0 = kept) or "automod" (Discord AutoMod blocks it and
   // shows only the sender automodNote). automodRuleId is the rule Spartacus

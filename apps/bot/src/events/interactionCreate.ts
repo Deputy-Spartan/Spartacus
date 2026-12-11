@@ -339,7 +339,7 @@ async function route(interaction: Interaction) {
     // admin has actually listed commands; a bare slashCommandsOnly lock
     // (empty list) still allows every command, unchanged from before.
     const lock = (await isModuleEnabled(interaction.guildId, "CHANNEL_LOCKS"))
-      ? await prisma.channelLock.findUnique({ where: { channelId: interaction.channelId } })
+      ? await prisma.channelLock.findUnique({ where: { channelId: interaction.channelId }, select: { slashCommandsOnly: true, allowedCommands: true } })
       : null;
     if (lock?.slashCommandsOnly) {
       // Defensively strip a leading slash here too, in case a lock saved

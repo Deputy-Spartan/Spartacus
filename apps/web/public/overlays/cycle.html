@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overlay Cycle</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Bangers&family=Russo+One&family=Black+Ops+One&family=Bebas+Neue&family=Luckiest+Guy&display=swap">
+<style>
+/* OBS browser source for Streaming › Overlays › Overlay cycle: the counters
+   and boxes set to Cycle take turns in this one spot. 1400x500 like
+   counter.html, see-through background. Each one keeps its own look.
+   g=<server id>, api=<api url>: it checks every second.
+   preview=1 (dashboard): checkered background, still shows when hidden. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body.preview { background: repeating-conic-gradient(#3a3d44 0 25%, #30333a 0 50%) 0 0 / 40px 40px; }
+#all { position: fixed; inset: 0; transition: opacity .4s; perspective: 1600px; }
+.layer { position: absolute; inset: 0; transition: opacity .5s ease, transform .5s cubic-bezier(.4, 0, .2, 1); }
+.layer.out { opacity: 0; pointer-events: none; }
+.fx-slide .layer.out { transform: translateY(-12%); }
+.fx-side .layer.out { transform: translateX(14%); }
+.fx-flip .layer { backface-visibility: hidden; }
+.fx-flip .layer.out { transform: rotateX(90deg); }
+.fx-pop .layer.out { transform: scale(.8); }
+.fx-cut .layer { transition: none; }
+#meta { position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u, 1px) * 8);
+  transition: top .5s cubic-bezier(.4, 0, .2, 1); pointer-events: none; }
+#bar { width: calc(var(--u, 1px) * 160); height: calc(var(--u, 1px) * 6); border-radius: 99px; background: rgba(255, 255, 255, .2); overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+#bar i { display: block; height: 100%; width: 0; background: #f9c933; }
+#dots { display: flex; gap: calc(var(--u, 1px) * 8); }
+#dots i { width: calc(var(--u, 1px) * 10); height: calc(var(--u, 1px) * 10); border-radius: 50%; background: rgba(255, 255, 255, .4); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); transition: background .3s; }
+#dots i.on { background: #f9c933; }
+#empty { position: absolute; inset: 0; display: none; place-items: center; color: #cbd5e1; font: 600 22px system-ui, sans-serif; text-align: center; }
+body.preview #empty.show { display: grid; }
+</style>
+</head>
+<body>
+<div id="all"><div id="meta"><div id="bar"><i></i></div><div id="dots"></div></div></div>
+<div id="empty">Set some overlays to Cycle and they take turns here.</div>
+<script src="/overlays/counter-engine.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const preview = q.get("preview") === "1";
+if (preview) document.body.classList.add("preview");
+const all = document.getElementById("all");
+const meta = document.getElementById("meta");
+const fitU = () => all.style.setProperty("--u", `${Math.min(1, innerWidth / 1400, innerHeight / 500)}px`);
+fitU();
+addEventListener("resize", fitU);
+
+// The numbers for each kind (as counter.html); everything else is the look.
+const VALUES = {
+  money: ["amount"], kd: ["kills", "deaths", "streak"], game: ["game"], message: ["idx", "need", "say", "seq", "cycle", "cycleAt"], winloss: ["wins", "losses", "streak"], timer: ["timer"],
+  goal: ["cur", "target"], challenge: ["count"], discord: ["members", "online"], ticker: ["type", "name", "recent"],
+};
+function split(kind, r) {
+  const look = { ...r, kind };
+  delete look.hidden;
+  delete look.now;
+  const values = {};
+  for (const k of VALUES[kind]) { values[k] = r[k]; delete look[k]; }
+  if (kind === "timer" && r.timer && r.now) values.timer = { ...r.timer, t0: r.timer.t0 + (Date.now() - r.now) };
+  if (kind === "message" && r.cycleAt && r.now) values.cycleAt = r.cycleAt + Math.round((Date.now() - r.now) / 1000) * 1000;
+  return [look, values];
+}
+// What counts as a change worth jumping to (not the clock lining up, not Discord's online count).
+const changeKey = (kind, r) => (kind === "discord" ? "" : JSON.stringify(VALUES[kind].map((k) => r[k])));
+
+const layers = new Map(); // kind -> { el, fx, key }
+let cfg = { sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true };
+let order = []; // kinds on now, in turn order
+let cur = 0;
+let t0 = performance.now();
+
+function layerFor(kind) {
+  let L = layers.get(kind);
+  if (L) return L;
+  const el = document.createElement("div");
+  el.className = "layer out";
+  const root = document.createElement("div");
+  root.style.cssText = "position:absolute;inset:0";
+  el.appendChild(root);
+  all.insertBefore(el, meta);
+  L = { el, root, fx: CounterFX.mount(root), key: null };
+  layers.set(kind, L);
+  return L;
+}
+
+function shuffled(a) {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+}
+
+function show(i) {
+  if (!order.length) return;
+  cur = ((i % order.length) + order.length) % order.length;
+  for (const [kind, L] of layers) L.el.classList.toggle("out", kind !== order[cur]);
+  t0 = performance.now();
+  drawDots();
+}
+function drawDots() {
+  const d = document.getElementById("dots");
+  d.style.display = cfg.dots && order.length > 1 ? "flex" : "none";
+  document.getElementById("bar").style.display = cfg.bar && order.length > 1 ? "block" : "none";
+  if (d.children.length !== order.length) d.innerHTML = order.map(() => "<i></i>").join("");
+  [...d.children].forEach((x, j) => x.classList.toggle("on", j === cur));
+}
+function next() {
+  if (cur + 1 >= order.length && cfg.shuffle && order.length > 2) {
+    const last = order[cur];
+    do order = shuffled(order); while (order[0] === last);
+    show(0);
+  } else show(cur + 1);
+}
+
+function apply(r) {
+  all.style.opacity = r.hidden && !preview ? "0" : "1";
+  cfg = r;
+  all.className = `fx-${r.fx}`;
+  const items = (r.items || []).filter((it) => !it.state.hidden && VALUES[it.kind]);
+  const want = items.map((it) => it.kind);
+  // Gone from the cycle: take its layer away.
+  for (const [kind, L] of layers) if (!want.includes(kind)) { L.el.remove(); layers.delete(kind); }
+  // Keep the turn order unless the list itself changed.
+  const showing = order[cur];
+  const same = want.length === order.length && want.every((k) => order.includes(k));
+  if (!same) order = r.shuffle ? shuffled(want) : want;
+  else if (!r.shuffle) order = want;
+  let jumpTo = -1;
+  for (const it of items) {
+    const fresh = !layers.has(it.kind);
+    const L = layerFor(it.kind);
+    const key = changeKey(it.kind, it.state);
+    if (!fresh && r.jump && key && L.key !== null && key !== L.key && it.kind !== showing) jumpTo = order.indexOf(it.kind);
+    L.key = key;
+    L.fx.set(...split(it.kind, it.state));
+    if (fresh) L.fx.start();
+  }
+  document.getElementById("empty").classList.toggle("show", !order.length);
+  const i = order.indexOf(showing);
+  if (jumpTo >= 0) show(jumpTo);
+  else if (i >= 0) { cur = i; for (const [kind, L] of layers) L.el.classList.toggle("out", kind !== order[cur]); drawDots(); }
+  else show(0);
+}
+
+// The dots and bar sit just under the box showing now; the time bar fills up.
+function tick() {
+  const now = performance.now();
+  const L = layers.get(order[cur]);
+  const box = L && L.root.querySelector(".cfx-box");
+  if (box) {
+    const rc = box.getBoundingClientRect();
+    if (rc.height) {
+      meta.style.top = `${rc.bottom + 10 * (parseFloat(all.style.getPropertyValue("--u")) || 1)}px`;
+      meta.style.left = `${rc.left + rc.width / 2}px`;
+    }
+  }
+  if (order.length > 1) {
+    const p = (now - t0) / (Math.max(3, Number(cfg.sec) || 10) * 1000);
+    document.querySelector("#bar i").style.width = `${Math.min(100, p * 100)}%`;
+    if (p >= 1) next();
+  }
+}
+
+(async () => {
+  await document.fonts.ready.catch(() => null);
+  if (!(q.get("g") && q.get("api"))) return;
+  const url = `${q.get("api")}/public/overlay-cycle/${q.get("g")}`;
+  const load = () => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => r && apply(r)).catch(() => null);
+  await load();
+  setInterval(tick, 50);
+  setInterval(load, 1000);
+})();
+</script>
+</body>
+</html>

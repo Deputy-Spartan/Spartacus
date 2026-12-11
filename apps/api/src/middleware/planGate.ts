@@ -19,12 +19,12 @@ function featureOf(area: string, kind?: string): string {
   if (area === "socials-overlay") return "o:socials";
   if (area === "overlay") return `o:${kind}`;
   if (area === "tool") return `t:${kind}`;
-  if (area === "overlay-visibility") return "o:*";
+  if (area === "overlay-visibility" || area === "overlay-cycle") return "o:*";
   return "cc"; // chat-commands, chat-command, chat-sound
 }
 
-const PUBLIC = /^\/public\/(money-counter|kd-counter|socials-overlay)\/(\d{15,20})$|^\/public\/(overlay|tool)\/([\w-]+)\/(\d{15,20})$|^\/public\/(chat-command|chat-sound)\/(\d{15,20})\//;
-const GUILD = /^\/guilds\/(\d{15,20})\/(money-counter|kd-counter|overlay|tool|overlay-visibility|chat-commands|socials-overlay)(?:\/([\w-]+))?(?:\/|$)/;
+const PUBLIC = /^\/public\/(money-counter|kd-counter|socials-overlay|overlay-cycle)\/(\d{15,20})$|^\/public\/(overlay|tool)\/([\w-]+)\/(\d{15,20})$|^\/public\/(chat-command|chat-sound)\/(\d{15,20})\//;
+const GUILD = /^\/guilds\/(\d{15,20})\/(money-counter|kd-counter|overlay|tool|overlay-visibility|overlay-cycle|chat-commands|socials-overlay)(?:\/([\w-]+))?(?:\/|$)/;
 
 export function lockedMessage(tier: PlanTier, name?: string) {
   return name ? `This needs ${name} or ${TIER_INFO[tier].name}. Unlock it from the Plans page.` : `This needs ${TIER_INFO[tier].name}. Unlock it from the Plans page.`;

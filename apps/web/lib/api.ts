@@ -1,4 +1,4 @@
-import type { ChatCommandsConfig, ChatCommandsState, RsvpOption, TempGameChoice, TextOverrides } from "@spartacus/shared";
+import type { ChatCommandsConfig, ChatCommandsState, CycleMode, OverlayCycle, RsvpOption, TempGameChoice, TextOverrides } from "@spartacus/shared";
 import type { EmbedExtra } from "./embedExtra";
 import { cacheable, cachedGet, clearApiCache, forgetArea } from "./apiCache";
 
@@ -3216,6 +3216,10 @@ export const api = {
   getOverlayVisibility: (guildId: string) => request<Record<string, boolean>>(`/guilds/${guildId}/overlay-visibility`),
   setOverlayShown: (guildId: string, id: string, on: boolean) =>
     request<Record<string, boolean>>(`/guilds/${guildId}/overlay-visibility`, { method: "POST", body: JSON.stringify({ id, on }) }),
+  getOverlayCycle: (guildId: string) => request<OverlayCycle>(`/guilds/${guildId}/overlay-cycle`),
+  saveOverlayCycle: (guildId: string, input: OverlayCycle) => request<OverlayCycle>(`/guilds/${guildId}/overlay-cycle`, { method: "PUT", body: JSON.stringify(input) }),
+  setCycleMode: (guildId: string, id: string, mode: CycleMode) =>
+    request<{ cycle: OverlayCycle; visibility: Record<string, boolean> }>(`/guilds/${guildId}/overlay-cycle/mode`, { method: "POST", body: JSON.stringify({ id, mode }) }),
   getChatCommands: (guildId: string) => request<ChatCommandsData>(`/guilds/${guildId}/chat-commands`),
   saveChatCommands: (guildId: string, config: Omit<ChatCommandsData["config"], "runKey">) => request<{ config: ChatCommandsData["config"] }>(`/guilds/${guildId}/chat-commands`, { method: "PUT", body: JSON.stringify(config) }),
   saveChatCommandsState: (guildId: string, state: ChatCommandsData["state"]) => request<{ state: ChatCommandsData["state"] }>(`/guilds/${guildId}/chat-commands/state`, { method: "PUT", body: JSON.stringify(state) }),

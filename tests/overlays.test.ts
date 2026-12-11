@@ -63,3 +63,28 @@ test("canvas size is kept, and kept within limits", () => {
   assert.deepEqual([tool.canvasW, tool.canvasH], [1280, 720]);
   assert.deepEqual([cleanToolSettings("chat", {}).canvasW, cleanToolSettings("chat", {}).canvasH], [1920, 1080]);
 });
+
+// ---- Overlay cycle ----
+import { cleanCycle, cycleMode, withMode, CYCLE_DEFAULTS } from "../packages/shared";
+
+test("overlay cycle: cleans the list, seconds and effect", () => {
+  const c = cleanCycle({ list: ["kd", "money", "kd", "chat", 5, "message"], sec: 1, fx: "spin", dots: false });
+  assert.deepEqual(c.list, ["kd", "money", "message"]);
+  assert.equal(c.sec, 3);
+  assert.equal(c.fx, "fade");
+  assert.equal(c.dots, false);
+  assert.equal(c.jump, true);
+  assert.equal(cleanCycle({ sec: 9999 }).sec, 120);
+  assert.deepEqual(cleanCycle(null), CYCLE_DEFAULTS);
+});
+
+test("overlay cycle: Off / Always / Cycle", () => {
+  let c = cleanCycle({ list: ["kd"] });
+  assert.equal(cycleMode(c, true, "kd"), "cycle");
+  assert.equal(cycleMode(c, true, "money"), "always");
+  assert.equal(cycleMode(c, false, "money"), "off");
+  c = withMode(c, "money", "cycle");
+  assert.deepEqual(c.list, ["kd", "money"]);
+  c = withMode(c, "kd", "off");
+  assert.deepEqual(c.list, ["money"]);
+});

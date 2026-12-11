@@ -12,6 +12,7 @@ export const OVERLAYS: Array<{ href: string; label: string; icon: string; line: 
   { href: "/overlays/money", label: "Money Counter", icon: "💰", line: "A TOTAL MONEY box you change with a Stream Deck button.", section: "counters" },
   { href: "/overlays/kd", label: "K/D Counter", icon: "🎯", line: "Kills, deaths and K/D, with kill streak banners.", section: "counters" },
   ...OVERLAY_KINDS.map((k) => ({ href: `/overlays/${k}`, label: OVERLAY_INFO[k].title, icon: OVERLAY_INFO[k].icon, line: OVERLAY_INFO[k].line, section: "counters" as const })),
+  { href: "/overlays/cycle", label: "Overlay cycle", icon: "🔄", line: "Your counters and boxes take turns in one spot. Set each one to Off, Always or Cycle.", section: "counters" },
   ...TOOL_KINDS.map((k) => ({ href: `/overlays/${k}`, label: TOOLS[k].title, icon: TOOLS[k].icon, line: TOOLS[k].line, section: TOOLS[k].section })),
 ];
 export const OVERLAY_SECTIONS: Array<[string, string, "counters" | "extras" | "tools"]> = [

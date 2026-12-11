@@ -30,6 +30,7 @@ export * from "./kdCounter";
 export * from "./overlays";
 export * from "./tools";
 export * from "./overlayVisibility";
+export * from "./overlayCycle";
 export * from "./chatCommands";
 export * from "./plans";
 

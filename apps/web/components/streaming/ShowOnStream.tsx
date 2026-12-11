@@ -12,6 +12,12 @@ let shared: Vis | null = null;
 const listeners = new Set<(v: Vis) => void>();
 let loading: Promise<unknown> | null = null;
 
+// Another change (the Overlay cycle's Off / Always / Cycle) sent back the new switches.
+export function pushVisibility(v: Vis) {
+  shared = v;
+  listeners.forEach((f) => f(v));
+}
+
 export function useOverlayVisibility(guildId: string) {
   const [vis, setVis] = useState<Vis | null>(shared);
   useEffect(() => {

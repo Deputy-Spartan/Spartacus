@@ -12,6 +12,7 @@ export const ALL_OVERLAYS: Array<[string, string]> = [
   ["money", "💰 Money Counter"],
   ["kd", "🎯 K/D Counter"],
   ...OVERLAY_KINDS.map((k) => [k, `${OVERLAYS[k].icon} ${OVERLAYS[k].title}`] as [string, string]),
+  ["cycle", "🔄 Overlay cycle"],
   ...TOOL_KINDS.map((k) => [k, `${TOOLS[k].icon} ${TOOLS[k].title}`] as [string, string]),
 ];
 export const isOverlayId = (id: unknown): id is string => ALL_OVERLAYS.some(([k]) => k === id);

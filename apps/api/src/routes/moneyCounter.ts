@@ -3,6 +3,7 @@ import { oneAtATime, prisma } from "@spartacus/db";
 import {
   KD_STATE_KEY,
   MONEY_STATE_KEY,
+  isCycleKind,
   applyOverlayAction,
   changeKd,
   cleanKd,
@@ -12,10 +13,13 @@ import {
   isOverlayKind,
   mergeOverlayLook,
   overlayStateKey,
+  type CycleKind,
+  type CycleMode,
   type OverlayKind,
 } from "@spartacus/shared";
 import { getBotClient } from "../lib/botClient";
-import { isHidden } from "../lib/overlayVisibility";
+import { loadVisibility, setShown } from "../lib/overlayVisibility";
+import { hiddenOnOwn, loadCycle, saveCycle } from "../lib/overlayCycle";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 
@@ -69,7 +73,7 @@ router.post("/guilds/:guildId/money-counter/amount", requireAuth, requireGuildPe
 
 router.get("/public/money-counter/:guildId", async (req, res) => {
   if (!validGuild(req.params.guildId)) return res.status(404).json({ error: "Not found" });
-  res.set("Cache-Control", "no-store").json({ ...(await loadMoney(req.params.guildId)), hidden: await isHidden(req.params.guildId, "money") });
+  res.set("Cache-Control", "no-store").json({ ...(await loadMoney(req.params.guildId)), hidden: await hiddenOnOwn(req.params.guildId, "money") });
 });
 
 // ---- Kills & deaths ----
@@ -104,7 +108,7 @@ router.post("/guilds/:guildId/kd-counter/change", requireAuth, requireGuildPermi
 
 router.get("/public/kd-counter/:guildId", async (req, res) => {
   if (!validGuild(req.params.guildId)) return res.status(404).json({ error: "Not found" });
-  res.set("Cache-Control", "no-store").json({ ...(await loadKd(req.params.guildId)), hidden: await isHidden(req.params.guildId, "kd") });
+  res.set("Cache-Control", "no-store").json({ ...(await loadKd(req.params.guildId)), hidden: await hiddenOnOwn(req.params.guildId, "kd") });
 });
 
 // ---- Game, Win/Loss, Timer, Goal, Challenge, Discord box, Latest follower ----
@@ -157,17 +161,72 @@ async function socialsInvite(guildId: string) {
 
 // Public: OBS reads this every second. `now` lets the overlay line its clock
 // up with the server's, so the timer is right even if the PC clock is off.
+async function publicOverlay(guildId: string, kind: OverlayKind): Promise<Record<string, unknown>> {
+  const st: Record<string, unknown> = { ...(await loadOverlay(guildId, kind)), now: Date.now() };
+  if (kind === "discord") {
+    const c = await discordCounts(guildId);
+    st.members = c.members;
+    st.online = c.online;
+    if (!st.invite) st.invite = (await socialsInvite(guildId)) || "discord.gg/yourcode";
+  }
+  return st;
+}
+
 router.get("/public/overlay/:kind/:guildId", async (req, res) => {
   const kind = req.params.kind;
   if (!isOverlayKind(kind) || !validGuild(req.params.guildId)) return res.status(404).json({ error: "Not found" });
-  const st: Record<string, unknown> = { ...(await loadOverlay(req.params.guildId, kind)), now: Date.now(), hidden: await isHidden(req.params.guildId, kind) };
-  if (kind === "discord") {
-    const c = await discordCounts(req.params.guildId);
-    st.members = c.members;
-    st.online = c.online;
-    if (!st.invite) st.invite = (await socialsInvite(req.params.guildId)) || "discord.gg/yourcode";
-  }
-  res.set("Cache-Control", "no-store").json(st);
+  res.set("Cache-Control", "no-store").json({ ...(await publicOverlay(req.params.guildId, kind)), hidden: await hiddenOnOwn(req.params.guildId, kind) });
+});
+
+// ---- Overlay cycle: counters and boxes taking turns in one spot ----
+router.get("/guilds/:guildId/overlay-cycle", requireAuth, requireGuildPermission, async (req, res) => {
+  res.json(await loadCycle(req.params.guildId));
+});
+
+// How it cycles, and the order. Which ones cycle is set with /mode.
+router.put("/guilds/:guildId/overlay-cycle", requireAuth, requireGuildPermission, async (req, res) => {
+  const g = req.params.guildId;
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  res.json(
+    await oneAtATime(`${g}:overlay-cycle`, async () => {
+      const cur = await loadCycle(g);
+      // A new order may only rearrange the ones already cycling.
+      const order = Array.isArray(b.list) ? b.list.filter((k): k is CycleKind => isCycleKind(k) && cur.list.includes(k)) : [];
+      const list = [...order, ...cur.list.filter((k) => !order.includes(k))];
+      return saveCycle(g, { ...cur, ...b, list } as typeof cur);
+    }),
+  );
+});
+
+// { id, mode: "off" | "always" | "cycle" }. Off and Always are the show-on-stream switch.
+router.post("/guilds/:guildId/overlay-cycle/mode", requireAuth, requireGuildPermission, async (req, res) => {
+  const { id, mode } = (req.body ?? {}) as { id?: unknown; mode?: unknown };
+  if (!isCycleKind(id)) return res.status(400).json({ error: "That overlay can't cycle." });
+  if (mode !== "off" && mode !== "always" && mode !== "cycle") return res.status(400).json({ error: "Pick Off, Always or Cycle." });
+  const g = req.params.guildId;
+  const cycle = await oneAtATime(`${g}:overlay-cycle`, async () => {
+    const cur = await loadCycle(g);
+    const list = cur.list.filter((k) => k !== id);
+    if ((mode as CycleMode) === "cycle") list.push(id);
+    return saveCycle(g, { ...cur, list });
+  });
+  const visibility = await setShown(g, id, mode !== "off");
+  res.json({ cycle, visibility });
+});
+
+// Public: the cycle source in OBS reads this every second. Every cycling
+// overlay comes with its look and numbers, the same as its own feed.
+router.get("/public/overlay-cycle/:guildId", async (req, res) => {
+  const g = req.params.guildId;
+  if (!validGuild(g)) return res.status(404).json({ error: "Not found" });
+  const [cycle, vis] = await Promise.all([loadCycle(g), loadVisibility(g)]);
+  const items = await Promise.all(
+    cycle.list.map(async (kind) => ({
+      kind,
+      state: { ...(kind === "money" ? await loadMoney(g) : kind === "kd" ? await loadKd(g) : await publicOverlay(g, kind)), hidden: vis[kind] === false },
+    })),
+  );
+  res.set("Cache-Control", "no-store").json({ ...cycle, items, hidden: vis.cycle === false, now: Date.now() });
 });
 
 export default router;

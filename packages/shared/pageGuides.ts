@@ -502,6 +502,22 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "The background is see-through on stream. The checkered pattern only shows in the preview.",
     ],
   },
+  "/overlays/cycle": {
+    title: "Overlay cycle",
+    purpose: "Your counters and boxes take turns in one spot on stream, like K/D, then Total money, then Looking for group.",
+    steps: [
+      "Copy the OBS link. In OBS add a Browser source, untick Local file, paste the link, and set Width 1400 and Height 500. Drag it where you want the spot.",
+      "Set each overlay to Off (hidden), Always (stays on stream in its own OBS source) or Cycle (takes turns here).",
+      "Put the cycling ones in order with the arrows, pick the time on each and the change effect.",
+      "Turn on Dots, Time bar, Random order or Show changes right away if you want them.",
+    ],
+    members: ["Viewers see one box at a time in that spot, changing every few seconds."],
+    tips: [
+      "Keep your other overlay sources in OBS. An overlay set to Cycle hides from its own source by itself, so it never shows twice.",
+      "Each overlay keeps the look and size you gave it on its own page.",
+      "The switch at the top (or a Stream Deck Show / Hide key) hides the whole cycle.",
+    ],
+  },
   "/overlays": {
     title: "Overlays",
     purpose: "Everything you put on stream with OBS, in one place: your socials, a money counter and a kill/death counter.",

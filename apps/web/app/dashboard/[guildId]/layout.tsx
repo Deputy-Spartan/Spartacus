@@ -2,7 +2,13 @@
 
 import { DashboardTextProvider, WhenTextsReady } from "../../../components/ui/EditableText";
 import { rememberLastUser } from "../../../lib/lastUser";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { readAccess, rememberAccess } from "../../../lib/dashboardAccess";
+import { DashboardSkeleton } from "../../../components/nav/DashboardSkeleton";
+import { NavProgress } from "../../../components/nav/NavProgress";
+
+// Runs before the first paint in the browser (a plain effect on the server).
+const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { useRouter } from "next/navigation";
 import { Sidebar } from "../../../components/nav/Sidebar";
 import { TopHeader } from "../../../components/nav/TopHeader";
@@ -47,15 +53,30 @@ export default function DashboardLayout({
     refreshSessionIfOld();
   }, []);
 
+  // This browser already knows you can open this server: show the dashboard
+  // frame straight away (before the first paint) while the server is asked
+  // again in the background, so the sidebar and tabs never vanish behind a
+  // full loading screen. A "no" from the server still sends you away.
+  const remembered = useRef(false);
+  useBrowserLayoutEffect(() => {
+    const saved = readAccess(params.guildId);
+    remembered.current = !!saved;
+    if (saved) {
+      setGuilds(saved.guilds);
+      setIsOwner(saved.isOwner);
+      setAccess("allowed");
+    }
+  }, [params.guildId]);
+
   useEffect(() => {
     // An expired login already sends you to the sign-in page (lib/api.ts).
     // Anything else (the API down, no internet) shows Try again instead of
-    // logging you out.
+    // logging you out, unless the dashboard is already showing.
     const failed = (err: unknown) => {
       if (err instanceof Error && err.message === "Session expired") return;
-      setAccess("error");
+      if (!remembered.current) setAccess("error");
     };
-    setAccess("checking");
+    if (!remembered.current) setAccess("checking");
     api
       .getAccessStatus()
       .then((status) => {
@@ -63,7 +84,8 @@ export default function DashboardLayout({
           router.push("/access-required");
           return;
         }
-        setIsOwner(status.status === "owner");
+        const owner = status.status === "owner";
+        setIsOwner(owner);
 
         api
           .getGuilds()
@@ -74,6 +96,7 @@ export default function DashboardLayout({
               setAccess("denied");
               router.push("/dashboard");
             } else {
+              rememberAccess(owner, rows);
               setAccess("allowed");
               rememberLastGuild(params.guildId);
               preloadGuild(params.guildId);
@@ -106,9 +129,9 @@ export default function DashboardLayout({
     );
   }
 
-  if (access !== "allowed") {
-    return <SpartacusLoader label={access === "checking" ? "Opening your dashboard" : "Taking you to your servers"} />;
-  }
+  // First time on this browser: the dashboard's frame in placeholder shapes.
+  if (access === "checking") return <DashboardSkeleton />;
+  if (access !== "allowed") return <SpartacusLoader label="Taking you to your servers" />;
 
   return (
     <UserPrefsProvider>
@@ -117,6 +140,7 @@ export default function DashboardLayout({
     <WhenTextsReady>
     <ConfirmProvider>
       <div className="sp-shell min-h-screen bg-base-950">
+        <NavProgress />
         <CommandPalette guildId={params.guildId} />
         <Sidebar guildId={params.guildId} open={sidebarOpen} onClose={() => setSidebarOpen(false)} isOwner={isOwner} />
         <div className={`transition-[margin] duration-200 ${sidebarOpen ? "md:ml-60" : "md:ml-0"}`}>

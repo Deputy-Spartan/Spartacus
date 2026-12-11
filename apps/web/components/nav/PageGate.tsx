@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { beginNavigation, onFresherData, pendingLoads, whenIdle } from "../../lib/apiCache";
+import { setPageLoading } from "../../lib/pageLoading";
 
 const SHIMMER_AFTER = 150; // only show the shimmer if loading takes a moment
 const GIVE_UP_AFTER = 5000; // show the page anyway if something never answers
@@ -69,6 +70,10 @@ export function PageGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     reloadedPath.current = null;
   }, [pathname]);
+
+  // The thin bar across the top runs while the page loads.
+  useEffect(() => setPageLoading(!ready), [ready]);
+  useEffect(() => () => setPageLoading(false), []);
 
   const touch = () => {
     touched.current = true;

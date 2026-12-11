@@ -1,6 +1,7 @@
 import type { ChatCommandsConfig, ChatCommandsState, CycleMode, OverlayCycle, RsvpOption, TempGameChoice, TextOverrides } from "@spartacus/shared";
 import type { EmbedExtra } from "./embedExtra";
 import { cacheable, cachedGet, clearApiCache, forgetArea } from "./apiCache";
+import { forgetAccess } from "./dashboardAccess";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const TOKEN_KEY = "spartacus_token";
@@ -12,11 +13,13 @@ export function getToken(): string | null {
 
 export function setToken(token: string) {
   clearApiCache();
+  forgetAccess();
   localStorage.setItem(TOKEN_KEY, token);
 }
 
 export function clearToken() {
   clearApiCache();
+  forgetAccess();
   localStorage.removeItem(TOKEN_KEY);
 }
 

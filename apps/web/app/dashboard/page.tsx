@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, buildBotInviteUrl, refreshSessionIfOld } from "../../lib/api";
 import { readLastGuild } from "../../lib/lastGuild";
+import { readRememberedGuilds } from "../../lib/dashboardAccess";
 import { SpartacusLoader } from "../../components/ui/SpartacusLoader";
 
 type Guild = { id: string; name: string; icon: string | null; botInstalled: boolean; members?: number | null };
@@ -44,6 +45,10 @@ export default function GuildPickerPage() {
   useEffect(() => {
     const last = readLastGuild();
     setLastId(last);
+    // Show the servers this browser remembers straight away; the list from
+    // the server replaces it a moment later.
+    const remembered = readRememberedGuilds();
+    if (remembered) setGuilds((g) => g ?? remembered);
     const auto = new URLSearchParams(window.location.search).get("auto") === "1";
     refreshSessionIfOld();
     load().then((rows) => {

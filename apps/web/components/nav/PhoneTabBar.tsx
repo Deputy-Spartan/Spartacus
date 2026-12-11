@@ -7,6 +7,7 @@ import { NAV_SECTIONS, OWNER_NAV_SECTION } from "@spartacus/shared";
 import { Icon, AppIcon } from "../ui/AppIcon";
 import { usePinnedModules } from "../../lib/usePinnedModules";
 import { useNavLayout } from "../../lib/navLayout";
+import { pressNav } from "../../lib/pendingNav";
 
 const ALL_ITEMS = [...NAV_SECTIONS, OWNER_NAV_SECTION].flatMap((s) => s.items).filter((i) => i.href);
 
@@ -64,6 +65,7 @@ export function PhoneTabBar({ guildId }: { guildId: string }) {
               <Link
                 key={item.href}
                 href={`${base}${item.href}`}
+                onClick={(e) => pressNav(e, `${base}${item.href}`)}
                 ref={active ? activeRef : undefined}
                 aria-current={active ? "page" : undefined}
                 className={`shrink-0 flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
@@ -87,11 +89,11 @@ export function PhoneTabBar({ guildId }: { guildId: string }) {
         </div>
       )}
       <div className="grid grid-cols-4 px-2 pt-1.5">
-        <Link href={base} className={tab(onHome)} aria-current={onHome ? "page" : undefined}>
+        <Link href={base} onClick={(e) => pressNav(e, base)} className={tab(onHome)} aria-current={onHome ? "page" : undefined}>
           <Icon name="layout-dashboard" size={21} />
           Home
         </Link>
-        <Link href={`${base}/modules`} className={tab(!onHome && !onAccount)}>
+        <Link href={`${base}/modules`} onClick={(e) => pressNav(e, `${base}/modules`)} className={tab(!onHome && !onAccount)}>
           <Icon name="layout-grid" size={21} />
           Modules
         </Link>

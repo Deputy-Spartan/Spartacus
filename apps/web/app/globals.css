@@ -803,5 +803,11 @@ html[data-density="compact"] { font-size: 14px; }
 /* Loading placeholders: a soft light slides across instead of blinking. */
 .sp-skel { background: linear-gradient(90deg, rgba(255,255,255,.04) 0%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.04) 100%); background-size: 200% 100%; animation: sp-skel 1.4s linear infinite; }
 @keyframes sp-skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+/* The thin bar across the top while a page opens (components/nav/NavProgress). */
+.sp-navbar { position: fixed; top: 0; left: 0; height: 2px; width: 85%; z-index: 60; pointer-events: none; background: rgb(var(--accent-rgb, 123 153 188)); box-shadow: 0 0 8px rgb(var(--accent-rgb, 123 153 188) / .6); transform-origin: left; animation: sp-navbar 2.4s cubic-bezier(.2,.7,.3,1) forwards; }
+.sp-navbar.is-done { width: 100%; animation: none; opacity: 0; transition: opacity .3s .1s; }
+@keyframes sp-navbar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+html[data-motion="reduce"] .sp-navbar { animation: none; }
+@media (prefers-reduced-motion: reduce) { .sp-navbar { animation: none; } }
 html[data-motion="reduce"] .sp-mark, html[data-motion="reduce"] .sp-mark *, html[data-motion="reduce"] .sp-mark-bar::after, html[data-motion="reduce"] .sp-skel { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .sp-mark, .sp-mark *, .sp-mark-bar::after, .sp-skel { animation: none !important; } }

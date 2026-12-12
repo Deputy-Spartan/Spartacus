@@ -167,3 +167,24 @@ export function findServers<T extends { id: number; name: string }>(list: T[], t
   const has = list.filter((s) => !s.name.toLowerCase().startsWith(q) && s.name.toLowerCase().includes(q));
   return [...starts, ...has].slice(0, max);
 }
+
+// ---- Next wipe and our next server ----
+
+export const DAY_MS = 24 * 3600_000;
+
+// The server that wipes next (the oldest: each closes about a week after it
+// opens), when the clan server closes, and the first scheduled opening at or
+// after that: the new server to move to. Openings are daily, so it steps a
+// day at a time from MetaForge's next scheduled opening.
+export function nextMove<T extends { id: number; name: string; startTs: number }>(list: T[], clan: { id: number; name: string } | null, nextScheduledTs: number | null | undefined, now: number) {
+  const up = list.filter((s) => s.startTs > 0);
+  const nextWipe = up.reduce<T | null>((a, s) => (!a || s.startTs < a.startTs ? s : a), null);
+  const mine = clan ? (up.find((s) => s.id === clan.id) ?? up.find((s) => s.name === clan.name) ?? null) : null;
+  const closes = mine ? mine.startTs + SERVER_LIFE_MS : null;
+  let opens: number | null = null;
+  if (closes != null && nextScheduledTs && nextScheduledTs > 0) {
+    const from = Math.max(closes, now);
+    opens = nextScheduledTs >= from ? nextScheduledTs : nextScheduledTs + Math.ceil((from - nextScheduledTs) / DAY_MS) * DAY_MS;
+  }
+  return { nextWipe, nextWipeAt: nextWipe ? nextWipe.startTs + SERVER_LIFE_MS : null, clan: mine, closes, opens, clanIsNext: !!mine && mine.id === nextWipe?.id };
+}

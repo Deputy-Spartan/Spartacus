@@ -124,27 +124,6 @@ function clanLine(data: RobRunServers, clan: ClanServer | null, region: RobRunRe
   return `⭐ **Clan server: ${clan.name}** · 🔴 closed or gone`;
 }
 
-// ⏳ Next wipe: the server that closes soonest, when the clan server closes,
-// and the first daily opening after that (where the clan moves next).
-const DAY_MS = 24 * 3600_000;
-function wipeField(data: RobRunServers, clanSrv: RobRunServer | null, region: RobRunRegion, now: number): APIEmbedField[] {
-  const oldest = [...data.servers].sort((a, b) => a.startTs - b.startTs)[0];
-  const closeAt = (s: RobRunServer) => s.startTs + SERVER_LIFE_MS;
-  const when = (ms: number) => (ms > now ? `about ${t(ms)}` : "any time now");
-  const lines: string[] = [];
-  if (oldest) lines.push(`🔴 **Next to wipe:** ${oldest.name} · #${oldest.id} · closes ${when(closeAt(oldest))}`);
-  if (clanSrv) {
-    const close = closeAt(clanSrv);
-    lines.push(`⭐ **Our server:** ${clanSrv.name} · up ${duration(now - clanSrv.startTs)} · closes ${close > now ? `about ${t(close, "f")} (${t(close)})` : "any time now"}`);
-    const next = data.regions.find((r) => r.id === region)?.nextScheduledTs ?? null;
-    if (next) {
-      const open = next >= close ? next : next + Math.ceil((close - next) / DAY_MS) * DAY_MS;
-      lines.push(`🆕 **Our next server:** new ones open ${t(open, "f")} (${t(open)}), the first opening after ours closes`);
-    }
-  }
-  return field("⏳ Next wipe", lines.join("\n"));
-}
-
 function serverHead(data: RobRunServers, players: number | null, region: RobRunRegion) {
   const reg = data.regions.find((r) => r.id === region);
   const next = reg?.nextScheduledTs ?? null;
@@ -168,17 +147,15 @@ export async function boardMessage(region: RobRunRegion, clan: ClanServer | null
   const room = pickServers(data.servers, "0", "all").slice(0, 12);
   const { fields, top } = serverHead(data, players, region);
   const clanText = clanLine(data, clan, region, now);
-  const clanSrv = clan && clan.region === region ? data.servers.find((x) => x.id === clan.id) ?? data.servers.find((x) => x.name === clan.name) ?? null : null;
-  const wipe = wipeField(data, clanSrv, region, now);
   const embed = new EmbedBuilder()
     .setColor(data.maintenance?.active ? 0xe0a21b : 0x3ba55d)
     .setTitle(`🖥️ ROB RUN servers · ${regionName(region)}`)
     .setDescription([...top, clanText, "", `**🟩 Servers with room** (${pickServers(data.servers, "0", "all").length})`, ...room.map((s) => serverLine(s, clan?.id ?? null, now)), "", "Pick **Servers** on the panel to see them all."].filter((x, i, a) => x !== "" || (a[i - 1] ?? "") !== "").join("\n").slice(0, 4000))
-    .addFields(...fields, ...wipe)
+    .addFields(fields)
     .setFooter({ text: `${ROB_RUN_CREDIT} · updates every 10 minutes` })
     .setTimestamp(new Date());
   // The hash leaves out the time, so the board is only edited when something changed.
-  const hash = createHash("sha1").update(JSON.stringify([data.maintenance, data.servers.length, room.map((x) => [x.id, x.occupancy]), clanText.replace(/up [^·]+/, ""), players, wipe.map((f) => f.value.replace(/up [^·]+/g, ""))])).digest("hex");
+  const hash = createHash("sha1").update(JSON.stringify([data.maintenance, data.servers.length, room.map((x) => [x.id, x.occupancy]), clanText.replace(/up [^·]+/, ""), players])).digest("hex");
   return { body: { embeds: [embed], components: [creditRow("Servers on MetaForge")] }, hash };
 }
 
@@ -247,7 +224,7 @@ export async function clanCard(guildId: string) {
   const data = await robRunServers(c.region);
   const now = Date.now();
   const srv = data.servers.find((x) => x.id === c.id) ?? data.servers.find((x) => x.name === c.name);
-  if (srv) return { content: "", embeds: [serverEmbed(srv, c.region, "⭐ Clan server: ", now).addFields(...wipeField(data, srv, c.region, now))], components: [back] };
+  if (srv) return { content: "", embeds: [serverEmbed(srv, c.region, "⭐ Clan server: ", now)], components: [back] };
   const gone = data.closed.find((x) => x.id === c.id) ?? data.closed.find((x) => x.name === c.name);
   const embed = closedEmbed(c.name, c.id, gone, "⭐ Clan server: ");
   embed.addFields(...field("Next", "Staff can pick the new clan server on the dashboard."));

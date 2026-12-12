@@ -1375,11 +1375,7 @@ export interface ApplicationPanelRow {
   savedEmbedId: string | null;
 }
 
-export interface ApplicationQuestion {
-  label: string;
-  style: "SHORT" | "PARAGRAPH";
-  required: boolean;
-}
+export type ApplicationQuestion = import("@spartacus/shared").AppQuestion;
 
 export interface ApplicationCustomResponse {
   label: string;
@@ -1400,6 +1396,9 @@ export interface ApplicationTypeRow {
   denyMessage: string | null;
   customResponses: ApplicationCustomResponse[];
   enabled: boolean;
+  flow: import("@spartacus/shared").AppFlow | null;
+  acceptRoleIds: string[];
+  removeRoleIds: string[];
 }
 
 export type ApplicationStatus = "PENDING" | "ACCEPTED" | "DENIED";

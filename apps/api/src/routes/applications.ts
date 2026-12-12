@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { prisma } from "@spartacus/db";
+import { Prisma, prisma } from "@spartacus/db";
+import { cleanAppFlow, cleanAppQuestions, cleanRoleIds } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { ownedByGuild } from "../middleware/ownedByGuild";
@@ -58,12 +59,15 @@ router.post("/guilds/:guildId/application-types", requireAuth, requireGuildPermi
       description,
       reviewChannelId,
       staffRoleIds: staffRoleIds ?? [],
-      questions: questions ?? [],
+      questions: cleanAppQuestions(questions) as unknown as Prisma.InputJsonValue,
       introMessage,
       submittedMessage,
       acceptMessage,
       denyMessage,
       customResponses: customResponses ?? [],
+      flow: cleanAppFlow(req.body.flow) as unknown as Prisma.InputJsonValue,
+      acceptRoleIds: cleanRoleIds(req.body.acceptRoleIds),
+      removeRoleIds: cleanRoleIds(req.body.removeRoleIds),
     },
   });
   res.status(201).json(row);
@@ -76,7 +80,6 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
     "description",
     "reviewChannelId",
     "staffRoleIds",
-    "questions",
     "introMessage",
     "submittedMessage",
     "acceptMessage",
@@ -86,6 +89,10 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
   ];
   const data: Record<string, unknown> = {};
   for (const f of fields) if (req.body[f] !== undefined) data[f] = req.body[f];
+  if (req.body.questions !== undefined) data.questions = cleanAppQuestions(req.body.questions);
+  if (req.body.flow !== undefined) data.flow = cleanAppFlow(req.body.flow);
+  if (req.body.acceptRoleIds !== undefined) data.acceptRoleIds = cleanRoleIds(req.body.acceptRoleIds);
+  if (req.body.removeRoleIds !== undefined) data.removeRoleIds = cleanRoleIds(req.body.removeRoleIds);
   const row = await prisma.applicationType.update({ where: { id: req.params.id }, data });
   res.json(row);
 });

@@ -1,14 +1,30 @@
 import {
   ActionRowBuilder,
+  BaseMessageOptions,
   ButtonInteraction,
   ButtonBuilder,
   ButtonStyle,
+  Client,
   EmbedBuilder,
   Events,
   Message,
   PermissionFlagsBits,
+  StringSelectMenuBuilder,
   StringSelectMenuInteraction,
+  User,
 } from "discord.js";
+import {
+  type AppFlow,
+  type AppQuestion,
+  appDefaultIntro,
+  appFillTokens,
+  appHowToAnswer,
+  appProgressBar,
+  cleanAppFlow,
+  cleanAppQuestions,
+  cleanRoleIds,
+  isChoiceKind,
+} from "@spartacus/shared";
 import { prisma } from "../../lib/prisma";
 import { replyBody } from "../../lib/replyEmbed";
 import { isModuleEnabled } from "../../lib/moduleGate";
@@ -16,20 +32,110 @@ import { isSendableChannel } from "../../lib/channels";
 
 export const name = Events.MessageCreate;
 
-interface ApplicationQuestion {
-  label: string;
-  style: "SHORT" | "PARAGRAPH";
-  required: boolean;
+type Answer = { label: string; answer: string };
+type TypeRow = NonNullable<Awaited<ReturnType<typeof prisma.applicationType.findUnique>>>;
+
+// The draft sits at -1 while the opening message waits for its Start button.
+const WAITING_FOR_START = -1;
+
+const questionsOf = (type: { questions: unknown }): AppQuestion[] => cleanAppQuestions(type.questions);
+const flowOf = (type: { flow?: unknown }): AppFlow => cleanAppFlow(type.flow);
+const hexToInt = (hex: string) => parseInt(hex.slice(1), 16);
+const answersOf = (draft: { answers: unknown }): Answer[] => (Array.isArray(draft.answers) ? (draft.answers as Answer[]) : []);
+
+const BUTTON_STYLE = {
+  primary: ButtonStyle.Primary,
+  secondary: ButtonStyle.Secondary,
+  success: ButtonStyle.Success,
+  danger: ButtonStyle.Danger,
+} as const;
+
+// Each question goes out as its own embed: the question as the title, the
+// help line under it, how to answer, and a progress bar in the footer.
+// Button and drop-down questions carry their choices underneath.
+function questionMessage(type: TypeRow, questions: AppQuestion[], index: number): BaseMessageOptions {
+  const flow = flowOf(type);
+  const q = questions[index];
+  const total = questions.length;
+  const embed = new EmbedBuilder().setColor(hexToInt(flow.questionColor)).setTitle(q.label.slice(0, 256));
+  if (flow.showNumber) {
+    // A custom server emoji would show as raw text in the author line.
+    const emoji = type.emoji && !type.emoji.includes("<") ? `${type.emoji} ` : "";
+    embed.setAuthor({ name: `${emoji}${type.name} · Question ${index + 1} of ${total}`.slice(0, 256) });
+  }
+  embed.setDescription(
+    (q.hint ? `${q.hint}\n\n` : "") + `*${appHowToAnswer(q)}*` + (q.required ? "" : "\n*Optional, you can skip this one.*")
+  );
+  if (flow.showBar) embed.setFooter({ text: `${appProgressBar(index, total)}  ${index + 1}/${total}` });
+
+  const rows: Array<ActionRowBuilder<ButtonBuilder> | ActionRowBuilder<StringSelectMenuBuilder>> = [];
+  if (q.kind === "buttons") {
+    for (let r = 0; r < q.options.length; r += 5) {
+      rows.push(
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          q.options.slice(r, r + 5).map((label, j) =>
+            new ButtonBuilder().setCustomId(`appdm:ans:${index}:${r + j}`).setLabel(label.slice(0, 80)).setStyle(BUTTON_STYLE[q.btnStyle])
+          )
+        )
+      );
+    }
+  }
+  if (q.kind === "menu") {
+    rows.push(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`appdm:menu:${index}`)
+          .setPlaceholder(q.multi ? "Pick one or more…" : "Pick an answer…")
+          .setMinValues(1)
+          .setMaxValues(q.multi ? q.options.length : 1)
+          .addOptions(q.options.map((label, j) => ({ label: label.slice(0, 100), value: String(j) })))
+      )
+    );
+  }
+  const extra: ButtonBuilder[] = [];
+  if (!q.required) extra.push(new ButtonBuilder().setCustomId(`appdm:skip:${index}`).setLabel("Skip").setStyle(ButtonStyle.Secondary));
+  if (flow.cancelButton) extra.push(new ButtonBuilder().setCustomId("appdm:cancel").setLabel("Cancel application").setStyle(ButtonStyle.Danger));
+  if (extra.length) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(extra));
+
+  return { embeds: [embed], components: rows.slice(0, 5) };
 }
 
-function questionsOf(type: { questions: unknown }): ApplicationQuestion[] {
-  return Array.isArray(type.questions) ? (type.questions as unknown as ApplicationQuestion[]) : [];
+async function sendQuestion(user: User, type: TypeRow, questions: AppQuestion[], index: number) {
+  await user.send(questionMessage(type, questions, index)).catch(() => null);
 }
 
-// Applications are conducted entirely over DM — one question at a time, the
-// applicant just types their answer back — rather than Discord's modal
-// system, which caps at 5 fields per popup. A draft on ApplicationDraft
-// tracks where in the question list a given user currently is.
+// The opening DM, always on its own: the dashboard's embed for it if one was
+// made, otherwise the opening text inside a simple embed. With the Start
+// button turned on, questions begin only when it's tapped.
+async function introMessage(type: TypeRow, guildId: string, questions: AppQuestion[]): Promise<BaseMessageOptions> {
+  const flow = flowOf(type);
+  const values = { type: type.name, count: questions.length, start: flow.startLabel };
+  const text = appFillTokens(type.introMessage || appDefaultIntro(flow), values).slice(0, 4096);
+  const body = await replyBody(guildId, type.replyEmbeds, "introMessage", text, { type: type.name, count: String(questions.length), start: flow.startLabel });
+
+  let embeds = body.embeds ?? [];
+  let content = body.content;
+  if (!embeds.length) {
+    const embed = new EmbedBuilder().setColor(hexToInt(flow.introColor)).setDescription(text || "​");
+    const title = appFillTokens(flow.introTitle, values).trim();
+    if (title) embed.setTitle(title.slice(0, 256));
+    embeds = [embed];
+    content = "";
+  }
+
+  const components = [...((body.components ?? []) as NonNullable<BaseMessageOptions["components"]>)];
+  if (flow.introMode === "button") {
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("appdm:start").setLabel(flow.startLabel.slice(0, 80)).setStyle(ButtonStyle.Success).setEmoji("▶️")
+    );
+    if (flow.cancelButton) row.addComponents(new ButtonBuilder().setCustomId("appdm:cancel").setLabel("Not now").setStyle(ButtonStyle.Secondary));
+    components.push(row);
+  }
+  return { content: content || undefined, embeds, components: components.slice(0, 5) };
+}
+
+// Applications are done over DM, one question at a time. A draft on
+// ApplicationDraft tracks where in the question list a given user is.
 export async function handleApplyButton(
   interaction: ButtonInteraction | StringSelectMenuInteraction,
   panelId: string,
@@ -65,41 +171,39 @@ export async function handleApplyButton(
     if (existing.typeId === type.id) return;
   }
 
-  const firstQuestion = questions[0];
-  const preamble = (
-    type.introMessage ||
-    `📋 **${type.name}**\n` +
-      (type.description ? `${type.description}\n\n` : "\n") +
-      `I'll ask ${questions.length} question${questions.length === 1 ? "" : "s"}, one at a time — just reply here with your answer to each.`
-  ).replace(/{type}/g, type.name);
-  const firstLine = `**1/${questions.length}.** ${firstQuestion.label}`;
-  // An intro made as an embed goes first, then the first question under it.
-  const introBody = await replyBody(panel.guildId, type.replyEmbeds, "introMessage", preamble, { type: type.name });
-  const introDm = introBody.embeds?.length
-    ? await interaction.user.send(introBody).then((m) => interaction.user.send(firstLine).then(() => m)).catch(() => null)
-    : await interaction.user.send(`${preamble}\n\n${firstLine}`).catch(() => null);
-
-  if (!introDm) {
-    await interaction.reply({
-      content: "⚠️ I couldn't DM you — please enable DMs from server members and try again.",
-      ephemeral: true,
-    });
+  const flow = flowOf(type);
+  const sent = await interaction.user.send(await introMessage(type, panel.guildId, questions)).catch(() => null);
+  if (!sent) {
+    if (!interaction.replied) {
+      await interaction.reply({ content: "⚠️ I couldn't DM you — please enable DMs from server members and try again.", ephemeral: true });
+    }
     return;
   }
 
+  const startAt = flow.introMode === "button" ? WAITING_FOR_START : 0;
   await prisma.applicationDraft.upsert({
     where: { userId: interaction.user.id },
-    create: { guildId: panel.guildId, panelId, typeId: type.id, userId: interaction.user.id, questionIndex: 0, answers: [] },
-    update: { guildId: panel.guildId, panelId, typeId: type.id, questionIndex: 0, answers: [] },
+    create: { guildId: panel.guildId, panelId, typeId: type.id, userId: interaction.user.id, questionIndex: startAt, answers: [] },
+    update: { guildId: panel.guildId, panelId, typeId: type.id, questionIndex: startAt, answers: [] },
   });
+  if (startAt === 0) await sendQuestion(interaction.user, type, questions, 0);
 
-  await interaction.reply({ content: "📬 Check your DMs — I've sent you the first question.", ephemeral: true });
+  if (!interaction.replied) await interaction.reply({ content: "📬 Check your DMs — I've sent you the application.", ephemeral: true });
 }
 
-// Every non-bot DM is checked against an in-progress draft (matched by
-// userId only, since a DM channel carries no guildId of its own) — replies
-// advance the draft to the next question, or finalize it once every
-// question's answered.
+// Saves one answer, but only if the draft is still on that question (a
+// double tap or a stale button can't answer twice). Returns what's next.
+async function claimAnswer(draftId: string, index: number, answers: Answer[], total: number): Promise<"next" | "done" | null> {
+  if (index + 1 < total) {
+    const r = await prisma.applicationDraft.updateMany({ where: { id: draftId, questionIndex: index }, data: { questionIndex: index + 1, answers } });
+    return r.count ? "next" : null;
+  }
+  const r = await prisma.applicationDraft.deleteMany({ where: { id: draftId, questionIndex: index } });
+  return r.count ? "done" : null;
+}
+
+// Typed answers. Every non-bot DM is checked against an in-progress draft
+// (matched by userId only, since a DM channel carries no guildId).
 export async function execute(message: Message) {
   if (message.author.bot || message.guild) return; // only DMs
 
@@ -120,11 +224,21 @@ export async function execute(message: Message) {
     return;
   }
 
+  if (draft.questionIndex === WAITING_FOR_START) {
+    await message.reply(`Tap **${flowOf(type).startLabel}** on the message above when you're ready.`).catch(() => null);
+    return;
+  }
+
   const questions = questionsOf(type);
   const current = questions[draft.questionIndex];
   if (!current) {
-    // Shouldn't happen, but leaves no dangling draft if question list shrank mid-conversation.
+    // The question list shrank mid-application; leave no dangling draft.
     await prisma.applicationDraft.delete({ where: { id: draft.id } }).catch(() => null);
+    return;
+  }
+
+  if (isChoiceKind(current.kind)) {
+    await message.reply(`Use the ${current.kind === "buttons" ? "buttons" : "menu"} on the question above to answer this one.`).catch(() => null);
     return;
   }
 
@@ -134,47 +248,89 @@ export async function execute(message: Message) {
     return;
   }
 
-  const answers = [...(Array.isArray(draft.answers) ? (draft.answers as Array<{ label: string; answer: string }>) : []), {
-    label: current.label,
-    answer: answer || "(no answer)",
-  }];
+  const answers = [...answersOf(draft), { label: current.label, answer: (answer || "(no answer)").slice(0, 1024) }];
+  const next = await claimAnswer(draft.id, draft.questionIndex, answers, questions.length);
+  if (next === "next") await sendQuestion(message.author, type, questions, draft.questionIndex + 1);
+  if (next === "done") await finalizeApplication(message.client, message.author, draft.guildId, draft.panelId, type, answers);
+}
 
-  const nextIndex = draft.questionIndex + 1;
-  const nextQuestion = questions[nextIndex];
+// Start, Cancel, Skip, a choice button or a drop-down pick, all in the DM.
+export async function handleApplicationDmComponent(interaction: ButtonInteraction | StringSelectMenuInteraction) {
+  const [, action, indexStr, optionStr] = interaction.customId.split(":");
+  const stale = () => interaction.reply({ content: "That question was already answered.", ephemeral: true }).catch(() => null);
 
-  if (nextQuestion) {
-    await prisma.applicationDraft.update({ where: { id: draft.id }, data: { questionIndex: nextIndex, answers } });
-    await message.reply(`**${nextIndex + 1}/${questions.length}.** ${nextQuestion.label}`).catch(() => null);
+  const draft = await prisma.applicationDraft.findUnique({ where: { userId: interaction.user.id } });
+  if (!draft) {
+    await interaction.update({ components: [] }).catch(() => null);
+    await interaction.followUp({ content: "This application isn't active any more. You can apply again from the server." }).catch(() => null);
     return;
   }
 
-  await prisma.applicationDraft.delete({ where: { id: draft.id } }).catch(() => null);
-  await finalizeApplication(message, draft.guildId, draft.panelId, type, answers);
+  if (!(await isModuleEnabled(draft.guildId, "APPLICATIONS"))) {
+    await prisma.applicationDraft.delete({ where: { id: draft.id } }).catch(() => null);
+    await interaction.reply({ content: "⚠️ Applications got disabled for that server — this application has been cancelled." }).catch(() => null);
+    return;
+  }
+
+  const type = await prisma.applicationType.findUnique({ where: { id: draft.typeId } });
+  if (!type) {
+    await prisma.applicationDraft.delete({ where: { id: draft.id } }).catch(() => null);
+    await interaction.reply({ content: "⚠️ This application type no longer exists — it's been cancelled." }).catch(() => null);
+    return;
+  }
+  const questions = questionsOf(type);
+
+  if (action === "cancel") {
+    await prisma.applicationDraft.deleteMany({ where: { id: draft.id } });
+    await interaction.update({ components: [] }).catch(() => null);
+    await interaction.followUp({ content: "Application cancelled. You can apply again from the server any time." }).catch(() => null);
+    return;
+  }
+
+  if (action === "start") {
+    if (draft.questionIndex !== WAITING_FOR_START) return void stale();
+    const r = await prisma.applicationDraft.updateMany({ where: { id: draft.id, questionIndex: WAITING_FOR_START }, data: { questionIndex: 0 } });
+    if (!r.count) return void stale();
+    await interaction.update({ components: [] }).catch(() => null);
+    await sendQuestion(interaction.user, type, questions, 0);
+    return;
+  }
+
+  const index = Number(indexStr);
+  const q = questions[index];
+  if (index !== draft.questionIndex || !q) return void stale();
+
+  let answer: string | null = null;
+  if (action === "ans" && interaction.isButton() && q.kind === "buttons") answer = q.options[Number(optionStr)] ?? null;
+  if (action === "menu" && interaction.isStringSelectMenu() && q.kind === "menu") {
+    const picked = q.options.filter((_, j) => interaction.values.includes(String(j)));
+    answer = picked.length ? picked.join(", ") : null;
+  }
+  if (action === "skip" && !q.required) answer = "(skipped)";
+  if (answer === null) return void stale();
+
+  const answers = [...answersOf(draft), { label: q.label, answer: answer.slice(0, 1024) }];
+  const next = await claimAnswer(draft.id, index, answers, questions.length);
+  if (!next) return void stale();
+
+  // Lock the answered question and show what they picked under it.
+  const old = interaction.message.embeds[0];
+  const embeds = old ? [EmbedBuilder.from(old).addFields({ name: "Your answer", value: answer.slice(0, 1024) })] : [];
+  await interaction.update({ embeds, components: [] }).catch(() => null);
+
+  if (next === "next") await sendQuestion(interaction.user, type, questions, index + 1);
+  else await finalizeApplication(interaction.client, interaction.user, draft.guildId, draft.panelId, type, answers);
 }
 
-async function finalizeApplication(
-  message: Message,
-  guildId: string,
-  panelId: string,
-  type: {
-    id: string;
-    name: string;
-    reviewChannelId: string | null;
-    staffRoleIds: unknown;
-    submittedMessage: string | null;
-    replyEmbeds: unknown;
-    customResponses: unknown;
-  },
-  answers: Array<{ label: string; answer: string }>
-) {
+async function finalizeApplication(client: Client, user: User, guildId: string, panelId: string, type: TypeRow, answers: Answer[]) {
   const application = await prisma.application.create({
-    data: { guildId, panelId, typeId: type.id, userId: message.author.id, answers },
+    data: { guildId, panelId, typeId: type.id, userId: user.id, answers },
   });
 
   const submittedText = (type.submittedMessage || "✅ Thanks — your application has been submitted for review!").replace(/{type}/g, type.name);
-  await message.reply(await replyBody(guildId, type.replyEmbeds, "submittedMessage", submittedText, { type: type.name })).catch(() => null);
+  await user.send(await replyBody(guildId, type.replyEmbeds, "submittedMessage", submittedText, { type: type.name })).catch(() => null);
 
-  const guild = await message.client.guilds.fetch(guildId).catch(() => null);
+  const guild = await client.guilds.fetch(guildId).catch(() => null);
   if (!guild) return;
 
   const settings = await prisma.applicationSettings.findUnique({ where: { guildId } });
@@ -188,15 +344,13 @@ async function finalizeApplication(
   const settingsRoleIds = settings && Array.isArray(settings.supportRoleIds) ? (settings.supportRoleIds as string[]) : [];
   const pingRoles = [...new Set([...staffRoleIds, ...settingsRoleIds])];
 
-  // A Discord embed caps at 25 fields — beyond that, questions still get
-  // asked and recorded, just not all individually itemized in the review
-  // embed (the dashboard's Submissions tab always has the full list).
+  // A Discord embed caps at 25 fields; the dashboard always has the full list.
   const embed = new EmbedBuilder()
     .setColor(0x4c8dff)
     .setTitle(`New Application — ${type.name}`)
-    .setAuthor({ name: message.author.tag, iconURL: message.author.displayAvatarURL() })
-    .addFields(answers.slice(0, 25).map((a, i) => ({ name: `${i + 1}. ${a.label}`.slice(0, 256), value: a.answer.slice(0, 1024) })))
-    .setFooter({ text: `Applicant ID: ${message.author.id}${answers.length > 25 ? ` · ${answers.length - 25} more answer(s) on the dashboard` : ""}` })
+    .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
+    .addFields(answers.slice(0, 25).map((a, i) => ({ name: `${i + 1}. ${a.label}`.slice(0, 256), value: a.answer.slice(0, 1024) || "​" })))
+    .setFooter({ text: `Applicant ID: ${user.id}${answers.length > 25 ? ` · ${answers.length - 25} more answer(s) on the dashboard` : ""}` })
     .setTimestamp();
 
   const customResponses = Array.isArray(type.customResponses) ? (type.customResponses as Array<{ label: string }>) : [];
@@ -204,9 +358,8 @@ async function finalizeApplication(
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`application:${application.id}:accept`).setLabel("Accept").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`application:${application.id}:deny`).setLabel("Deny").setStyle(ButtonStyle.Danger),
-    // Extra staff-defined buttons (capped at 3 in the dashboard UI, so 5
-    // total fits in one Discord action row) — each just DMs the applicant
-    // its configured message and doesn't touch the application's status.
+    // Extra staff-defined buttons (capped at 3 in the dashboard) — each just
+    // DMs the applicant its message and doesn't touch the status.
     ...customResponses.slice(0, 3).map((r, i) =>
       new ButtonBuilder().setCustomId(`application:${application.id}:custom:${i}`).setLabel(r.label.slice(0, 80)).setStyle(ButtonStyle.Secondary)
     )
@@ -216,6 +369,34 @@ async function finalizeApplication(
     .send({ content: pingRoles.map((r) => `<@&${r}>`).join(" ") || undefined, embeds: [embed], components: [row] })
     .catch(() => null);
   if (sent) await prisma.application.update({ where: { id: application.id }, data: { reviewMessageId: sent.id } });
+}
+
+// Gives and takes away the roles set for this type. Returns a short line for
+// the review embed's footer.
+async function applyAcceptRoles(interaction: ButtonInteraction, userId: string, type: TypeRow | null): Promise<string> {
+  const give = cleanRoleIds(type?.acceptRoleIds);
+  const take = cleanRoleIds(type?.removeRoleIds).filter((id) => !give.includes(id));
+  if (!give.length && !take.length) return "";
+  const guild = interaction.guild;
+  const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
+  if (!guild || !member) return " · Not in the server, no roles changed";
+
+  const usable = (id: string) => {
+    const role = guild.roles.cache.get(id);
+    return role && !role.managed && role.id !== guild.id ? role : null;
+  };
+  const toGive = give.map(usable).filter((r) => r !== null);
+  const toTake = take.map(usable).filter((r) => r !== null && member.roles.cache.has(r.id));
+  const reason = `Application accepted by ${interaction.user.tag}`;
+  let failed = false;
+  if (toGive.length) await member.roles.add(toGive.map((r) => r!.id), reason).catch(() => (failed = true));
+  if (toTake.length) await member.roles.remove(toTake.map((r) => r!.id), reason).catch(() => (failed = true));
+  if (failed) return " · Couldn't change roles (move the bot's role above them)";
+
+  const bits: string[] = [];
+  if (toGive.length) bits.push(`Gave ${toGive.map((r) => `@${r!.name}`).join(", ")}`);
+  if (toTake.length) bits.push(`Took ${toTake.map((r) => `@${r!.name}`).join(", ")}`);
+  return bits.length ? ` · ${bits.join(" · ")}` : "";
 }
 
 export async function handleApplicationReview(interaction: ButtonInteraction, applicationId: string, decision: "accept" | "deny") {
@@ -237,13 +418,20 @@ export async function handleApplicationReview(interaction: ButtonInteraction, ap
   const type = application.typeId ? await prisma.applicationType.findUnique({ where: { id: application.typeId } }) : null;
 
   const status = decision === "accept" ? "ACCEPTED" : "DENIED";
-  await prisma.application.update({ where: { id: applicationId }, data: { status, reviewedBy: interaction.user.id } });
+  const claimed = await prisma.application.updateMany({ where: { id: applicationId, status: "PENDING" }, data: { status, reviewedBy: interaction.user.id } });
+  if (!claimed.count) {
+    await interaction.reply({ content: "Someone else just reviewed this application.", ephemeral: true });
+    return;
+  }
+
+  await interaction.deferUpdate();
+  const roleNote = decision === "accept" ? await applyAcceptRoles(interaction, application.userId, type) : "";
 
   const original = interaction.message;
-  const embed = EmbedBuilder.from(original.embeds[0]).setColor(decision === "accept" ? 0x22c55e : 0xef4444).setFooter({
-    text: `${decision === "accept" ? "Accepted" : "Denied"} by ${interaction.user.tag}`,
-  });
-  await interaction.update({ embeds: [embed], components: [] });
+  const embed = EmbedBuilder.from(original.embeds[0])
+    .setColor(decision === "accept" ? 0x22c55e : 0xef4444)
+    .setFooter({ text: `${decision === "accept" ? "Accepted" : "Denied"} by ${interaction.user.tag}${roleNote}`.slice(0, 2048) });
+  await interaction.editReply({ embeds: [embed], components: [] }).catch(() => null);
 
   const template = decision === "accept" ? type?.acceptMessage : type?.denyMessage;
   const dmText = (template || (decision === "accept" ? "🎉 Your application was accepted!" : "Your application was not accepted this time.")).replace(
@@ -257,9 +445,7 @@ export async function handleApplicationReview(interaction: ButtonInteraction, ap
 
 // A staff-defined "custom response" button — DMs the applicant a canned
 // message (e.g. "Waitlisted", "Need more info") without changing the
-// application's PENDING/ACCEPTED/DENIED status, so Accept/Deny stay usable
-// afterward. Any staff member can use these (unlike Accept/Deny, which
-// requires Manage Guild) since they don't decide the outcome.
+// application's status, so Accept/Deny stay usable afterward.
 export async function handleApplicationCustomResponse(interaction: ButtonInteraction, applicationId: string, indexStr: string) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
     await interaction.reply({ content: "You don't have permission to review applications.", ephemeral: true });

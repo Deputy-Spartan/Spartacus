@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  APP_FLOW_DEFAULTS,
+  appFillTokens,
+  appProgressBar,
+  cleanAppFlow,
+  cleanAppQuestions,
+  cleanRoleIds,
+} from "../packages/shared/applicationFlow";
+
+test("old saved questions read as typed answers", () => {
+  const [a, b] = cleanAppQuestions([
+    { label: "Name?", style: "SHORT", required: true },
+    { label: "Why?", style: "PARAGRAPH", required: false },
+  ]);
+  assert.equal(a.kind, "short");
+  assert.equal(a.required, true);
+  assert.equal(b.kind, "long");
+  assert.equal(b.required, false);
+});
+
+test("choice questions keep clean, unique choices", () => {
+  const [q] = cleanAppQuestions([{ label: "Play?", kind: "buttons", options: [" PvP ", "pvp", "", "PvE"], btnStyle: "success" }]);
+  assert.deepEqual(q.options, ["PvP", "PvE"]);
+  assert.equal(q.btnStyle, "success");
+});
+
+test("a choice question with under 2 choices becomes a short answer", () => {
+  const [q] = cleanAppQuestions([{ label: "Pick", kind: "menu", options: ["Only one"], multi: true }]);
+  assert.equal(q.kind, "short");
+  assert.deepEqual(q.options, []);
+  assert.equal(q.multi, false);
+});
+
+test("choice limits: 20 buttons, 25 menu options; blank questions dropped", () => {
+  const many = Array.from({ length: 30 }, (_, i) => `Opt ${i}`);
+  const [b, m] = cleanAppQuestions([
+    { label: "B", kind: "buttons", options: many },
+    { label: "M", kind: "menu", options: many, multi: true },
+    { label: "   ", kind: "short" },
+    null,
+  ]);
+  assert.equal(b.options.length, 20);
+  assert.equal(m.options.length, 25);
+  assert.equal(m.multi, true);
+});
+
+test("flow falls back to defaults for missing or bad values", () => {
+  assert.deepEqual(cleanAppFlow(null), APP_FLOW_DEFAULTS);
+  const f = cleanAppFlow({ introColor: "red", introMode: "auto", startLabel: "  ", showBar: false, questionColor: "#112233" });
+  assert.equal(f.introColor, APP_FLOW_DEFAULTS.introColor);
+  assert.equal(f.introMode, "auto");
+  assert.equal(f.startLabel, "Start");
+  assert.equal(f.showBar, false);
+  assert.equal(f.questionColor, "#112233");
+});
+
+test("role ids are deduped and must look like Discord ids", () => {
+  assert.deepEqual(cleanRoleIds(["123456789012345678", "123456789012345678", "abc", 5]), ["123456789012345678"]);
+});
+
+test("progress bar and tokens", () => {
+  assert.equal(appProgressBar(1, 5), "▰▰▱▱▱");
+  assert.equal(appProgressBar(4, 5), "▰▰▰▰▰");
+  assert.equal(appProgressBar(0, 40).length, 20);
+  assert.equal(appFillTokens("{type}: {count} · {start}", { type: "Clan", count: 3, start: "Go" }), "Clan: 3 · Go");
+});

@@ -2419,6 +2419,9 @@ model ApplicationType {
   enabled          Boolean  @default(true)
   createdAt        DateTime @default(now())
   replyEmbeds      Json     @default("{}") // reply name → saved embed id; a reply with none sends its plain text
+  flow             Json? // opening message + question embed look (AppFlow in @spartacus/shared); null = defaults
+  acceptRoleIds    Json     @default("[]") // roles given when staff tap Accept
+  removeRoleIds    Json     @default("[]") // roles taken away when staff tap Accept
 
   @@index([guildId])
 }

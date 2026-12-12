@@ -14,11 +14,22 @@ import { ModuleMessage, designFrom } from "../../../../components/embedCreator/M
 import { ReplyMessage, ReplyEmbedsProvider } from "../../../../components/embedCreator/ReplyMessage";
 import { useMemberNames } from "../../../../lib/useMemberNames";
 import {
+  APP_FLOW_DEFAULTS,
+  appDefaultIntro,
+  appOptionsMax,
+  cleanAppFlow,
+  cleanAppQuestions,
+  isChoiceKind,
+  type AppButtonStyle,
+  type AppFlow,
+  type AppQuestion,
+  type AppQuestionKind,
+} from "@spartacus/shared";
+import {
   api,
   type ApplicationCounts,
   type ApplicationPanelLayout,
   type ApplicationPanelRow,
-  type ApplicationQuestion,
   type ApplicationRow,
   type ApplicationSettingsRow,
   type ApplicationStatus,
@@ -380,6 +391,256 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
 // ---------------------------------------------------------------------------
 
 const APP_TOKENS = [{ token: "{type}", description: "The application type's name" }];
+const INTRO_TOKENS = [
+  ...APP_TOKENS,
+  { token: "{count}", description: "How many questions there are" },
+  { token: "{start}", description: "The Start button's text" },
+];
+
+const KIND_INFO: Record<AppQuestionKind, { name: string; tip: string; icon: string }> = {
+  short: { name: "Short answer", tip: "They type one line", icon: "✏️" },
+  long: { name: "Long answer", tip: "They type a paragraph", icon: "📝" },
+  buttons: { name: "Buttons", tip: "They tap one button", icon: "🔘" },
+  menu: { name: "Drop-down", tip: "They pick from a menu", icon: "☰" },
+};
+const BUTTON_COLORS: Array<{ style: AppButtonStyle; name: string; bg: string }> = [
+  { style: "primary", name: "Blue", bg: "#5865f2" },
+  { style: "secondary", name: "Gray", bg: "#4e5058" },
+  { style: "success", name: "Green", bg: "#248046" },
+  { style: "danger", name: "Red", bg: "#da373c" },
+];
+const SWATCHES = ["#4C8DFF", "#5865F2", "#3BA55D", "#E8742C", "#F0B232", "#ED4245", "#9B59B6", "#949BA4"];
+
+const chipClass = (on: boolean) =>
+  `px-3 py-2 rounded-lg text-sm border transition-colors text-left ${
+    on ? "bg-base-800 border-neon-blue/40 text-neon-blue" : "bg-base-950 border-white/10 text-slate-400 hover:text-slate-200"
+  }`;
+
+function ColorRow({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 mb-4">
+      {SWATCHES.map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-label={`Color ${c}`}
+          aria-pressed={value.toUpperCase() === c}
+          onClick={() => onChange(c)}
+          className={`w-8 h-8 rounded-full border-2 ${value.toUpperCase() === c ? "border-white" : "border-transparent"}`}
+          style={{ background: c }}
+        />
+      ))}
+      <input type="color" aria-label="Pick any color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="w-10 h-8 bg-transparent cursor-pointer" />
+    </div>
+  );
+}
+
+function SwitchRow({ label, hint, enabled, onChange }: { label: string; hint?: string; enabled: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 py-2 cursor-pointer">
+      <span>
+        <span className="block text-sm">{label}</span>
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      </span>
+      <ToggleSwitch enabled={enabled} onChange={onChange} label={label} />
+    </label>
+  );
+}
+
+function blankQuestion(kind: AppQuestionKind): AppQuestion {
+  return { label: "", kind, required: true, hint: "", options: isChoiceKind(kind) ? ["Yes", "No"] : [], btnStyle: "primary", multi: false };
+}
+
+function questionProblem(q: AppQuestion): string | null {
+  if (!q.label.trim()) return "Type the question.";
+  if (isChoiceKind(q.kind) && q.options.filter((o) => o.trim()).length < 2) return "Add at least 2 choices.";
+  return null;
+}
+
+function QuestionsEditor({ questions, onChange }: { questions: AppQuestion[]; onChange: (next: AppQuestion[]) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+
+  function patch(i: number, change: Partial<AppQuestion>) {
+    onChange(questions.map((q, j) => (j === i ? { ...q, ...change } : q)));
+  }
+  function move(i: number, d: number) {
+    const next = [...questions];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+    if (open === i) setOpen(i + d);
+  }
+  function setKind(i: number, kind: AppQuestionKind) {
+    const q = questions[i];
+    let options = q.options;
+    if (isChoiceKind(kind) && options.length < 2) options = ["Yes", "No"];
+    options = options.slice(0, appOptionsMax(kind) || options.length);
+    patch(i, { kind, options, multi: kind === "menu" ? q.multi : false });
+  }
+
+  return (
+    <div className="mb-4">
+      <div className="space-y-2 mb-3">
+        {questions.map((q, i) => {
+          const info = KIND_INFO[q.kind];
+          const isOpen = open === i;
+          const problem = questionProblem(q);
+          const max = appOptionsMax(q.kind);
+          return (
+            <div key={i} className={`bg-base-950 border rounded-lg p-3 ${isOpen ? "border-neon-blue/40" : problem ? "border-amber-400/40" : "border-white/10"}`}>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => setOpen(isOpen ? null : i)} className="flex-1 min-w-0 flex items-center gap-3 text-left">
+                  <span className="w-7 h-7 shrink-0 rounded-md bg-base-800 flex items-center justify-center text-xs font-semibold">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium truncate">{q.label || "Untitled question"}</span>
+                    <span className="block text-xs text-slate-500">
+                      {info.icon} {info.name}
+                      {isChoiceKind(q.kind) ? ` · ${q.options.length} choices` : ""}
+                      {q.multi ? " · pick many" : ""}
+                      {q.required ? "" : " · can skip"}
+                      {problem && !isOpen ? <span className="text-amber-400"> · {problem}</span> : null}
+                    </span>
+                  </span>
+                </button>
+                <div className="flex gap-1 shrink-0">
+                  <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="w-8 h-8 rounded-md border border-white/10 text-slate-500 hover:text-slate-200 disabled:opacity-30">↑</button>
+                  <button type="button" aria-label="Move down" disabled={i === questions.length - 1} onClick={() => move(i, 1)} className="w-8 h-8 rounded-md border border-white/10 text-slate-500 hover:text-slate-200 disabled:opacity-30">↓</button>
+                  <button
+                    type="button"
+                    aria-label="Delete question"
+                    onClick={() => {
+                      onChange(questions.filter((_, j) => j !== i));
+                      setOpen(null);
+                    }}
+                    className="w-8 h-8 rounded-md border border-white/10 text-slate-500 hover:text-rose-400"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+
+              {isOpen && (
+                <div className="mt-3 pt-3 border-t border-white/5">
+                  <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Question</label>
+                  <input
+                    autoFocus
+                    className="w-full bg-base-900 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
+                    maxLength={256}
+                    placeholder="Type the question"
+                    value={q.label}
+                    onChange={(e) => patch(i, { label: e.target.value })}
+                  />
+
+                  <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">How they answer</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                    {(Object.keys(KIND_INFO) as AppQuestionKind[]).map((k) => (
+                      <button key={k} type="button" aria-pressed={q.kind === k} onClick={() => setKind(i, k)} className={chipClass(q.kind === k)}>
+                        <span className="block font-medium">
+                          {KIND_INFO[k].icon} {KIND_INFO[k].name}
+                        </span>
+                        <span className="block text-xs text-slate-500">{KIND_INFO[k].tip}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {isChoiceKind(q.kind) && (
+                    <>
+                      <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
+                        {q.kind === "buttons" ? "Buttons" : "Menu choices"} (up to {max})
+                      </label>
+                      <div className="space-y-1.5 mb-2">
+                        {q.options.map((o, j) => (
+                          <div key={j} className="flex gap-2">
+                            <input
+                              className="flex-1 bg-base-900 border border-white/10 rounded-lg p-2 text-sm"
+                              maxLength={q.kind === "buttons" ? 80 : 100}
+                              placeholder={`Choice ${j + 1}`}
+                              value={o}
+                              onChange={(e) => patch(i, { options: q.options.map((x, k) => (k === j ? e.target.value : x)) })}
+                            />
+                            <button
+                              type="button"
+                              aria-label="Remove choice"
+                              onClick={() => patch(i, { options: q.options.filter((_, k) => k !== j) })}
+                              className="w-9 rounded-lg border border-white/10 text-slate-500 hover:text-rose-400"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      {q.options.length < max && (
+                        <button type="button" onClick={() => patch(i, { options: [...q.options, ""] })} className="text-xs text-neon-blue hover:underline mb-4">
+                          + Add choice
+                        </button>
+                      )}
+
+                      {q.kind === "buttons" && (
+                        <>
+                          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2 mt-2">Button color</label>
+                          <div className="flex flex-wrap gap-2 mb-4">
+                            {BUTTON_COLORS.map((b) => (
+                              <button
+                                key={b.style}
+                                type="button"
+                                aria-pressed={q.btnStyle === b.style}
+                                onClick={() => patch(i, { btnStyle: b.style })}
+                                className={`px-3 py-1.5 rounded-md text-xs font-medium text-white border-2 ${q.btnStyle === b.style ? "border-white" : "border-transparent"}`}
+                                style={{ background: b.bg }}
+                              >
+                                {b.name}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                      {q.kind === "menu" && (
+                        <div className="mb-4 mt-2">
+                          <SwitchRow label="Let them pick more than one" hint="They can pick several, then close the menu" enabled={q.multi} onChange={(v) => patch(i, { multi: v })} />
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Small help line (optional)</label>
+                  <input
+                    className="w-full bg-base-900 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
+                    maxLength={200}
+                    placeholder="Shown under the question"
+                    value={q.hint}
+                    onChange={(e) => patch(i, { hint: e.target.value })}
+                  />
+
+                  <SwitchRow label="Must answer" hint={q.required ? "They can't skip this one" : "A Skip button is added"} enabled={q.required} onChange={(v) => patch(i, { required: v })} />
+                  {problem && <p className="text-xs text-amber-400 mt-3">{problem}</p>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="text-xs text-slate-500 mb-2">Add a question</p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {(Object.keys(KIND_INFO) as AppQuestionKind[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => {
+              onChange([...questions, blankQuestion(k)]);
+              setOpen(questions.length);
+            }}
+            className="px-3 py-2.5 rounded-lg text-sm border border-dashed border-white/15 hover:border-neon-blue/50 text-left"
+          >
+            <span className="block font-medium">
+              {KIND_INFO[k].icon} {KIND_INFO[k].name}
+            </span>
+            <span className="block text-xs text-slate-500">{KIND_INFO[k].tip}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const EMPTY_TYPE: Partial<ApplicationTypeRow> = {
   name: "",
@@ -394,14 +655,28 @@ const EMPTY_TYPE: Partial<ApplicationTypeRow> = {
   denyMessage: "Your application for {type} was not accepted this time.",
   customResponses: [],
   enabled: true,
+  flow: { ...APP_FLOW_DEFAULTS },
+  acceptRoleIds: [],
+  removeRoleIds: [],
 };
+
+// Old saves have no answer kind or look settings yet; read them as the
+// defaults so the editor always has every field.
+function editableType(t: ApplicationTypeRow): Partial<ApplicationTypeRow> {
+  return {
+    ...t,
+    questions: cleanAppQuestions(t.questions),
+    flow: cleanAppFlow(t.flow),
+    acceptRoleIds: t.acceptRoleIds ?? [],
+    removeRoleIds: t.removeRoleIds ?? [],
+  };
+}
 
 function TypesTab({ guildId }: { guildId: string }) {
   const confirm = useConfirm();
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
   const [panels, setPanels] = useState<ApplicationPanelRow[]>([]);
   const [editing, setEditing] = useState<Partial<ApplicationTypeRow> | null>(null);
-  const [questionDraft, setQuestionDraft] = useState("");
   const [responseLabelDraft, setResponseLabelDraft] = useState("");
   const [responseMessageDraft, setResponseMessageDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -414,16 +689,10 @@ function TypesTab({ guildId }: { guildId: string }) {
 
   const inUse = new Set(panels.flatMap((p) => p.typeIds));
 
-  function addQuestion() {
-    if (!editing || !questionDraft.trim()) return;
-    const q: ApplicationQuestion = { label: questionDraft.trim(), style: "SHORT", required: true };
-    setEditing({ ...editing, questions: [...(editing.questions ?? []), q] });
-    setQuestionDraft("");
-  }
-
-  function removeQuestion(index: number) {
+  const flow: AppFlow = cleanAppFlow(editing?.flow);
+  function setFlow(change: Partial<AppFlow>) {
     if (!editing) return;
-    setEditing({ ...editing, questions: (editing.questions ?? []).filter((_, i) => i !== index) });
+    setEditing({ ...editing, flow: { ...flow, ...change } });
   }
 
   function addCustomResponse() {
@@ -445,6 +714,11 @@ function TypesTab({ guildId }: { guildId: string }) {
   async function save() {
     if (!editing?.name || (editing.questions?.length ?? 0) === 0) {
       setError("Enter a name and add at least one question before saving.");
+      return;
+    }
+    const bad = (editing.questions ?? []).findIndex((q) => questionProblem(q));
+    if (bad >= 0) {
+      setError(`Question ${bad + 1}: ${questionProblem(editing.questions![bad])}`);
       return;
     }
     setError(null);
@@ -471,7 +745,7 @@ function TypesTab({ guildId }: { guildId: string }) {
         <p className="text-sm text-slate-400 max-w-2xl">
           Application types define the questions asked, who reviews it, and the accept/deny messages sent back to the applicant.
         </p>
-        <button onClick={() => { setError(null); setEditing({ ...EMPTY_TYPE }); }} className="neon-button-sm shrink-0">
+        <button onClick={() => { setError(null); setEditing({ ...EMPTY_TYPE, flow: { ...APP_FLOW_DEFAULTS } }); }} className="neon-button-sm shrink-0">
           + New type
         </button>
       </div>
@@ -524,44 +798,69 @@ function TypesTab({ guildId }: { guildId: string }) {
             <Required />
           </label>
           <p className="text-xs text-slate-600 mb-2">
-            Applicants are DM'd one question at a time and just reply with their answer — no Discord form popup, so there's no limit on how many you add.
+            Each question is DM&apos;d as its own embed, one at a time. Tap a question to change how it&apos;s answered: typed, buttons or a drop-down menu.
           </p>
-          <div className="space-y-1.5 mb-2">
-            {(editing.questions ?? []).map((q, i) => (
-              <div key={i} className="flex items-center justify-between bg-base-950 border border-white/10 rounded-lg px-3 py-2 text-sm">
-                <span>
-                  <span className="text-slate-600 mr-1">{i + 1}.</span>
-                  {q.label}
-                </span>
-                <button onClick={() => removeQuestion(i)} className="text-slate-500 hover:text-rose-400">
-                  ×
-                </button>
-              </div>
-            ))}
+          <QuestionsEditor questions={editing.questions ?? []} onChange={(questions) => setEditing({ ...editing, questions })} />
+
+          <div className="border border-white/10 rounded-lg p-4 mb-4">
+            <p className="font-medium text-sm mb-1">Question look</p>
+            <p className="text-xs text-slate-500 mb-3">How every question embed looks in their DMs.</p>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Color</label>
+            <ColorRow value={flow.questionColor} onChange={(questionColor) => setFlow({ questionColor })} />
+            <SwitchRow label="Show “Question 2 of 5”" hint="Small line at the top of each question" enabled={flow.showNumber} onChange={(showNumber) => setFlow({ showNumber })} />
+            <SwitchRow label="Show progress bar" hint="▰▰▱▱▱ at the bottom of each question" enabled={flow.showBar} onChange={(showBar) => setFlow({ showBar })} />
+            <SwitchRow label="Cancel button" hint="Lets them stop the application any time" enabled={flow.cancelButton} onChange={(cancelButton) => setFlow({ cancelButton })} />
           </div>
-          <div className="flex gap-2 mb-4">
+
+          <div className="border border-white/10 rounded-lg p-4 mb-4">
+            <p className="font-medium text-sm mb-1">Opening message</p>
+            <p className="text-xs text-slate-500 mb-3">Sent on its own when they tap Apply. The first question is always its own message.</p>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Then</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+              <button type="button" aria-pressed={flow.introMode === "button"} onClick={() => setFlow({ introMode: "button" })} className={chipClass(flow.introMode === "button")}>
+                <span className="block font-medium">Wait for a Start button</span>
+                <span className="block text-xs text-slate-500">Questions begin when they tap it</span>
+              </button>
+              <button type="button" aria-pressed={flow.introMode === "auto"} onClick={() => setFlow({ introMode: "auto" })} className={chipClass(flow.introMode === "auto")}>
+                <span className="block font-medium">Send question 1 right after</span>
+                <span className="block text-xs text-slate-500">As its own separate message</span>
+              </button>
+            </div>
+            {flow.introMode === "button" && (
+              <>
+                <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Start button text</label>
+                <input
+                  className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
+                  maxLength={80}
+                  value={flow.startLabel}
+                  onChange={(e) => setFlow({ startLabel: e.target.value })}
+                />
+              </>
+            )}
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Title</label>
             <input
-              className="flex-1 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
-              placeholder="Question text"
-              value={questionDraft}
-              onChange={(e) => setQuestionDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && addQuestion()}
+              className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
+              maxLength={256}
+              value={flow.introTitle}
+              onChange={(e) => setFlow({ introTitle: e.target.value })}
+              placeholder="📋 {type}"
             />
-            <button onClick={addQuestion} disabled={!questionDraft.trim()} className="neon-button-sm disabled:opacity-50">
-              Add
-            </button>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Color</label>
+            <ColorRow value={flow.introColor} onChange={(introColor) => setFlow({ introColor })} />
           </div>
 
           <ReplyEmbedsProvider guildId={guildId} module="application" typeId={editing.id}>
-          <ReplyMessage replyKey="introMessage" title="Opening Message (DM)" text={editing.introMessage} fallback={`📋 ${editing.name || "Application"}\n\nI'll ask you a few questions, one at a time — just reply here with your answer to each.`} color="#4C8DFF" tokens={APP_TOKENS} tokenValues={{ "{type}": editing.name || "Staff" }}>
+          <ReplyMessage replyKey="introMessage" title="Opening Message (DM)" text={editing.introMessage} fallback={appDefaultIntro(flow)} color={flow.introColor} tokens={INTRO_TOKENS} tokenValues={{ "{type}": editing.name || "Staff", "{count}": String(editing.questions?.length ?? 0), "{start}": flow.startLabel }}>
           <textarea
             className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-1"
-            rows={2}
+            rows={4}
             value={editing.introMessage ?? ""}
             onChange={(e) => setEditing({ ...editing, introMessage: e.target.value })}
-            placeholder={`📋 ${editing.name || "Application"}\n\nI'll ask you a few questions, one at a time — just reply here with your answer to each.`}
+            placeholder={appDefaultIntro(flow)}
           />
-          <p className="text-xs text-slate-600 mb-1">Sent before the first question. The first question itself is sent automatically (under the embed, if you make one). Leave blank to use the default wording.</p>
+          <p className="text-xs text-slate-600 mb-1">
+            Shown inside the embed above with its title and color. Use {"{count}"} for how many questions and {"{start}"} for the button text. Leave blank to use the default wording.
+          </p>
           </ReplyMessage>
           <div className="mb-4" />
 
@@ -576,6 +875,17 @@ function TypesTab({ guildId }: { guildId: string }) {
           <p className="text-xs text-slate-600 mb-1">Sent right after the last question is answered.</p>
           </ReplyMessage>
           <div className="mb-4" />
+
+          <div className="border border-white/10 rounded-lg p-4 mb-4">
+            <p className="font-medium text-sm mb-1">When accepted</p>
+            <p className="text-xs text-slate-500 mb-3">
+              Done the moment staff tap Accept. The bot&apos;s role must be above these roles in Server Settings › Roles.
+            </p>
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Give these roles</label>
+            <RoleChipPicker guildId={guildId} value={editing.acceptRoleIds ?? []} onChange={(ids) => setEditing({ ...editing, acceptRoleIds: ids })} />
+            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Take away these roles</label>
+            <RoleChipPicker guildId={guildId} value={editing.removeRoleIds ?? []} onChange={(ids) => setEditing({ ...editing, removeRoleIds: ids })} />
+          </div>
 
           <ReplyMessage replyKey="acceptMessage" title="Accept Message (DM)" text={editing.acceptMessage} fallback={"🎉 Your application for {type} was accepted!"} color="#22C55E" tokens={APP_TOKENS} tokenValues={{ "{type}": editing.name || "Staff" }}>
           <textarea
@@ -661,7 +971,7 @@ function TypesTab({ guildId }: { guildId: string }) {
             title="No application types yet"
             desc="Create a type for each kind of application (Staff, Partner, Builder, etc.). Each type becomes a selectable option on every panel that references it."
             action={
-              <button onClick={() => { setError(null); setEditing({ ...EMPTY_TYPE }); }} className="neon-button">
+              <button onClick={() => { setError(null); setEditing({ ...EMPTY_TYPE, flow: { ...APP_FLOW_DEFAULTS } }); }} className="neon-button">
                 Create your first application type
               </button>
             }
@@ -682,7 +992,7 @@ function TypesTab({ guildId }: { guildId: string }) {
                 </div>
                 <div className="flex items-center gap-3">
                   <ToggleSwitch enabled={t.enabled} onChange={() => toggleEnabled(t)} label="Enabled" />
-                  <button onClick={() => setEditing(t)} className="text-xs text-slate-500 hover:text-neon-blue">
+                  <button onClick={() => { setError(null); setEditing(editableType(t)); }} className="text-xs text-slate-500 hover:text-neon-blue">
                     Edit
                   </button>
                   <button onClick={() => remove(t)} className="text-slate-500 hover:text-rose-400 text-xs">

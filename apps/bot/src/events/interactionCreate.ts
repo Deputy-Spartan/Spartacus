@@ -292,6 +292,14 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  // Applications' Start / answer / Skip / Cancel components live in the
+  // applicant's DM (no guildId); the draft says which server it's for.
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith("appdm:")) {
+    const { handleApplicationDmComponent } = await import("../modules/support/applications");
+    await handleApplicationDmComponent(interaction);
+    return;
+  }
+
   // Embed Creator's plain buttons and every select-menu type ship with no
   // action behind them yet (same real limitation Discohook itself has) —
   // this answers with a clear message instead of Discord's own bare

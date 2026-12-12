@@ -1,10 +1,33 @@
-// Server info posts (Game Intel page): a post with headings and the words
-// under them, like "Server:" / "US-0 04868". Staff with a picked role tap
-// ✏️ Update in Discord and change only the words under each heading.
+import { timerClock, timerElapsed } from "./timers";
+
+// Info Board (Posts & Stats › Info Board): a post with headings and the words
+// under them, like "Server:" / "US-0 04868", and an optional timer. People
+// with a picked role tap ✏️ Update in Discord to change only the words, and
+// ⏱️ Set timer to fix the clock. Works for anything: servers, events, raids.
+
+export interface InfoTimer {
+  on: boolean;
+  label: string; // like "Server Lifetime:"
+  mode: "up" | "down"; // up counts from `at`; down counts to `at`
+  at: string | null; // ISO time
+  followClan: boolean; // count-up: from when the ROB RUN clan server opened
+}
+
+export const INFO_TIMER_DEFAULTS: InfoTimer = { on: false, label: "Server Lifetime:", mode: "up", at: null, followClan: false };
+
+/** How the words under a heading look. Set once on the dashboard; every Update keeps it. */
+export type InfoFieldStyle = "plain" | "bold" | "big" | "code";
+export const INFO_FIELD_STYLES: { id: InfoFieldStyle; label: string; hint: string }[] = [
+  { id: "plain", label: "Normal", hint: "" },
+  { id: "bold", label: "Bold", hint: "shows in bold" },
+  { id: "big", label: "Big", hint: "shows big" },
+  { id: "code", label: "Code box", hint: "shows in a code box" },
+];
 
 export interface InfoField {
   name: string; // the heading, like "Server:"
   value: string; // the words under it; several lines become a list
+  style?: InfoFieldStyle; // missing = plain
 }
 
 export interface InfoPostInput {
@@ -16,6 +39,7 @@ export interface InfoPostInput {
   bannerUrl: string; // big picture, bottom
   footer: string;
   editRoleIds: string[]; // who can tap Update (Manage Server always can)
+  timer: InfoTimer;
 }
 
 // A Discord pop-up holds 5 boxes at most, so a post has 5 fields at most.
@@ -23,18 +47,55 @@ export const INFO_FIELDS_MAX = 5;
 export const INFO_POSTS_MAX = 10;
 
 export const INFO_POST_DEFAULTS: Omit<InfoPostInput, "channelId"> = {
-  title: "Rob Run Current Server Info",
+  title: "Info Board",
   fields: [
-    { name: "Server:", value: "US-0 04868" },
-    { name: "Clan Name:", value: "FUBAR" },
-    { name: "Settlements:", value: "T1: Chuds - Fairfield #1\nT2: ULTRA - Rivertown #30\nT3: Titopolis - Highlands #8" },
+    { name: "What:", value: "Raid night" },
+    { name: "Who:", value: "Clan FUBAR" },
+    { name: "Bring:", value: "Meds\nArmor\nA full mag" },
   ],
   color: "#5865f2",
   logoUrl: "",
   bannerUrl: "",
   footer: "",
   editRoleIds: [],
+  timer: INFO_TIMER_DEFAULTS,
 };
+
+/** Cleans the board's timer. `now` fills a missing count-up start. */
+export function cleanInfoTimer(v: unknown, now = Date.now()): InfoTimer | string {
+  const t = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const on = t.on === true;
+  const mode = t.mode === "down" ? "down" : "up";
+  const label = text(t.label, 60) || INFO_TIMER_DEFAULTS.label;
+  let at = typeof t.at === "string" && t.at ? new Date(t.at).getTime() : NaN;
+  if (on && mode === "down" && !Number.isFinite(at)) return "Pick when the timer ends.";
+  if (mode === "up" && (!Number.isFinite(at) || at > now)) at = now; // a start can't be in the future
+  return { on, label, mode, at: Number.isFinite(at) ? new Date(at).toISOString() : null, followClan: on && mode === "up" && t.followClan === true };
+}
+
+/** The timer as the board shows it (at the top of the post), and its clock for "changed?" checks. */
+export function infoTimerText(t: InfoTimer, now = Date.now()): { text: string; clock: string } | null {
+  if (!t.on || !t.at) return null;
+  const at = new Date(t.at).getTime();
+  const unix = Math.floor(at / 1000);
+  if (t.mode === "up") {
+    const clock = timerElapsed(now - at);
+    return { clock, text: `**${t.label}**\n## ${clock}\n-# Started <t:${unix}:f> · updates every minute` };
+  }
+  const clock = timerClock(at - now);
+  return { clock, text: `**${t.label}**\n## ${clock}\n-# ${at > now ? `Ends <t:${unix}:f> (<t:${unix}:R>)` : `Ended <t:${unix}:f>`}` };
+}
+
+/** "6d 19h 6m", "2h 30m", "45m" or "45" (minutes) in ms. Null when it can't be read. */
+export function parseSpan(s: string): number | null {
+  const v = s.toLowerCase().replace(/\s*left$/, "").trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return Number(v) * 60_000;
+  if (!/^(\d+\s*[dhm]\s*)+$/.test(v)) return null;
+  let ms = 0;
+  for (const [, n, u] of v.matchAll(/(\d+)\s*([dhm])/g)) ms += Number(n) * (u === "d" ? 86400_000 : u === "h" ? 3600_000 : 60_000);
+  return ms <= 400 * 86400_000 ? ms : null;
+}
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v) ? v : null);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r/g, "").trim().slice(0, max) : "");
@@ -44,17 +105,22 @@ const url = (v: unknown) => {
 };
 export const roleIdList = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(snowflake).filter((x): x is string => !!x))].slice(0, 25);
 
+export const infoFieldStyle = (v: unknown): InfoFieldStyle => (INFO_FIELD_STYLES.some((s) => s.id === v) ? (v as InfoFieldStyle) : "plain");
+
 /** Cleans what the dashboard sent. Returns an error sentence when it can't be posted. */
 export function cleanInfoPost(b: Record<string, unknown>): InfoPostInput | string {
   const channelId = snowflake(b.channelId);
   if (!channelId) return "Pick a channel to post in.";
   const fields = (Array.isArray(b.fields) ? b.fields : [])
     .map((f) => (f && typeof f === "object" ? (f as Record<string, unknown>) : {}))
-    .map((f) => ({ name: text(f.name, 45), value: text(f.value, 1000) }))
+    .map((f) => ({ name: text(f.name, 45), value: text(f.value, 1000), style: infoFieldStyle(f.style) }))
     .filter((f) => f.name)
     .slice(0, INFO_FIELDS_MAX);
   if (!fields.length) return "Add at least one field with a heading.";
+  const timer = cleanInfoTimer(b.timer);
+  if (typeof timer === "string") return timer;
   return {
+    timer,
     channelId,
     title: text(b.title, 200),
     fields,
@@ -69,13 +135,23 @@ export function cleanInfoPost(b: Record<string, unknown>): InfoPostInput | strin
 /**
  * The words under a heading as Discord shows them. Several lines become a
  * list, and anything after "T1:" is bold: "• T1: **Chuds - Fairfield #1**".
+ * The heading's style is added on top: Bold wraps each line in **, Big makes
+ * each line a ### heading, Code box puts it all in a copyable box. Lines the
+ * person already formatted with ** are left alone.
  */
-export function infoFieldValue(value: string): string {
+export function infoFieldValue(value: string, style: InfoFieldStyle = "plain"): string {
   const lines = value.split("\n").map((l) => l.trim()).filter(Boolean);
   if (!lines.length) return "-";
-  if (lines.length === 1) return lines[0].slice(0, 1024);
+  if (style === "code") return "```\n" + lines.join("\n").replace(/```/g, "'''").slice(0, 1010) + "\n```";
+  // Small grey lines ("-# note") and headings keep their own look.
+  const own = (l: string) => /^(-#|#{1,3}) /.test(l);
+  const bold = (l: string) => (l.includes("**") || own(l) ? l : `**${l}**`);
+  if (style === "big") return lines.map((l) => (own(l) ? l : `### ${l}`)).join("\n").slice(0, 1024);
+  if (lines.length === 1) return (style === "bold" ? bold(lines[0]) : lines[0]).slice(0, 1024);
   return lines
     .map((l) => {
+      if (own(l)) return l;
+      if (style === "bold") return `• ${bold(l)}`;
       const i = l.indexOf(":");
       return i > 0 && i < 20 && l.slice(i + 1).trim() && !l.includes("**") ? `• ${l.slice(0, i + 1)} **${l.slice(i + 1).trim()}**` : `• ${l}`;
     })
@@ -83,9 +159,8 @@ export function infoFieldValue(value: string): string {
     .slice(0, 1024);
 }
 
-/** Short one-line fields sit side by side; lists get their own row. */
-export const infoFieldInline = (value: string) => !value.includes("\n") && value.length <= 40;
-
+/** Short one-line fields sit side by side; lists, big words and code boxes get their own row. */
+export const infoFieldInline = (value: string, style: InfoFieldStyle = "plain") => style !== "big" && style !== "code" && !value.includes("\n") && value.length <= 40;
 /** May this member use Update? Manage Server always can; else one of the picked roles. */
 export const canUpdatePost = (memberRoleIds: string[], manageServer: boolean, editRoleIds: string[]) => manageServer || editRoleIds.some((r) => memberRoleIds.includes(r));
 

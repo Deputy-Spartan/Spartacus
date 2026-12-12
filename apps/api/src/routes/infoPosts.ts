@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
-import { INFO_POSTS_MAX, cleanInfoPost } from "@spartacus/shared";
+import { INFO_POSTS_MAX, cleanGameIntel, cleanInfoPost } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
 import { getGuildChannels } from "../lib/discordRest";
 
-// Server info posts (Game Intel page). Saving posts it, or updates the
-// posted one. Staff with a picked role update the words from Discord.
+// Info Board (Posts & Stats › Info Board). Saving posts the board, or updates
+// the posted one. People with a picked role update the words from Discord.
 const router = Router();
 const P = "/guilds/:guildId/info-posts";
 
@@ -26,8 +26,17 @@ router.put(`${P}/:id?`, requireAuth, requireGuildPermission, async (req, res) =>
   if (!client) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
   const channels = await getGuildChannels(guildId);
   if (!channels.some((c) => c.id === input.channelId)) return res.status(400).json({ error: "That channel isn't in this server." });
-  const data = { ...input, fields: input.fields as unknown as object, editRoleIds: input.editRoleIds as unknown as object, updatedAt: new Date() };
-  const { syncInfoPost, removeInfoPost } = await import("@spartacus/bot");
+  const { syncInfoPost, removeInfoPost, clanServerStart } = await import("@spartacus/bot");
+  // A timer that follows the ROB RUN clan server starts from when it opened.
+  let timerClanId: number | null = null;
+  if (input.timer.followClan) {
+    const cfg = await prisma.gameIntelConfig.findUnique({ where: { guildId } });
+    const srv = await clanServerStart(cleanGameIntel((cfg ?? {}) as unknown as Record<string, unknown>).clanServer).catch(() => null);
+    if (!srv) return res.status(400).json({ error: "Pick your clan server first (Game Tools › ROB RUN), or MetaForge didn't answer. Try again in a minute." });
+    input.timer.at = new Date(srv.startTs).toISOString();
+    timerClanId = srv.id;
+  }
+  const data = { ...input, fields: input.fields as unknown as object, editRoleIds: input.editRoleIds as unknown as object, timer: input.timer as unknown as object, timerClanId, lastClock: null, updatedAt: new Date() };
 
   let rowId = id;
   if (id) {

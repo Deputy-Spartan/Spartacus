@@ -27,6 +27,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/game-intel": ["getGameIntel", "getModules"],
   "/staff-tools": ["getStaffTools", "getModules"],
   "/timers": ["getTimers"],
+  "/info-board": ["getInfoPosts"],
   "/embed-creator": ["getEmbedCreatorPresets"],
   "/errors": ["getAlertSettings", "getErrors"],
   "/events": ["getEventSettings", "getEventTemplates", "getEvents", "getSavedEmbeds"],

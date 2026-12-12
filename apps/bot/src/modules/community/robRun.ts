@@ -290,7 +290,7 @@ export async function clanCard(guildId: string) {
     new ButtonBuilder().setCustomId("gi:clanset:rr").setLabel("Change clan server").setEmoji("⭐").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${ROB_RUN_SOURCE}`).setLabel("Open on MetaForge"),
   );
-  if (!c) return { content: "No clan server is picked. Staff can tap ⭐ Change clan server, or pick it on the dashboard under Game Intel.", embeds: [], components: [back] };
+  if (!c) return { content: "No clan server is picked. Staff can tap ⭐ Change clan server, or pick it on the dashboard under Game Tools.", embeds: [], components: [back] };
   const data = await robRunServers(c.region);
   const now = Date.now();
   const srv = data.servers.find((x) => x.id === c.id) ?? data.servers.find((x) => x.name === c.name);
@@ -400,7 +400,7 @@ const lastBoard = new Map<string, string>();
 
 // Posts the board, or updates the posted one. Returns a problem, or null.
 export async function syncRobRunBoard(client: Client, guildId: string, force = false): Promise<string | null> {
-  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Tools first.";
   const row = await prisma.gameIntelConfig.findUnique({ where: { guildId } });
   const s = cleanGameIntel((row ?? {}) as unknown as Record<string, unknown>);
   if (!s.boardChannelId) return "Pick the channel for the board first.";
@@ -427,7 +427,7 @@ export async function syncRobRunBoard(client: Client, guildId: string, force = f
 // ---- The players-online channel ----
 
 export async function syncPlayersChannel(client: Client, guildId: string): Promise<string | null> {
-  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Tools first.";
   const s = await settingsOf(guildId);
   if (!s.playersChannelId) return "Pick the channel first.";
   const channel = await client.channels.fetch(s.playersChannelId).catch(() => null);

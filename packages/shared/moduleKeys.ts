@@ -130,7 +130,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   RAID_ALERTS: "Alert Buttons",
   MEMBER_TOOLS: "Member Tools",
   STAFF_TOOLS: "Staff Tools",
-  GAME_INTEL: "Game Intel",
+  GAME_INTEL: "Game Tools",
   CONFESSIONS: "Anonymous",
   MEMBER_MILESTONES: "Member Milestones",
   RULES_GATE: "Rules Gate",

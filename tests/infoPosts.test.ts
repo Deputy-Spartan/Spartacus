@@ -1,6 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canUpdatePost, cleanInfoPost, infoFieldInline, infoFieldValue, upForMs } from "../packages/shared/infoPosts";
+import { canUpdatePost, cleanInfoPost, cleanInfoTimer, infoFieldInline, infoFieldValue, infoTimerText, parseSpan, upForMs } from "../packages/shared/infoPosts";
+
+test("info board timer: typed spans", () => {
+  assert.equal(parseSpan("6d 19h 6m"), ((6 * 24 + 19) * 60 + 6) * 60_000);
+  assert.equal(parseSpan("2h30m"), 150 * 60_000);
+  assert.equal(parseSpan("45"), 45 * 60_000);
+  assert.equal(parseSpan("29m left"), 29 * 60_000);
+  assert.equal(parseSpan("soon"), null);
+  assert.equal(parseSpan(""), null);
+});
+
+test("info board timer: counts up and down, start never in the future", () => {
+  const now = Date.UTC(2026, 11, 12, 20, 0, 0);
+  const up = cleanInfoTimer({ on: true, mode: "up", at: new Date(now - (6 * 1440 + 19 * 60 + 6) * 60_000).toISOString(), label: "Server Lifetime:" }, now);
+  assert.ok(typeof up !== "string");
+  assert.equal(infoTimerText(up, now)?.clock, "6d 19h 6m");
+  assert.match(infoTimerText(up, now)!.text, /^\*\*Server Lifetime:\*\*\n## 6d 19h 6m/);
+  const future = cleanInfoTimer({ on: true, mode: "up", at: new Date(now + 3600_000).toISOString() }, now);
+  assert.ok(typeof future !== "string" && future.at === new Date(now).toISOString());
+  assert.equal(cleanInfoTimer({ on: true, mode: "down" }, now), "Pick when the timer ends.");
+  const down = cleanInfoTimer({ on: true, mode: "down", at: new Date(now + 90 * 60_000).toISOString(), followClan: true }, now);
+  assert.ok(typeof down !== "string");
+  assert.equal(down.followClan, false); // only count-up timers follow the clan server
+  assert.equal(infoTimerText(down, now)?.clock, "1h 30m left");
+  assert.equal(infoTimerText({ ...down, on: false }, now), null);
+});
 import { cleanTimerInput } from "../packages/shared/timers";
 
 const CH = "123456789012345678";
@@ -52,4 +77,19 @@ test("timer buttons and following the clan server are count-up only", () => {
   assert.ok(typeof down !== "string");
   assert.equal(down.buttons, false);
   assert.equal(down.followClan, false);
+});
+
+test("info board styles: bold, big and code box stick on every update", () => {
+  assert.equal(infoFieldValue("US-0 04868", "bold"), "**US-0 04868**");
+  assert.equal(infoFieldValue("**already**", "bold"), "**already**");
+  assert.equal(infoFieldValue("Meds\nArmor", "bold"), "• **Meds**\n• **Armor**");
+  assert.equal(infoFieldValue("Meds\n-# bring two", "bold"), "• **Meds**\n-# bring two");
+  assert.equal(infoFieldValue("6d 19h", "big"), "### 6d 19h");
+  assert.equal(infoFieldValue("04868", "code"), "```\n04868\n```");
+  assert.equal(infoFieldValue("Raid night"), "Raid night");
+  assert.equal(infoFieldInline("04868", "code"), false);
+  assert.equal(infoFieldInline("04868", "bold"), true);
+  const p = cleanInfoPost({ channelId: "123456789012345678", fields: [{ name: "Server:", value: "x", style: "bold" }, { name: "B:", value: "y", style: "huge" }] });
+  assert.ok(typeof p !== "string");
+  assert.deepEqual(p.fields.map((f) => f.style), ["bold", "plain"]);
 });

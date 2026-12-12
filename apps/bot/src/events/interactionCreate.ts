@@ -170,7 +170,7 @@ async function route(interaction: Interaction) {
 
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("gi:")) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "GAME_INTEL"))) {
-      await interaction.reply({ content: "⚠️ Game Intel is turned off in this server.", ephemeral: true });
+      await interaction.reply({ content: "⚠️ Game Tools is turned off in this server.", ephemeral: true });
       return;
     }
     const { handleGameIntel } = await import("../modules/community/gameIntel");

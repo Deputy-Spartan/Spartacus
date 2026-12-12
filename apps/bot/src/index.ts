@@ -19,6 +19,7 @@ import { startStreamGrowthJobs } from "./jobs/streamGrowth";
 import { startGiveawayEnderJob } from "./jobs/giveawayEnder";
 import { startStickyStopperJob } from "./jobs/stickyStopper";
 import { startTimerPostsJob } from "./modules/utility/timerPosts";
+import { startInfoBoardJob } from "./modules/utility/infoPosts";
 import { startGiveawayPosterJob } from "./jobs/giveawayPoster";
 import { startTicketPanelPosterJob } from "./jobs/ticketPanelPoster";
 import { startRolePanelPosterJob } from "./jobs/rolePanelPoster";
@@ -298,6 +299,7 @@ export function startBot() {
     startGiveawayEnderJob(c);
     startStickyStopperJob(c);
     startTimerPostsJob(c);
+    startInfoBoardJob(c);
     import("./modules/utility/channelLockAutomod").then((m) => m.syncAllLockAutomod(c)).catch(() => null);
     startGiveawayPosterJob(c);
     startTicketPanelPosterJob(c);

@@ -234,6 +234,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/info-board": {
+    prepared: "Nothing is posted ahead of time. Boards you post from the dashboard show up here.",
+    tryIt: [
+      "Open Info Board, tap + New Info Board, pick this channel, turn on the timer and tap Post it.",
+      "Tap ✏️ Update on the board, change a field and submit.",
+      "Tap ⏱️ Set timer and type 1h 5m. Then try it with an account that doesn't have a picked role.",
+    ],
+    needs: "A second account without the picked role, to check the lock.",
+  },
   "/giveaways": {
     prepared: "A test giveaway that ends in 10 minutes is posted here.",
     tryIt: ["Tap Enter.", "Wait for it to end and announce a winner.", "Run /giveaway-reroll with the giveaway's message ID."],

@@ -806,7 +806,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     tips: ["Amounts can be written like 250000, 250k, 1.5m or $250,000.", "Members need their DMs open for 🔖 to work. If they're closed, Spartacus tells them."],
   },
   "/game-intel": {
-    title: "Game Intel",
+    title: "Game Tools",
     purpose: "Game info right in Discord for every game on MetaForge: ROB RUN, ARC Raiders, WARDOGS, GTA VI and more. Members look things up with /intel or with drop-down menus, and each game can be kept to its own channels.",
     before: ["A channel for each game you play, like #rob-run-intel.", "For ROB RUN: a channel for the server board and a voice channel for the player count (both optional)."],
     steps: [
@@ -850,6 +850,18 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     members: ["See the countdown in the channel, shown in their own time zone.", "Get one ping when it's posted, and one more at the end only if you turned that on."],
     tips: ["The big clock is updated once a minute. Edits never send a notification.", "Use +5 min to push a running timer back, or Stop to remove the post."],
+  },
+  "/info-board": {
+    title: "Info Board",
+    purpose: "A post with headings and the words under them, like Server, Clan Name and Settlements, with an optional timer. People with the roles you pick update it right from Discord.",
+    before: ["A channel to post in."],
+    steps: [
+      "Tap + New Info Board. Write the title and the fields: a heading, then the words under it.",
+      "Add a logo or banner if you like, and turn on the timer if you want one.",
+      "Pick the channel and the roles that can update it, then tap Post it.",
+    ],
+    members: ["See the board in the channel.", "People with a picked role tap ✏️ Update to change the words, or ⏱️ Set timer to fix the clock."],
+    tips: ["Several lines under a heading become a list.", "People with Manage Server can always update a board.", "The timer changes once a minute. Edits never send a notification."],
   },
   "/counting-game": {
     title: "Counting Game",

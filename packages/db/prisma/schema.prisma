@@ -4000,6 +4000,9 @@ model InfoPost {
   bannerUrl   String   @default("")
   footer      String   @default("")
   editRoleIds Json     @default("[]")
+  timer       Json     @default("{}") // {on, label, mode up|down, at, followClan}
+  lastClock   String? // the timer clock last shown, so it's only edited when it changes
+  timerClanId Int? // the ROB RUN clan server the timer start was last taken from
   updatedAt   DateTime @default(now())
   createdAt   DateTime @default(now())
 

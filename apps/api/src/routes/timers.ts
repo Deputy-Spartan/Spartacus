@@ -39,7 +39,7 @@ router.post(P, requireAuth, requireGuildPermission, async (req, res) => {
     const cfg = await prisma.gameIntelConfig.findUnique({ where: { guildId } });
     const { clanServerStart } = await import("@spartacus/bot");
     const srv = await clanServerStart(cleanGameIntel((cfg ?? {}) as unknown as Record<string, unknown>).clanServer).catch(() => null);
-    if (!srv) return res.status(400).json({ error: "Pick your clan server first (Game Intel › ROB RUN), or MetaForge didn't answer. Try again in a minute." });
+    if (!srv) return res.status(400).json({ error: "Pick your clan server first (Game Tools › ROB RUN), or MetaForge didn't answer. Try again in a minute." });
     input.startsAt = new Date(srv.startTs).toISOString();
     clanServerId = srv.id;
   }

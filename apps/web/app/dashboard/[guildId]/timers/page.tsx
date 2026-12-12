@@ -219,7 +219,7 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
                   ]}
                   onChange={setFrom}
                 />
-                {from === "clan" && <p className="text-xs text-slate-500 mt-3">Counts from when your clan server opened (pick it under Game Intel › ROB RUN). When you pick a new clan server, the timer switches to it by itself within 5 minutes.</p>}
+                {from === "clan" && <p className="text-xs text-slate-500 mt-3">Counts from when your clan server opened (pick it under Game Tools › ROB RUN). When you pick a new clan server, the timer switches to it by itself within 5 minutes.</p>}
                 {from === "ahead" && (
                   <div className="grid grid-cols-2 gap-3 mt-3">
                     <div>

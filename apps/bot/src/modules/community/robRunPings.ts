@@ -171,7 +171,7 @@ async function pingsOf(guildId: string) {
 
 // Posts a test ping with the newest matching server. Nobody is pinged.
 export async function sendServerPingTest(client: Client, guildId: string): Promise<string | null> {
-  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Tools first.";
   const p = await pingsOf(guildId);
   if (!p.channelId) return "Pick the channel for the pings first.";
   const channel = await channelOf(client, p);
@@ -186,7 +186,7 @@ export async function sendServerPingTest(client: Client, guildId: string): Promi
 
 // Posts the 🔔 Notify me message in the ping channel.
 export async function postServerPingOptIn(client: Client, guildId: string): Promise<string | null> {
-  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Tools first.";
   const p = await pingsOf(guildId);
   if (!p.roleId) return "Pick the ping role first. The button gives members that role.";
   const channel = await channelOf(client, p);

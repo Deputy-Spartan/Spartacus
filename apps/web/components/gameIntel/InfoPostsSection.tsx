@@ -1,24 +1,45 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INFO_FIELDS_MAX, INFO_POST_DEFAULTS, infoFieldInline, infoFieldValue, type InfoPostInput } from "@spartacus/shared";
+import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, INFO_POST_DEFAULTS, INFO_TIMER_DEFAULTS, infoFieldInline, infoFieldValue, infoTimerText, type InfoField, type InfoPostInput, type InfoTimer } from "@spartacus/shared";
 import { api, type InfoPostRow } from "../../lib/api";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { RolesPicker } from "../ui/RolesPicker";
 import { ImageUrlField } from "../ui/ImageUrlField";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../ui/DiscordPreview";
 
-// Game Intel › 📌 Server info posts. Make the post here once; after that,
+// Posts & Stats › 📌 Info Board. Make the board here once; after that,
 // people with a picked role tap ✏️ Update in Discord to change the words
-// under each heading.
+// under each heading, and ⏱️ Set timer to fix the clock.
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const toLocal = (iso: string | null) => {
+  const d = iso ? new Date(iso) : new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fromLocal = (s: string) => {
+  const t = new Date(s).getTime();
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+};
 
 const label = "text-xs font-semibold text-slate-400 block mb-1.5";
 const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
 const btn = "rounded-lg bg-neon-blue px-4 py-2 text-sm font-semibold text-base-950 disabled:opacity-40";
 const btn2 = "rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold hover:border-white/25 disabled:opacity-40";
 
+// The formatting buttons above each words box.
+const FORMATS = [
+  { label: "Bold", text: "B", cls: "font-extrabold", before: "**", after: "**", sample: "bold words" },
+  { label: "Italic", text: "I", cls: "italic", before: "*", after: "*", sample: "slanted words" },
+  { label: "Underline", text: "U", cls: "underline", before: "__", after: "__", sample: "underlined words" },
+  { label: "Strike through", text: "S", cls: "line-through", before: "~~", after: "~~", sample: "crossed out" },
+  { label: "Small grey line", text: "sm", cls: "", before: "\n-# ", after: "", sample: "small note" },
+  { label: "Link", text: "🔗", cls: "", before: "[", after: "](https://)", sample: "link words" },
+];
+
 type Draft = Omit<InfoPostInput, "channelId"> & { channelId: string | null };
-const fresh = (): Draft => ({ ...INFO_POST_DEFAULTS, fields: INFO_POST_DEFAULTS.fields.map((f) => ({ ...f })), channelId: null });
+const fresh = (): Draft => ({ ...INFO_POST_DEFAULTS, fields: INFO_POST_DEFAULTS.fields.map((f) => ({ ...f })), timer: { ...INFO_TIMER_DEFAULTS }, channelId: null });
 
 export function InfoPostsSection({ guildId }: { guildId: string }) {
   const [posts, setPosts] = useState<InfoPostRow[] | null>(null);
@@ -32,12 +53,27 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
   }, [guildId]);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
-  const setField = (n: number, p: Partial<{ name: string; value: string }>) => set({ fields: d.fields.map((f, i) => (i === n ? { ...f, ...p } : f)) });
+  const setTimer = (p: Partial<InfoTimer>) => setD((x) => ({ ...x, timer: { ...x.timer, ...p } }));
+  const setField = (n: number, p: Partial<InfoField>) => set({ fields: d.fields.map((f, i) => (i === n ? { ...f, ...p } : f)) });
+
+  // Formatting buttons: wrap the highlighted words (or a sample) in Discord's marks.
+  function format(n: number, before: string, after: string, sample: string) {
+    const el = document.getElementById(`ip-val-${n}`) as HTMLTextAreaElement | null;
+    const v = d.fields[n].value;
+    const [a, b] = el ? [el.selectionStart, el.selectionEnd] : [v.length, v.length];
+    const picked = v.slice(a, b) || sample;
+    setField(n, { value: (v.slice(0, a) + before + picked + after + v.slice(b)).slice(0, 1000) });
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(a + before.length, a + before.length + picked.length);
+    });
+  }
 
   function open(p: InfoPostRow | null) {
     setMsg(null);
     setEditing(p ? p.id : "new");
-    setD(p ? { channelId: p.channelId, title: p.title, fields: p.fields.map((f) => ({ ...f })), color: p.color, logoUrl: p.logoUrl, bannerUrl: p.bannerUrl, footer: p.footer, editRoleIds: [...p.editRoleIds] } : fresh());
+    setD(p ? { channelId: p.channelId, title: p.title, fields: p.fields.map((f) => ({ ...f })), color: p.color, logoUrl: p.logoUrl, bannerUrl: p.bannerUrl, footer: p.footer, editRoleIds: [...p.editRoleIds], timer: { ...INFO_TIMER_DEFAULTS, ...(p.timer ?? {}) } } : fresh());
   }
 
   async function save() {
@@ -60,7 +96,7 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this post? It's taken down from Discord too.")) return;
+    if (!confirm("Delete this board? It's taken down from Discord too.")) return;
     setBusy(true);
     try {
       setPosts((await api.deleteInfoPost(guildId, id)).posts);
@@ -71,7 +107,8 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
   }
 
   const named = d.fields.filter((f) => f.name.trim());
-  const missing = [!d.channelId && "Pick a channel", !named.length && "Add a field with a heading"].filter(Boolean) as string[];
+  const missing = [!d.channelId && "Pick a channel", !named.length && "Add a field with a heading", d.timer.on && d.timer.mode === "down" && !d.timer.at && "Pick when the timer ends"].filter(Boolean) as string[];
+  const tt = infoTimerText({ ...d.timer, at: d.timer.at ?? new Date().toISOString() });
 
   return (
     <div className="grid gap-4">
@@ -82,7 +119,10 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
           {posts.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold truncate">{p.title || "Untitled post"}</p>
+                <p className="text-sm font-semibold truncate">
+                  {p.title || "Untitled board"}
+                  {p.timer?.on ? " · ⏱️" : ""}
+                </p>
                 <p className="text-xs text-slate-500">
                   {p.fields.map((f) => f.name).join(" · ")} · {p.editRoleIds.length ? `${p.editRoleIds.length} role${p.editRoleIds.length === 1 ? "" : "s"} can update` : "only Manage Server can update"}
                 </p>
@@ -95,12 +135,12 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
               </button>
             </li>
           ))}
-          {posts.length === 0 && editing === null && <p className="text-sm text-slate-500">No info posts yet.</p>}
+          {posts.length === 0 && editing === null && <p className="text-sm text-slate-500">No boards yet.</p>}
         </ul>
       )}
       {editing === null && (
         <button type="button" className={`justify-self-start ${btn}`} onClick={() => open(null)}>
-          + New info post
+          + New Info Board
         </button>
       )}
       {msg && editing === null && <p className={`text-xs ${msg.ok ? "text-emerald-400" : "text-rose-400"}`}>{msg.text}</p>}
@@ -113,15 +153,31 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
               <input id="ip-title" className={field} maxLength={200} value={d.title} onChange={(e) => set({ title: e.target.value })} />
             </div>
             <div>
-              <span className={label}>Fields: the heading, then the words under it. Several lines become a list.</span>
+              <span className={label}>Fields: the heading, then the words under it. Several lines become a list. Pick a style once and every Update in Discord keeps it.</span>
               <div className="grid gap-2">
                 {d.fields.map((f, n) => (
-                  <div key={n} className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)_auto] items-start">
-                    <input className={field} maxLength={45} aria-label={`Field ${n + 1} heading`} placeholder="Heading, like Server:" value={f.name} onChange={(e) => setField(n, { name: e.target.value })} />
-                    <textarea className={field} rows={Math.min(5, Math.max(1, f.value.split("\n").length))} maxLength={1000} aria-label={`Field ${n + 1} words`} placeholder="The words under it" value={f.value} onChange={(e) => setField(n, { value: e.target.value })} />
-                    <button type="button" aria-label={`Remove field ${n + 1}`} className={`${btn2} text-slate-400`} onClick={() => set({ fields: d.fields.filter((_, i) => i !== n) })}>
-                      ✕
-                    </button>
+                  <div key={n} className="grid gap-2 rounded-lg border border-white/10 p-2.5">
+                    <div className="flex gap-2">
+                      <input className={field} maxLength={45} aria-label={`Field ${n + 1} heading`} placeholder="Heading, like Server:" value={f.name} onChange={(e) => setField(n, { name: e.target.value })} />
+                      <button type="button" aria-label={`Remove field ${n + 1}`} className={`${btn2} text-slate-400`} onClick={() => set({ fields: d.fields.filter((_, i) => i !== n) })}>
+                        ✕
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-slate-500 mr-1">Style:</span>
+                      {INFO_FIELD_STYLES.map((st) => (
+                        <button key={st.id} type="button" aria-pressed={(f.style ?? "plain") === st.id} onClick={() => setField(n, { style: st.id })} className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${(f.style ?? "plain") === st.id ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+                          {st.label}
+                        </button>
+                      ))}
+                      <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+                      {FORMATS.map((x) => (
+                        <button key={x.label} type="button" title={x.label} aria-label={x.label} onClick={() => format(n, x.before, x.after, x.sample)} className={`h-7 min-w-7 rounded-md border border-white/10 px-1.5 text-xs text-slate-200 hover:border-white/25 ${x.cls}`}>
+                          {x.text}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea id={`ip-val-${n}`} className={field} rows={Math.min(5, Math.max(1, f.value.split("\n").length))} maxLength={1000} aria-label={`Field ${n + 1} words`} placeholder="The words under it" value={f.value} onChange={(e) => setField(n, { value: e.target.value })} />
                   </div>
                 ))}
               </div>
@@ -140,6 +196,63 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
                 <span className={label}>Banner (bottom)</span>
                 <ImageUrlField guildId={guildId} value={d.bannerUrl} onChange={(bannerUrl) => set({ bannerUrl })} placeholder="https://… or upload" />
               </div>
+            </div>
+            <div className={`rounded-xl border px-3 py-2.5 grid gap-3 ${d.timer.on ? "border-neon-blue/30 bg-neon-blue/5" : "border-white/10"}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">⏱️ Timer on the board</p>
+                  <p className="text-xs text-slate-500">A big clock at the top that counts up (like a server&apos;s lifetime) or down (like time until an event). It changes once a minute.</p>
+                </div>
+                <ToggleSwitch enabled={d.timer.on} onChange={(on) => setTimer({ on })} label="Timer on the board" />
+              </div>
+              {d.timer.on && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={label} htmlFor="ip-tlabel">Timer name</label>
+                      <input id="ip-tlabel" className={field} maxLength={60} value={d.timer.label} onChange={(e) => setTimer({ label: e.target.value })} />
+                    </div>
+                    <div>
+                      <span className={label}>Counts</span>
+                      <div className="flex gap-1.5">
+                        {(
+                          [
+                            ["up", "⏱️ Up"],
+                            ["down", "⏳ Down"],
+                          ] as const
+                        ).map(([m, t]) => (
+                          <button key={m} type="button" aria-pressed={d.timer.mode === m} onClick={() => setTimer({ mode: m, at: null, followClan: false })} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${d.timer.mode === m ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  {d.timer.mode === "up" ? (
+                    <>
+                      {!d.timer.followClan && (
+                        <div>
+                          <label className={label} htmlFor="ip-tstart">Started at (now or earlier)</label>
+                          <input id="ip-tstart" type="datetime-local" className={field} max={toLocal(null)} value={toLocal(d.timer.at)} onChange={(e) => setTimer({ at: fromLocal(e.target.value) })} />
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">🖥️ Follow our ROB RUN clan server</p>
+                          <p className="text-xs text-slate-500">Counts from when the clan server opened, and switches by itself when you pick a new one (Game Tools › ROB RUN).</p>
+                        </div>
+                        <ToggleSwitch enabled={d.timer.followClan} onChange={(followClan) => setTimer({ followClan })} label="Follow our ROB RUN clan server" />
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <label className={label} htmlFor="ip-tend">Ends at</label>
+                      <input id="ip-tend" type="datetime-local" className={field} value={d.timer.at ? toLocal(d.timer.at) : ""} onChange={(e) => setTimer({ at: fromLocal(e.target.value) })} />
+                    </div>
+                  )}
+                  <p className="text-xs text-slate-500">In Discord, people with a picked role get ⏱️ Set timer{d.timer.mode === "up" ? " and 🔄 Start at 0" : ""} on the board.</p>
+                </>
+              )}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -170,9 +283,11 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
           <div className="grid gap-2 min-w-0">
             <p className="text-sm font-medium">👁 Preview in Discord</p>
             <DiscordMessage content={d.title ? `# ${d.title}` : null} time="Today at 5:00 AM">
-              <DiscordEmbed color={d.color} fields={named.map((f) => ({ name: `__${f.name}__`, value: infoFieldValue(f.value), inline: infoFieldInline(f.value) }))} thumbnailUrl={d.logoUrl || null} imageUrl={d.bannerUrl || null} footer={d.footer ? `${d.footer} · Updated • Today at 5:00 AM` : "Updated • Today at 5:00 AM"} />
+              <DiscordEmbed color={d.color} description={tt?.text ?? null} fields={named.map((f) => ({ name: `__${f.name}__`, value: infoFieldValue(f.value, f.style), inline: infoFieldInline(f.value, f.style) }))} thumbnailUrl={d.logoUrl || null} imageUrl={d.bannerUrl || null} footer={d.footer ? `${d.footer} · Updated • Today at 5:00 AM` : "Updated • Today at 5:00 AM"} />
               <DiscordButtonRow>
                 <DiscordButton label="Update" emoji="✏️" />
+                {tt && <DiscordButton label="Set timer" emoji="⏱️" />}
+                {tt && d.timer.mode === "up" && <DiscordButton label="Start at 0" emoji="🔄" />}
               </DiscordButtonRow>
             </DiscordMessage>
           </div>

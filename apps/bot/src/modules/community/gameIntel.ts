@@ -171,7 +171,7 @@ export function panelMessage(game: IntelGame) {
   ];
   const embed = new EmbedBuilder()
     .setColor(game.color)
-    .setTitle(`${game.emoji} ${game.name} Intel`)
+    .setTitle(`${game.emoji} ${game.name} Tools`)
     .setDescription(
       [
         game.sets.length ? "Pick what you want to look up from the menu below, or tap **🔎 Search** and type a name." : "Pick from the menu below.",
@@ -191,7 +191,7 @@ export function panelMessage(game: IntelGame) {
 export async function postIntelPanel(client: Client, guildId: string, gameId: string): Promise<string | null> {
   const game = intelGame(gameId);
   if (!game) return "That game isn't on the list.";
-  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Intel first.";
+  if (!(await isModuleEnabled(guildId, "GAME_INTEL"))) return "Turn on Game Tools first.";
   const s = await intelSettings(guildId);
   const g = s.games[game.id];
   if (!g.on) return `Turn on ${game.name} first.`;

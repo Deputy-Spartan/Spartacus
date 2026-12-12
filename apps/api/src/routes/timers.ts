@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
-import { TIMER_MAX_MINUTES, TIMER_MAX_RUNNING, cleanTimerInput } from "@spartacus/shared";
+import { TIMER_MAX_MINUTES, TIMER_MAX_RUNNING, cleanGameIntel, cleanTimerInput } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
@@ -33,7 +33,18 @@ router.post(P, requireAuth, requireGuildPermission, async (req, res) => {
   const running = await prisma.timerPost.count({ where: { guildId, status: "running" } });
   if (running >= TIMER_MAX_RUNNING) return res.status(400).json({ error: `You already have ${TIMER_MAX_RUNNING} timers running. Stop one first.` });
 
-  const row = await prisma.timerPost.create({ data: { guildId, ...input, channelId: input.channelId!, startsAt: input.startsAt ? new Date(input.startsAt) : null, endsAt: new Date(input.endsAt) } });
+  // Following the ROB RUN clan server: start from when it opened.
+  let clanServerId: number | null = null;
+  if (input.followClan) {
+    const cfg = await prisma.gameIntelConfig.findUnique({ where: { guildId } });
+    const { clanServerStart } = await import("@spartacus/bot");
+    const srv = await clanServerStart(cleanGameIntel((cfg ?? {}) as unknown as Record<string, unknown>).clanServer).catch(() => null);
+    if (!srv) return res.status(400).json({ error: "Pick your clan server first (Game Intel › ROB RUN), or MetaForge didn't answer. Try again in a minute." });
+    input.startsAt = new Date(srv.startTs).toISOString();
+    clanServerId = srv.id;
+  }
+
+  const row = await prisma.timerPost.create({ data: { guildId, ...input, clanServerId, channelId: input.channelId!, startsAt: input.startsAt ? new Date(input.startsAt) : null, endsAt: new Date(input.endsAt) } });
   const { postTimer } = await import("@spartacus/bot");
   const error = await postTimer(client, row.id).catch((e: Error) => e.message);
   if (error) {

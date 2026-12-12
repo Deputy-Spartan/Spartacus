@@ -13,6 +13,7 @@ import {
 } from "discord.js";
 import {
   RARITY,
+  BOARD_SHOW_DEFAULT,
   ROB_RUN_CREDIT,
   ROB_RUN_REGIONS,
   ROB_RUN_SOURCE,
@@ -136,10 +137,9 @@ function nextWipeText(data: RobRunServers, clan: ClanServer | null, region: RobR
     lines.push("🔴 **Next veteran servers to wipe:**");
     for (const s of m.wipes) lines.push(`• ${s.name} · #${s.id} · closes about ${when(s.startTs + SERVER_LIFE_MS)}${s.id === m.clan?.id ? " ⭐ that's ours" : ""}`);
   } else lines.push("🔴 **Next veteran servers to wipe:** no veteran servers up right now.");
-  if (m.clan && m.closes != null) lines.push(`⭐ **Our server:** ${m.clan.name} · up ${duration(now - m.clan.startTs)} · closes about ${m.closes > now ? `${t(m.closes, "f")} (${t(m.closes)})` : "any time now"}`);
-  if (m.opens != null) lines.push(`🆕 **Our next server:** new ones open ${t(m.opens, "f")} (${t(m.opens)}), the first opening after ours closes`);
-  else if (m.clan) lines.push("🆕 **Our next server:** MetaForge hasn't posted the next opening yet.");
-  return { text: lines.join("\n"), key: [m.wipes.map((s) => s.id),m.clan?.id ?? null, m.opens] };
+  if (m.opens != null) lines.push(`🆕 **Then move to** the new servers opening ${t(m.opens, "f")} (${t(m.opens)})`);
+  else if (m.clan) lines.push("🆕 MetaForge hasn't posted the next opening yet.");
+  return lines.join("\n");
 }
 
 function serverHead(data: RobRunServers, players: number | null, region: RobRunRegion) {
@@ -149,7 +149,7 @@ function serverHead(data: RobRunServers, players: number | null, region: RobRunR
   const fields = [
     ...field("Servers up", `${data.servers.length} (${data.servers.length - vets} first-timers, ${vets} veterans)`, true),
     ...field("Next ones open", next ? `${t(next, "t")} (${t(next)})` : null, true),
-    ...field("Fill levels", SERVER_LEVELS.map(([e, l], i) => `${e} ${data.servers.filter((s) => serverLevel(s.occupancy) === SERVER_LEVELS[i]).length} ${l.toLowerCase()}`).join(" · ")),
+    ...field("How full they are (like in game)", fillLine(data)),
   ];
   const top = [
     data.maintenance?.active ? `🛠️ **Maintenance right now**${data.maintenance.notice ? `: ${data.maintenance.notice}` : ""}` : "✅ No maintenance",
@@ -158,25 +158,74 @@ function serverHead(data: RobRunServers, players: number | null, region: RobRunR
   return { fields, top };
 }
 
-// The auto-updating board: the clan server and the quietest servers.
-export async function boardMessage(region: RobRunRegion, clan: ClanServer | null = null) {
+// 🟩 25 low · 🟨 158 medium · 🟥 4 high: the same words the game uses.
+const fillLine = (data: RobRunServers) => SERVER_LEVELS.map(([e, l], i) => `${e} ${data.servers.filter((s) => serverLevel(s.occupancy) === SERVER_LEVELS[i]).length} ${l.toLowerCase()}`).join(" · ");
+
+// The board's clan server part: how full it is, how long it's been up, when
+// it closes, and when the new servers to move to open.
+function clanBlock(data: RobRunServers, clan: ClanServer | null, region: RobRunRegion, now: number) {
+  const change = "Staff can tap **⭐ Change clan server** below.";
+  if (!clan) return ["⭐ **No clan server picked yet.**", change];
+  if (clan.region !== region) return [`⭐ **Our clan server: ${clan.name}** is in ${regionName(clan.region)}. This board shows ${regionName(region)}.`];
+  const m = nextMove(data.servers, clan, data.regions.find((r) => r.id === region)?.nextScheduledTs ?? null, now);
+  if (!m.clan || m.closes == null) return [`⭐ **Our clan server: ${clan.name}** · 🔴 closed or gone`, change];
+  const lv = serverLevel(m.clan.occupancy);
+  return [
+    `⭐ **Our clan server: ${m.clan.name}** · #${m.clan.id}`,
+    `${m.clan.vet ? "Veterans" : "First-timers"} · ${lv[0]} ${lv[1]} right now · up ${duration(now - m.clan.startTs)}`,
+    m.closes > now ? `⏳ Closes about ${t(m.closes, "f")} (${t(m.closes)})` : "⏳ Closing any time now",
+    m.opens != null ? `🆕 Then move to the new servers opening ${t(m.opens, "f")} (${t(m.opens)})` : "🆕 MetaForge hasn't posted the next opening yet.",
+  ];
+}
+
+// The board's buttons: staff change the clan server, everyone can open MetaForge.
+const boardRow = () =>
+  new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("gi:clanset:rr").setLabel("Change clan server").setEmoji("⭐").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(ROB_RUN_SOURCE).setLabel("Servers on MetaForge"),
+  );
+
+// The auto-updating board: the clan server, the veteran servers wiping next,
+// and a short list of servers with room (`show` of them, 0 = none).
+export async function boardMessage(region: RobRunRegion, clan: ClanServer | null = null, show = BOARD_SHOW_DEFAULT) {
   const [data, players] = await Promise.all([robRunServers(region), robRunPlayers().catch(() => null)]);
   const now = Date.now();
-  const room = pickServers(data.servers, "0", "all").slice(0, 12);
-  const { fields, top } = serverHead(data, players, region);
-  const clanText = clanLine(data, clan, region, now);
-  const wipe = nextWipeText(data, clan, region, now);
+  const roomAll = pickServers(data.servers, "0", "all");
+  const room = roomAll.slice(0, show);
+  const wipes = nextMove(data.servers, null, null, now).wipes;
+  const next = data.regions.find((r) => r.id === region)?.nextScheduledTs ?? null;
+  const vets = data.servers.filter((s) => s.vet).length;
+  const top = [
+    data.maintenance?.active ? `🛠️ **Maintenance right now**${data.maintenance.notice ? `: ${data.maintenance.notice}` : ""}` : "✅ No maintenance",
+    players != null ? `👥 **${players.toLocaleString("en-US")}** playing` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const lines = [
+    top,
+    "",
+    ...clanBlock(data, clan, region, now),
+    "",
+    "🔴 **Next veteran servers to wipe**",
+    ...(wipes.length ? wipes.map((s, i) => `${i + 1}. ${s.name} · #${s.id} · closes about ${s.startTs + SERVER_LIFE_MS > now ? t(s.startTs + SERVER_LIFE_MS) : "any time now"}${s.id === clan?.id ? " ⭐ ours" : ""}`) : ["No veteran servers up right now."]),
+    ...(show > 0 ? ["", `🟩 **Servers with room** · ${room.length} of ${roomAll.length}`, ...(room.length ? room.map((s) => serverLine(s, clan?.id ?? null, now)) : ["None right now."])] : []),
+  ];
+  const fields = [
+    ...field("🆕 New servers open", next ? `${t(next, "t")} (${t(next)})` : null, true),
+    ...field("📊 Servers up", `${data.servers.length} · ${data.servers.length - vets} first-timers, ${vets} veterans`, true),
+    ...field("How full they are (like in game)", fillLine(data)),
+  ];
+  const desc = lines.join("\n").slice(0, 4000);
   const embed = new EmbedBuilder()
     .setColor(data.maintenance?.active ? 0xe0a21b : 0x3ba55d)
     .setTitle(`🖥️ ROB RUN servers · ${regionName(region)}`)
-    .setDescription([...top, clanText, "", `**🟩 Servers with room** (${pickServers(data.servers, "0", "all").length})`, ...room.map((s) => serverLine(s, clan?.id ?? null, now)), "", "Pick **Servers** on the panel to see them all."].filter((x, i, a) => x !== "" || (a[i - 1] ?? "") !== "").join("\n").slice(0, 4000))
+    .setDescription(desc)
     .addFields(fields)
-    .addFields(...field("⏳ Next wipe", wipe.text))
     .setFooter({ text: `${ROB_RUN_CREDIT} · updates every 10 minutes` })
     .setTimestamp(new Date());
-  // The hash leaves out the time, so the board is only edited when something changed.
-  const hash = createHash("sha1").update(JSON.stringify([data.maintenance, data.servers.length, room.map((x) => [x.id, x.occupancy]), clanText.replace(/up [^·]+/, ""), players, wipe.key])).digest("hex");
-  return { body: { embeds: [embed], components: [creditRow("Servers on MetaForge")] }, hash };
+  // The hash leaves out uptimes, so the board is only edited when something changed.
+  const hash = createHash("sha1").update(JSON.stringify([desc.replace(/up \d[^·\n]*/g, ""), fields])).digest("hex");
+  return { body: { embeds: [embed], components: [boardRow()] }, hash };
 }
 
 const PER_PAGE = 20;
@@ -238,15 +287,16 @@ export async function clanCard(guildId: string) {
   const c = s.clanServer;
   const back = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`gi:srv:rr:${c?.region ?? s.boardRegion}:0:all:0:c`).setLabel("All servers").setEmoji("🖥️").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("gi:clanset:rr").setLabel("Change clan server").setEmoji("⭐").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${ROB_RUN_SOURCE}`).setLabel("Open on MetaForge"),
   );
-  if (!c) return { content: "No clan server is picked. Staff pick it on the dashboard under Game Intel.", embeds: [], components: [back] };
+  if (!c) return { content: "No clan server is picked. Staff can tap ⭐ Change clan server, or pick it on the dashboard under Game Intel.", embeds: [], components: [back] };
   const data = await robRunServers(c.region);
   const now = Date.now();
   const srv = data.servers.find((x) => x.id === c.id) ?? data.servers.find((x) => x.name === c.name);
   if (srv) {
     const embed = serverEmbed(srv, c.region, "⭐ Clan server: ", now);
-    embed.addFields(...field("⏳ Next wipe", nextWipeText(data, c, c.region, now).text));
+    embed.addFields(...field("⏳ Next wipe", nextWipeText(data, c, c.region, now)));
     return { content: "", embeds: [embed], components: [back] };
   }
   const gone = data.closed.find((x) => x.id === c.id) ?? data.closed.find((x) => x.name === c.name);
@@ -314,6 +364,38 @@ export async function serverByCode(region: RobRunRegion, id: number) {
   const again = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setCustomId("gi:srvfind:rr").setLabel("Search again").setEmoji("🔎").setStyle(ButtonStyle.Secondary));
   return { content: "", embeds: [embed], components: [again] };
 }
+// ⭐ Change clan server (staff): what they typed, searched in the board's
+// region. One match is saved straight away; more show a list.
+// Picks: gi:clanpick:rr, value "<region>|<id>".
+export async function clanSearchView(client: Client, guildId: string, typed: string) {
+  const s = await settingsOf(guildId);
+  const region = s.boardRegion;
+  const data = await robRunServers(region);
+  const now = Date.now();
+  const hits = findServers(data.servers, typed, 25);
+  const again = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(new ButtonBuilder().setCustomId("gi:clanset:rr").setLabel("Search again").setEmoji("🔎").setStyle(ButtonStyle.Secondary));
+  if (hits.length === 1) return setClanServer(client, guildId, region, hits[0].id);
+  if (!hits.length) return { content: `No server called **${typed.slice(0, 40)}** in ${regionName(region)} right now. Check the name, or type its code like 4868.`, embeds: [], components: [again] };
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("gi:clanpick:rr")
+    .setPlaceholder("Pick the clan server…")
+    .addOptions(hits.map((x) => ({ label: `${x.name} · #${x.id}`.slice(0, 100), value: `${region}|${x.id}`, emoji: serverLevel(x.occupancy)[0], description: `${x.vet ? "Veterans" : "First-timers"} · up ${duration(now - x.startTs)}`.slice(0, 100) })));
+  return { content: `🔎 **${hits.length}** servers match **${typed.slice(0, 40)}**. Pick the clan server:`, embeds: [], components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(menu), again] };
+}
+
+// Saves the new clan server, updates the board now, and shows its card.
+export async function setClanServer(client: Client, guildId: string, region: RobRunRegion, id: number) {
+  const data = await robRunServers(region);
+  const srv = data.servers.find((x) => x.id === id);
+  if (!srv) return { content: `Server #${id} isn't up anymore. Try another one.`, embeds: [], components: [] };
+  const clanServer: ClanServer = { region, id: srv.id, name: srv.name };
+  await prisma.gameIntelConfig.upsert({ where: { guildId }, create: { guildId, clanServer: clanServer as unknown as object }, update: { clanServer: clanServer as unknown as object } });
+  const problem = await syncRobRunBoard(client, guildId, true).catch(() => "The board didn't update. It will on its next 10 minute update.");
+  const card = await clanCard(guildId);
+  const note = problem && problem !== "Pick the channel for the board first." ? `\n⚠️ ${problem}` : "";
+  return { ...card, content: `✅ The clan server is now **${srv.name}** (#${srv.id}).${note}` };
+}
+
 const lastBoard = new Map<string, string>();
 
 // Posts the board, or updates the posted one. Returns a problem, or null.
@@ -324,7 +406,7 @@ export async function syncRobRunBoard(client: Client, guildId: string, force = f
   if (!s.boardChannelId) return "Pick the channel for the board first.";
   const channel = await client.channels.fetch(s.boardChannelId).catch(() => null);
   if (!isSendableChannel(channel)) return "Spartacus can't post in that channel. Check it can see the channel and send messages there.";
-  const msg = await boardMessage(s.boardRegion, s.clanServer).catch(() => null);
+  const msg = await boardMessage(s.boardRegion, s.clanServer, s.boardShow).catch(() => null);
   if (!msg) return "MetaForge didn't answer. Try again in a minute.";
   const old = row?.boardMessageId ? await channel.messages.fetch(row.boardMessageId).catch(() => null) : null;
   if (old && !force && lastBoard.get(guildId) === msg.hash) return null;

@@ -3976,10 +3976,34 @@ model TimerPost {
   endsAt         DateTime // count-up timers get 9999-12-31 (never ends)
   status         String   @default("running") // running | done | stopped
   lastClock      String?
+  buttons        Boolean  @default(false) // count-up: ✏️ Update + start-over buttons on the post
+  editRoleIds    Json     @default("[]") // who can use them (Manage Server always can)
+  followClan     Boolean  @default(false) // count-up: from when the ROB RUN clan server opened
+  clanServerId   Int? // the clan server the start time was last taken from
   createdAt      DateTime @default(now())
 
   @@index([status, endsAt])
   @@index([guildId, createdAt])
+}
+
+// Server info posts (Game Intel page): headings and the words under them.
+// Staff with a picked role tap ✏️ Update in Discord to change the words.
+model InfoPost {
+  id          String   @id @default(cuid())
+  guildId     String
+  channelId   String
+  messageId   String?
+  title       String   @default("")
+  fields      Json     @default("[]") // [{name, value}], 5 at most
+  color       String   @default("#5865f2")
+  logoUrl     String   @default("")
+  bannerUrl   String   @default("")
+  footer      String   @default("")
+  editRoleIds Json     @default("[]")
+  updatedAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([guildId])
 }
 
 // Alert Buttons: a member's snoozed ping roles, given back at `until`.
@@ -4053,6 +4077,7 @@ model GameIntelConfig {
   boardChannelId   String?
   boardMessageId   String?
   boardRegion      String  @default("eu")
+  boardShow        Int     @default(5) // how many "servers with room" the board lists
   playersChannelId String?
   playersFormat    String  @default("🎮 ROB RUN: {count} playing")
   alertGear        Boolean @default(true)

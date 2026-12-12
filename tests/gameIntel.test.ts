@@ -35,6 +35,10 @@ test("settings: ROB RUN starts on, the rest off, bad ids dropped", () => {
   assert.equal(s.games["rob-run"].shareChannelId, null);
   assert.equal(s.boardRegion, "eu");
   assert.equal(s.playersFormat, "🎮 ROB RUN: {count} playing");
+  assert.equal(s.boardShow, 5); // servers with room on the board
+  assert.equal(cleanGameIntel({ boardShow: 0 }).boardShow, 0);
+  assert.equal(cleanGameIntel({ boardShow: 50 }).boardShow, 12);
+  assert.equal(cleanGameIntel({ boardShow: "lots" }).boardShow, 5);
   assert.equal(Object.keys(s.games).length, INTEL_GAMES.length);
   assert.equal(new Set(INTEL_GAMES.map((g) => g.code)).size, INTEL_GAMES.length);
 });

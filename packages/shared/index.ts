@@ -46,5 +46,6 @@ export * from "./serverTools";
 export * from "./commandLocks";
 export * from "./robRun";
 export * from "./gameIntel";
+export * from "./infoPosts";
 export * from "./applicationFlow";
 export * from "./gameStats";

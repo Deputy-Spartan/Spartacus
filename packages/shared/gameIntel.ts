@@ -92,6 +92,7 @@ export interface GameIntelSettings {
   // ROB RUN extras
   boardChannelId: string | null;
   boardRegion: RobRunRegion;
+  boardShow: number; // how many "servers with room" the board lists (0 = none)
   playersChannelId: string | null;
   playersFormat: string; // {count}
   alertGear: boolean;
@@ -142,6 +143,8 @@ export interface ClanServer {
 }
 
 export const INTEL_PLACES_MAX = 25;
+export const BOARD_SHOW_PICKS = [0, 3, 5, 8, 12] as const;
+export const BOARD_SHOW_DEFAULT = 5;
 export const PLAYERS_FORMAT = "🎮 ROB RUN: {count} playing";
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v) ? v : null);
@@ -161,10 +164,12 @@ export function cleanGameIntel(b: Record<string, unknown>): GameIntelSettings {
     };
   }
   const f = typeof b.playersFormat === "string" ? b.playersFormat.replace(/\s+/g, " ").trim().slice(0, 90) : "";
+  const show = Number(b.boardShow);
   return {
     games,
     boardChannelId: snowflake(b.boardChannelId),
     boardRegion: b.boardRegion === "na" ? "na" : "eu",
+    boardShow: b.boardShow != null && Number.isInteger(show) ? Math.min(12, Math.max(0, show)) : BOARD_SHOW_DEFAULT,
     playersChannelId: snowflake(b.playersChannelId),
     playersFormat: f.includes("{count}") ? f : PLAYERS_FORMAT,
     alertGear: b.alertGear !== false,

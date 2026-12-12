@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, findServers, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion, type ServerPings } from "@spartacus/shared";
+import { BOARD_SHOW_PICKS, INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, findServers, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion, type ServerPings } from "@spartacus/shared";
 import { api, type DiscordChannels, type GameIntelView } from "../../../../lib/api";
 import { useAutoSave } from "../../../../lib/useAutoSave";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
@@ -12,6 +12,7 @@ import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
 import { RoleSelect } from "../../../../components/ui/RoleSelect";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
 import { SettingRow, SettingsSection } from "../../../../components/ui/Settings";
+import { InfoPostsSection } from "../../../../components/gameIntel/InfoPostsSection";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage, DiscordSelect } from "../../../../components/ui/DiscordPreview";
 
 const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
@@ -380,7 +381,7 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
                 )}
               </SettingsSection>
 
-              <SettingsSection title="🖥️ ROB RUN server board" description="One post that updates itself every 10 minutes: maintenance, players, your clan server, and the servers with room.">
+              <SettingsSection title="🖥️ ROB RUN server board" description="One post that updates itself every 10 minutes: your clan server, the veteran servers wiping next, and servers with room. Staff can tap ⭐ Change clan server on it.">
                 <SettingRow label="Channel" help="Like #rob-run-servers. Members only need to read it.">
                   <ChannelSelect guildId={guildId} value={s.boardChannelId} onChange={(id) => set({ boardChannelId: id || null })} placeholder="No board" />
                 </SettingRow>
@@ -393,11 +394,26 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
                     ))}
                   </div>
                 </SettingRow>
+                <SettingRow label="Servers with room to list" help="How many open servers the board lists under your clan server. 0 hides the list.">
+                  <div className="flex flex-wrap gap-2">
+                    {BOARD_SHOW_PICKS.map((n) => (
+                      <button key={n} type="button" aria-pressed={s.boardShow === n} onClick={() => set({ boardShow: n })} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${s.boardShow === n ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+                        {n === 0 ? "None" : n}
+                      </button>
+                    ))}
+                  </div>
+                </SettingRow>
                 <div className="py-3 grid gap-2">
                   <button type="button" className={`justify-self-start ${btn}`} disabled={!!busy || !s.boardChannelId} onClick={() => run("board", () => api.postRobRunBoard(guildId), "✅ The board is posted. It updates itself every 10 minutes.")}>
                     {busy === "board" ? "Posting…" : v.posted ? "Update the board now" : "Post the board"}
                   </button>
                   {say("board")}
+                </div>
+              </SettingsSection>
+
+              <SettingsSection title="📌 Server info posts" description="A post with headings and the words under them, like Server, Clan Name and Settlements. People with the roles you pick tap ✏️ Update in Discord to change the words.">
+                <div className="py-3">
+                  <InfoPostsSection guildId={guildId} />
                 </div>
               </SettingsSection>
 

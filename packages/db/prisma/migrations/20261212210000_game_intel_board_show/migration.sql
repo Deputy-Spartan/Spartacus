@@ -1,0 +1,1 @@
+ALTER TABLE "GameIntelConfig" ADD COLUMN "boardShow" INTEGER NOT NULL DEFAULT 5;

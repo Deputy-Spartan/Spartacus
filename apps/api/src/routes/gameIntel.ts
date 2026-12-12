@@ -58,6 +58,7 @@ router.put(P, requireAuth, requireGuildPermission, async (req, res) => {
     panels,
     boardChannelId: s.boardChannelId,
     boardRegion: s.boardRegion,
+    boardShow: s.boardShow,
     playersChannelId: s.playersChannelId,
     playersFormat: s.playersFormat,
     alertGear: s.alertGear,

@@ -2332,6 +2332,15 @@ export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "
 export interface TimersView {
   timers: TimerRow[];
 }
+export type InfoPostRow = import("@spartacus/shared").InfoPostInput & {
+  id: string;
+  messageId: string | null;
+  updatedAt: string;
+};
+export interface InfoPostsView {
+  posts: InfoPostRow[];
+  error?: string | null;
+}
 
 export interface GameIntelView {
   settings: import("@spartacus/shared").GameIntelSettings;
@@ -2529,6 +2538,9 @@ export const api = {
   extendTimer: (guildId: string, id: string, minutes: number) => request<TimersView>(`/guilds/${guildId}/timers/${id}/extend`, { method: "POST", body: JSON.stringify({ minutes }) }),
   stopTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}/stop`, { method: "POST", body: "{}" }),
   removeTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}`, { method: "DELETE" }),
+  getInfoPosts: (guildId: string) => request<InfoPostsView>(`/guilds/${guildId}/info-posts`),
+  saveInfoPost: (guildId: string, id: string | null, p: import("@spartacus/shared").InfoPostInput) => request<InfoPostsView>(`/guilds/${guildId}/info-posts${id ? `/${id}` : ""}`, { method: "PUT", body: JSON.stringify(p) }),
+  deleteInfoPost: (guildId: string, id: string) => request<InfoPostsView>(`/guilds/${guildId}/info-posts/${id}`, { method: "DELETE" }),
   saveRaidAlerts: (guildId: string, s: import("@spartacus/shared").RaidAlertSettings, panel?: string | null) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts${panel ? `?panel=${encodeURIComponent(panel)}` : ""}`, { method: "PUT", body: JSON.stringify(s) }),
   postRaidAlertPanel: (guildId: string, panel?: string | null) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/post${panel ? `?panel=${encodeURIComponent(panel)}` : ""}`, { method: "POST", body: "{}" }),
   savePlayingNow: (guildId: string, s: import("@spartacus/shared").PlayingNowSettings) => request<PlayingNowView>(`/guilds/${guildId}/playing-now`, { method: "PUT", body: JSON.stringify(s) }),

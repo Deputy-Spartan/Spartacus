@@ -1,11 +1,26 @@
 import cron from "node-cron";
-import { Client, EmbedBuilder, type MessageCreateOptions, type MessageMentionOptions } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  Client,
+  EmbedBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  type ButtonInteraction,
+  type MessageCreateOptions,
+  type MessageMentionOptions,
+  type ModalSubmitInteraction,
+} from "discord.js";
 import type { TimerPost } from "@prisma/client";
-import { timerEndMessage, timerMessage } from "@spartacus/shared";
+import { cleanGameIntel, timerEndMessage, timerMessage, upForMs, type ClanServer } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
 import { withLock } from "../../lib/lock";
+import { NOT_ALLOWED, mayUpdate } from "../../lib/canUpdate";
+import { robRunServers } from "../../lib/gameIntelData";
 
 // Timers posted from the dashboard (Posts & Stats › Timers). One message is
 // posted; Discord's time codes count down by themselves, and the big clock
@@ -30,7 +45,17 @@ function payload(t: TimerPost, now = Date.now()) {
         })(),
       ]
     : [];
-  return { content: m.content ?? "", embeds, clock: m.clock };
+  // Count-up timers can carry ✏️ Update and 🔄 start-over buttons (tmr:edit / tmr:zero).
+  const components =
+    t.mode === "up" && t.buttons && t.status === "running"
+      ? [
+          new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder().setCustomId(`tmr:edit:${t.id}`).setLabel("Update").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId(`tmr:zero:${t.id}`).setLabel("New server (start at 0)").setEmoji("🔄").setStyle(ButtonStyle.Secondary),
+          ),
+        ]
+      : [];
+  return { content: m.content ?? "", embeds, components, clock: m.clock };
 }
 
 async function channelOf(client: Client, id: string) {
@@ -117,7 +142,67 @@ function armTimer(client: Client, t: Pick<TimerPost, "id" | "endsAt">) {
   );
 }
 
+// ---- The buttons on count-up timers ----
+
+export async function handleTimerButton(i: ButtonInteraction | ModalSubmitInteraction) {
+  const [, what, id] = i.customId.split(":");
+  const t = id ? await prisma.timerPost.findUnique({ where: { id } }) : null;
+  if (!t || t.guildId !== i.guildId || t.status !== "running" || t.mode !== "up") return void (await i.reply({ content: "This timer isn't running anymore.", ephemeral: true }));
+  if (!mayUpdate(i, t.editRoleIds)) return void (await i.reply({ content: NOT_ALLOWED, ephemeral: true }));
+  const up = Math.max(0, Date.now() - (t.startsAt ?? t.createdAt).getTime());
+
+  if (what === "edit" && i.isButton()) {
+    const box = (key: string, label: string, value: number) => new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(key).setLabel(label).setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(6).setValue(String(value)));
+    const total = Math.floor(up / 60_000);
+    const modal = new ModalBuilder()
+      .setCustomId(`tmr:set:${t.id}`)
+      .setTitle(`Update ${t.name}`.slice(0, 45))
+      .addComponents(box("d", "Up for: days", Math.floor(total / 1440)), box("h", "Hours", Math.floor(total / 60) % 24), box("m", "Minutes", total % 60));
+    return void (await i.showModal(modal));
+  }
+
+  let startsAt: Date | null = null;
+  if (what === "set" && i.isModalSubmit()) {
+    const ms = upForMs(i.fields.getTextInputValue("d"), i.fields.getTextInputValue("h"), i.fields.getTextInputValue("m"));
+    if (ms == null) return void (await i.reply({ content: "Type whole numbers, like 6 days, 19 hours, 6 minutes.", ephemeral: true }));
+    startsAt = new Date(Date.now() - ms);
+  }
+  if (what === "zero" && i.isButton()) startsAt = new Date();
+  if (!startsAt) return;
+  await i.deferReply({ ephemeral: true });
+  await prisma.timerPost.update({ where: { id: t.id }, data: { startsAt } });
+  await refreshTimer(i.client, t.id).catch((e) => logError("bot", e, t.guildId));
+  await i.editReply({ content: what === "zero" ? "✅ Started over at 0." : "✅ Updated. It counts on from there." });
+}
+
+// Count-up timers that follow the ROB RUN clan server take its start time,
+// and switch when staff pick a new clan server. A start time typed with
+// ✏️ Update stays until the clan server changes.
+async function followClanServers(client: Client) {
+  const rows = await prisma.timerPost.findMany({ where: { status: "running", mode: "up", followClan: true }, take: 100 });
+  const clans = new Map<string, ClanServer | null>();
+  for (const t of rows) {
+    if (!clans.has(t.guildId)) {
+      const cfg = await prisma.gameIntelConfig.findUnique({ where: { guildId: t.guildId } }).catch(() => null);
+      clans.set(t.guildId, cleanGameIntel((cfg ?? {}) as unknown as Record<string, unknown>).clanServer);
+    }
+    const srv = await clanServerStart(clans.get(t.guildId) ?? null);
+    if (!srv || srv.id === t.clanServerId) continue;
+    await prisma.timerPost.update({ where: { id: t.id }, data: { startsAt: new Date(srv.startTs), clanServerId: srv.id } });
+    await refreshTimer(client, t.id).catch((e) => logError("bot", e, t.guildId));
+  }
+}
+
+/** The clan server's code and when it opened, or null when it isn't up. */
+export async function clanServerStart(clan: ClanServer | null): Promise<{ id: number; startTs: number } | null> {
+  if (!clan) return null;
+  const data = await robRunServers(clan.region).catch(() => null);
+  const s = data?.servers.find((x) => x.id === clan.id) ?? data?.servers.find((x) => x.name === clan.name);
+  return s && s.startTs > 0 ? { id: s.id, startTs: s.startTs } : null;
+}
+
 export function startTimerPostsJob(client: Client) {
+  cron.schedule("*/5 * * * *", () => void followClanServers(client).catch((e) => logError("bot", e)));
   cron.schedule("* * * * *", async () => {
     try {
       const now = Date.now();

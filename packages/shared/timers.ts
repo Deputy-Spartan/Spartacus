@@ -33,6 +33,12 @@ export interface TimerInput {
   mode: "down" | "up";
   startsAt: string | null; // ISO time, count-up only
   endsAt: string; // ISO time (count-up timers get TIMER_NO_END)
+  /** Count-up only: ✏️ Update and 🔄 start-over buttons on the post. */
+  buttons: boolean;
+  /** Who can use the buttons (Manage Server always can). */
+  editRoleIds: string[];
+  /** Count-up only: count from when the ROB RUN clan server opened, and follow a new one. */
+  followClan: boolean;
 }
 
 /** Count-up timers never end on their own: they get this far-off end time. */
@@ -52,6 +58,9 @@ export const TIMER_DEFAULTS: Omit<TimerInput, "endsAt" | "startsAt"> = {
   endMessage: "⏰ Time's up! {name} is starting now.",
   rePing: false,
   deleteWhenDone: false,
+  buttons: false,
+  editRoleIds: [],
+  followClan: false,
 };
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,25}$/.test(v) ? v : null);
@@ -93,6 +102,9 @@ export function cleanTimerInput(b: Record<string, unknown>, now = Date.now()): T
     mode: up ? "up" : "down",
     startsAt: start === null ? null : new Date(start).toISOString(),
     endsAt: new Date(end).toISOString(),
+    buttons: up && b.buttons === true,
+    editRoleIds: [...new Set((Array.isArray(b.editRoleIds) ? b.editRoleIds : []).map(snowflake).filter((x): x is string => !!x))].slice(0, 25),
+    followClan: up && b.followClan === true,
   };
 }
 

@@ -7,8 +7,9 @@ import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
 import { RoleSelect } from "../../../../components/ui/RoleSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
+import { RolesPicker } from "../../../../components/ui/RolesPicker";
 import { PageGuideButton } from "../../../../components/nav/PageGuideButton";
-import { DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
+import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
 import { DiscordMarkdown } from "../../../../components/ui/DiscordMarkdown";
 
 // Posts & Stats › Timers: build a countdown, write the message, post it.
@@ -19,7 +20,7 @@ const label = "text-[11px] uppercase tracking-wider text-slate-500 font-semibold
 const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
 type Draft = Omit<TimerInput, "endsAt" | "startsAt">;
 type Length = number | "custom" | "date";
-type From = "now" | "ahead" | "date";
+type From = "now" | "ahead" | "date" | "clan";
 
 function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
   return (
@@ -81,7 +82,7 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
       if (saved?.length !== undefined) setLength(saved.length);
       if (typeof saved?.hrs === "number") setHrs(saved.hrs);
       if (typeof saved?.mins === "number") setMins(saved.mins);
-      if (saved?.from === "now" || saved?.from === "ahead" || saved?.from === "date") setFrom(saved.from);
+      if (saved?.from === "now" || saved?.from === "ahead" || saved?.from === "date" || saved?.from === "clan") setFrom(saved.from);
       if (typeof saved?.aheadH === "number") setAheadH(saved.aheadH);
       if (typeof saved?.aheadM === "number") setAheadM(saved.aheadM);
       if (typeof saved?.fromAt === "string" && saved.fromAt) setFromAt(saved.fromAt);
@@ -139,7 +140,7 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
 
   const post = () =>
     act(
-      () => api.postTimer(guildId, up ? { ...d, startsAt: new Date(from === "date" ? startsAt : from === "ahead" ? Date.now() - (aheadH * 60 + aheadM) * 60_000 : Date.now()).toISOString(), endsAt: TIMER_NO_END } : { ...d, startsAt: null, endsAt: new Date(endsAt).toISOString() }),
+      () => api.postTimer(guildId, up ? { ...d, followClan: from === "clan", startsAt: new Date(from === "date" ? startsAt : from === "ahead" ? Date.now() - (aheadH * 60 + aheadM) * 60_000 : Date.now()).toISOString(), endsAt: TIMER_NO_END } : { ...d, startsAt: null, endsAt: new Date(endsAt).toISOString() }),
       "✓ Timer posted.",
     );
 
@@ -161,6 +162,12 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
     <div className="grid gap-3">
       <DiscordMessage content={msg.content} time={`Today at ${new Date(now).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}>
         {msg.embed && <DiscordEmbed color={msg.embed.color} title={msg.embed.title} description={msg.embed.description} footer={up ? `Started • ${fmtStart(Number.isFinite(startsAt) ? startsAt : now)}` : `Ends • ${fmtEnd(endsAt)}`} />}
+        {up && d.buttons && (
+          <DiscordButtonRow>
+            <DiscordButton label="Update" emoji="✏️" />
+            <DiscordButton label="New server (start at 0)" emoji="🔄" />
+          </DiscordButtonRow>
+        )}
       </DiscordMessage>
       {!up && d.endOn && (
         <div>
@@ -208,9 +215,11 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
                     ["now", "When I post it (0m)"],
                     ["ahead", "Already going for…"],
                     ["date", "Pick a date"],
+                    ["clan", "🖥️ Our ROB RUN clan server"],
                   ]}
                   onChange={setFrom}
                 />
+                {from === "clan" && <p className="text-xs text-slate-500 mt-3">Counts from when your clan server opened (pick it under Game Intel › ROB RUN). When you pick a new clan server, the timer switches to it by itself within 5 minutes.</p>}
                 {from === "ahead" && (
                   <div className="grid grid-cols-2 gap-3 mt-3">
                     <div>
@@ -336,6 +345,17 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
               {switchRow("🕒 Big clock", `Large "${up ? "18h 51m" : "29m left"}" under the message. Changes once a minute, no pings.`, d.bigClock, (bigClock) => set({ bigClock }))}
               {!up && switchRow("⏰ Time's up message", "A new post in the same channel when it ends.", d.endOn, (endOn) => set({ endOn }), <textarea className={field} rows={2} maxLength={2000} value={d.endMessage} onChange={(e) => set({ endMessage: e.target.value })} aria-label="Time's up message" />)}
               {!up && d.endOn && d.ping && switchRow("🔔 Ping again when time is up", "Pings the same people in the time's up message.", d.rePing, (rePing) => set({ rePing }))}
+              {up &&
+                switchRow(
+                  "✏️ Update buttons on the post",
+                  "Update (set how long it's been up) and New server (start at 0), right on the post.",
+                  d.buttons,
+                  (buttons) => set({ buttons }),
+                  <div>
+                    <span className={label}>🔒 Who can use them</span>
+                    <RolesPicker guildId={guildId} value={d.editRoleIds} onChange={(editRoleIds) => set({ editRoleIds })} empty="No roles picked: only people with Manage Server can." add="Add a role that can update…" />
+                  </div>,
+                )}
               {!up && switchRow("🗑️ Delete the timer post when it ends", "Off leaves it in the channel, showing Time's up.", d.deleteWhenDone, (deleteWhenDone) => set({ deleteWhenDone }))}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -156,6 +156,18 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  // ✏️ Update on server info posts, and on count-up timers.
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("ipost:")) {
+    const { handleInfoPost } = await import("../modules/utility/infoPosts");
+    await handleInfoPost(interaction);
+    return;
+  }
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("tmr:")) {
+    const { handleTimerButton } = await import("../modules/utility/timerPosts");
+    await handleTimerButton(interaction);
+    return;
+  }
+
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("gi:")) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "GAME_INTEL"))) {
       await interaction.reply({ content: "⚠️ Game Intel is turned off in this server.", ephemeral: true });

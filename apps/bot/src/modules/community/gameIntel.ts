@@ -6,6 +6,7 @@ import {
   EmbedBuilder,
   MessageFlags,
   ModalBuilder,
+  PermissionFlagsBits,
   StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -40,7 +41,7 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { intelEntry, intelLive, intelSearch, intelSet, isSearchSet, robRunItems, robRunServers, robRunWeapons, warmIntel, within } from "../../lib/gameIntelData";
-import { boardMessage, clanCard, findServerView, heistEmbed, itemEmbed, serverByCode, serverView, startRobRunJobs } from "./robRun";
+import { boardMessage, clanCard, clanSearchView, setClanServer, findServerView, heistEmbed, itemEmbed, serverByCode, serverView, startRobRunJobs } from "./robRun";
 
 // Game Intel: lookups for every game on MetaForge. /intel, and a panel per
 // game with drop-downs and buttons so nobody has to type a command. Each game
@@ -120,7 +121,7 @@ export async function entryEmbed(game: IntelGame, setId: string, e: IntelEntry) 
 
 const ts = (ms: number) => Math.floor(ms / 1000);
 export async function liveEmbed(game: IntelGame, s: GameIntelSettings): Promise<EmbedBuilder | null> {
-  if (game.id === "rob-run") return ((await boardMessage(s.boardRegion, s.clanServer).catch(() => null))?.body.embeds[0] as EmbedBuilder | undefined) ?? null;
+  if (game.id === "rob-run") return ((await boardMessage(s.boardRegion, s.clanServer, s.boardShow).catch(() => null))?.body.embeds[0] as EmbedBuilder | undefined) ?? null;
   const j = (await intelLive(game.id).catch(() => null)) as Record<string, unknown> | null;
   if (!j) return null;
   const embed = new EmbedBuilder().setColor(game.color).setFooter({ text: `${game.name} · ${INTEL_CREDIT}` }).setTimestamp(new Date());
@@ -307,8 +308,20 @@ export async function handleGameIntel(i: Ix) {
   const game = intelGame(code ?? "");
   if (!game || !i.guildId) return void (await i.reply({ content: "That panel is out of date.", ephemeral: true }).catch(() => null));
   const s = await intelSettings(i.guildId);
+  // ⭐ Change clan server: staff only, and it works on the board wherever it's posted.
+  const clanEdit = game.id === "rob-run" && ["clanset", "clanq", "clanpick"].includes(what);
+  if (clanEdit && !i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return void (await i.reply({ content: "Only staff with **Manage Server** can change the clan server.", ephemeral: true }));
+  if (what === "clanset" && clanEdit && i.isButton()) {
+    const modal = new ModalBuilder()
+      .setCustomId("gi:clanq:rr")
+      .setTitle("Change the clan server")
+      .addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("q").setLabel("Server name or code").setPlaceholder(s.clanServer ? `Now: ${s.clanServer.name}`.slice(0, 100) : "Like Hidden Mesa, or 4868").setStyle(TextInputStyle.Short).setMinLength(2).setMaxLength(40).setRequired(true)),
+      );
+    return void (await i.showModal(modal));
+  }
   const place = await placeOf(i.client, i.channelId);
-  if (!intelAllowed(s.games[game.id], place.id, place.parents)) return void (await i.reply({ content: wrongPlace(s, game), ephemeral: true }));
+  if (!clanEdit && !intelAllowed(s.games[game.id], place.id, place.parents)) return void (await i.reply({ content: wrongPlace(s, game), ephemeral: true }));
 
   if (what === "srvfind" && i.isButton()) {
     const modal = new ModalBuilder()
@@ -367,6 +380,11 @@ export async function handleGameIntel(i: Ix) {
       return void (await show(await serverView(i.guildId, region === "na" ? "na" : "eu", lv, kd, Number(page) || 0)));
     }
     if (what === "clan" && game.id === "rob-run") return void (await show(await clanCard(i.guildId)));
+    if (what === "clanq" && i.isModalSubmit()) return void (await show(await clanSearchView(i.client, i.guildId, i.fields.getTextInputValue("q"))));
+    if (what === "clanpick" && i.isStringSelectMenu()) {
+      const [region, id] = (i.values[0] ?? "").split("|");
+      return void (await show(await setClanServer(i.client, i.guildId, region === "na" ? "na" : "eu", Number(id))));
+    }
     if (what === "srvq" && i.isModalSubmit()) return void (await show(await findServerView(i.fields.getTextInputValue("q"))));
     if (what === "srvpick" && i.isStringSelectMenu()) {
       const [region, id] = (i.values[0] ?? "").split("|");

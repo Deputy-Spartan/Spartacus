@@ -96,6 +96,43 @@ export interface GameIntelSettings {
   playersFormat: string; // {count}
   alertGear: boolean;
   clanServer: ClanServer | null; // the server the clan plays on, starred everywhere
+  serverPings: ServerPings;
+}
+
+// 🆕 Pings when new ROB RUN servers open, and a heads-up before the daily ones.
+export type ServerPingKind = "ft" | "vet";
+export interface ServerPings {
+  on: boolean;
+  channelId: string | null;
+  roleId: string | null; // null = post without a ping
+  regions: RobRunRegion[];
+  kinds: ServerPingKind[];
+  headsUp: boolean; // a post before the scheduled daily opening
+  headsUpMins: 15 | 30 | 60;
+  optIn: boolean; // a 🔔 Notify me button that gives or takes the ping role
+  cleanup: boolean; // delete a ping once its server has closed
+}
+export const SERVER_PINGS_DEFAULTS: ServerPings = { on: false, channelId: null, roleId: null, regions: ["na"], kinds: ["vet"], headsUp: true, headsUpMins: 30, optIn: true, cleanup: false };
+
+export function cleanServerPings(v: unknown): ServerPings {
+  const b = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const d = SERVER_PINGS_DEFAULTS;
+  const pick = <T extends string>(x: unknown, ok: readonly T[], fallback: T[]) => {
+    const list = [...new Set((Array.isArray(x) ? x : []).filter((y): y is T => ok.includes(y as T)))];
+    return list.length ? list : fallback;
+  };
+  const mins = Number(b.headsUpMins);
+  return {
+    on: typeof b.on === "boolean" ? b.on : d.on,
+    channelId: snowflake(b.channelId),
+    roleId: snowflake(b.roleId),
+    regions: pick<RobRunRegion>(b.regions, ["eu", "na"], d.regions),
+    kinds: pick<ServerPingKind>(b.kinds, ["ft", "vet"], d.kinds),
+    headsUp: typeof b.headsUp === "boolean" ? b.headsUp : d.headsUp,
+    headsUpMins: mins === 15 || mins === 60 ? mins : 30,
+    optIn: typeof b.optIn === "boolean" ? b.optIn : d.optIn,
+    cleanup: typeof b.cleanup === "boolean" ? b.cleanup : d.cleanup,
+  };
 }
 
 export interface ClanServer {
@@ -132,6 +169,7 @@ export function cleanGameIntel(b: Record<string, unknown>): GameIntelSettings {
     playersFormat: f.includes("{count}") ? f : PLAYERS_FORMAT,
     alertGear: b.alertGear !== false,
     clanServer: cleanClanServer(b.clanServer),
+    serverPings: cleanServerPings(b.serverPings),
   };
 }
 

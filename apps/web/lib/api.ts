@@ -2511,6 +2511,7 @@ export const api = {
   postRobRunBoard: (guildId: string) => request<GameIntelView>(`/guilds/${guildId}/game-intel/post`, { method: "POST", body: "{}" }),
   robRunServerList: (guildId: string, region: "eu" | "na") =>
     request<{ region: string; servers: Array<{ id: number; name: string; occupancy: number; startTs: number; vet: boolean }>; error: string | null }>(`/guilds/${guildId}/game-intel/servers?region=${region}`),
+  robRunServerPing: (guildId: string, what: "test" | "optin") => request<GameIntelView>(`/guilds/${guildId}/game-intel/server-pings/${what}`, { method: "POST", body: "{}" }),
   robRunPlayers: (guildId: string, make = false) => request<GameIntelView>(`/guilds/${guildId}/game-intel/players${make ? "?make=1" : ""}`, { method: "POST", body: "{}" }),
   getMemberTools: (guildId: string) => request<MemberToolsView>(`/guilds/${guildId}/member-tools`),
   saveMemberTools: (guildId: string, s: import("@spartacus/shared").MemberToolsSettings) => request<MemberToolsView>(`/guilds/${guildId}/member-tools`, { method: "PUT", body: JSON.stringify(s) }),

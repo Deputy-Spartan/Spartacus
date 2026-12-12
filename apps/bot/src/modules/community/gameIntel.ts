@@ -302,6 +302,8 @@ export async function searchGame(game: IntelGame, q: string, ms = 8000): Promise
 export async function handleGameIntel(i: Ix) {
   const [, what, code, ...rest] = i.customId.split(":");
   if (what === "noop") return void (await i.deferUpdate().catch(() => null));
+  // 🔔 Notify me on a ROB RUN server ping: works wherever the ping was posted.
+  if (what === "rrping" && i.isButton()) return void (await (await import("./robRunPings")).handleServerPingButton(i));
   const game = intelGame(code ?? "");
   if (!game || !i.guildId) return void (await i.reply({ content: "That panel is out of date.", ephemeral: true }).catch(() => null));
   const s = await intelSettings(i.guildId);
@@ -414,6 +416,7 @@ async function gamesInUse(client: Client) {
 
 export function startGameIntelJobs(client: Client) {
   startRobRunJobs(client);
+  void import("./robRunPings").then((m) => m.startServerPingJob(client));
   // Loads the games in use ahead of time (and every 6 hours), so lookups are quick.
   const warm = () => gamesInUse(client).then(warmIntel).catch(() => null);
   setTimeout(warm, 60_000);

@@ -132,6 +132,30 @@ export function pickServers(list: RobRunServer[], level: ServerLevelPick, kind: 
     .sort((a, b) => b.startTs - a.startTs);
 }
 
+// ---- New server pings ----
+
+// A server only counts as new while it's this young, so a restart or a list
+// that shifts pages never pings old servers.
+export const NEW_SERVER_WINDOW_MS = 45 * 60_000;
+export const SEEN_KEEP = 80;
+
+// The servers to ping: not seen before and opened in the last 45 minutes,
+// oldest first. `seen` is the ids already handled for this region and kind.
+export function newServersToPing<T extends { id: number; startTs: number }>(list: T[], seen: number[], now: number): T[] {
+  const had = new Set(seen);
+  return list.filter((s) => !had.has(s.id) && s.startTs > 0 && now - s.startTs < NEW_SERVER_WINDOW_MS && s.startTs <= now + 60_000).sort((a, b) => a.startTs - b.startTs);
+}
+
+// The seen list after a check: the newest ids first, kept short.
+export const nextSeen = (seen: number[], list: Array<{ id: number }>) => [...new Set([...list.map((s) => s.id), ...seen])].slice(0, SEEN_KEEP);
+
+// Is it time for the heads-up before the scheduled opening at `next`?
+// `sentFor` is the opening the last heads-up was for.
+export function headsUpDue(next: number | null | undefined, mins: number, sentFor: number | null | undefined, now: number) {
+  if (!next || next <= now || sentFor === next) return false;
+  return next - now <= mins * 60_000;
+}
+
 // Servers matching what someone typed: a code ("3617" or "#3617") finds
 // that one server; anything else matches names, starts-with first.
 export function findServers<T extends { id: number; name: string }>(list: T[], typed: string, max = 25): T[] {

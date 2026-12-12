@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, findServers, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion } from "@spartacus/shared";
+import { INTEL_GAMES, INTEL_PLACES_MAX, ROB_RUN_REGIONS, SERVER_LIFE_MS, duration, findServers, intelWrongPlace, playersChannelName, serverLevel, type ClanServer, type GameIntelSettings, type IntelGame, type IntelGameSettings, type RobRunRegion, type ServerPings } from "@spartacus/shared";
 import { api, type DiscordChannels, type GameIntelView } from "../../../../lib/api";
 import { useAutoSave } from "../../../../lib/useAutoSave";
 import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
+import { RoleSelect } from "../../../../components/ui/RoleSelect";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
 import { SettingRow, SettingsSection } from "../../../../components/ui/Settings";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage, DiscordSelect } from "../../../../components/ui/DiscordPreview";
@@ -204,6 +205,15 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
   const say = (where: string) => result?.where === where && <p className={`text-xs ${result.ok ? "text-emerald-400" : "text-rose-400"}`}>{result.text}</p>;
   const count = v.players ?? 143262;
   const rr = s.games["rob-run"];
+  const sp = s.serverPings;
+  const setPings = (p: Partial<ServerPings>) => set({ serverPings: { ...sp, ...p } });
+  // A chip list keeps at least one picked.
+  const flip = <T,>(list: T[], x: T) => (list.includes(x) ? (list.length > 1 ? list.filter((y) => y !== x) : list) : [...list, x]);
+  const chip = (on: boolean, label: string, onClick: () => void) => (
+    <button key={label} type="button" aria-pressed={on} onClick={onClick} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${on ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+      {label}
+    </button>
+  );
   const onCount = INTEL_GAMES.filter((g) => s.games[g.id]?.on).length;
   const pg = INTEL_GAMES.find((g) => g.id === preview) ?? INTEL_GAMES[0];
   const nameOf = (id: string) => channels?.categories.find((c) => c.id === id)?.name ?? channels?.textChannels.find((c) => c.id === id)?.name ?? "channel";
@@ -296,6 +306,78 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
             <>
               <SettingsSection title="⭐ ROB RUN clan server" description="The server your clan plays on. It gets a star on the board and the server list, and members can tap ⭐ Clan server to see its uptime, fill level and when it closes.">
                 <ClanServerPicker guildId={guildId} value={s.clanServer} onChange={(clanServer) => set({ clanServer })} />
+              </SettingsSection>
+
+              <SettingsSection title="🆕 ROB RUN new server pings" description="A ping in Discord when a new server opens, and a heads-up before the daily ones. Spartacus checks MetaForge every 5 minutes.">
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Ping when new servers open</p>
+                    <p className="text-xs text-slate-500">Only servers that open after you turn this on.</p>
+                  </div>
+                  <ToggleSwitch enabled={sp.on} onChange={(on) => setPings({ on })} label="Ping when new servers open" />
+                </div>
+                {sp.on && (
+                  <>
+                    <SettingRow label="Post in" help="The channel for the pings.">
+                      <ChannelSelect guildId={guildId} value={sp.channelId} onChange={(id) => setPings({ channelId: id || null })} placeholder="Pick a channel" />
+                    </SettingRow>
+                    <SettingRow label="Ping role" help="Who gets notified. Leave empty to post without a ping.">
+                      <RoleSelect guildId={guildId} value={sp.roleId} onChange={(id) => setPings({ roleId: id || null })} placeholder="No ping, just post" />
+                    </SettingRow>
+                    <SettingRow label="Regions">
+                      <div className="flex flex-wrap gap-2">
+                        {ROB_RUN_REGIONS.map((r) => chip(sp.regions.includes(r.id), r.name, () => setPings({ regions: flip(sp.regions, r.id) })))}
+                      </div>
+                    </SettingRow>
+                    <SettingRow label="Server types">
+                      <div className="flex flex-wrap gap-2">
+                        {(["ft", "vet"] as const).map((k) => chip(sp.kinds.includes(k), k === "vet" ? "Veterans" : "First-timers", () => setPings({ kinds: flip(sp.kinds, k) })))}
+                      </div>
+                    </SettingRow>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">Heads-up before the daily opening</p>
+                        <p className="text-xs text-slate-500">New servers open on a schedule every day. This posts before they do.</p>
+                      </div>
+                      <ToggleSwitch enabled={sp.headsUp} onChange={(headsUp) => setPings({ headsUp })} label="Heads-up before the daily opening" />
+                    </div>
+                    {sp.headsUp && (
+                      <SettingRow label="How early">
+                        <select className={field} value={sp.headsUpMins} aria-label="How early" onChange={(e) => setPings({ headsUpMins: Number(e.target.value) as 15 | 30 | 60 })}>
+                          <option value={15}>15 minutes before</option>
+                          <option value={30}>30 minutes before</option>
+                          <option value={60}>1 hour before</option>
+                        </select>
+                      </SettingRow>
+                    )}
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">&quot;Notify me&quot; button</p>
+                        <p className="text-xs text-slate-500">Members give themselves the ping role, and tap again to stop.</p>
+                      </div>
+                      <ToggleSwitch enabled={sp.optIn} onChange={(optIn) => setPings({ optIn })} label="Notify me button" />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">Delete old pings</p>
+                        <p className="text-xs text-slate-500">Removes a ping once its server has closed (about 7 days).</p>
+                      </div>
+                      <ToggleSwitch enabled={sp.cleanup} onChange={(cleanup) => setPings({ cleanup })} label="Delete old pings" />
+                    </div>
+                    <div className="py-3 flex flex-wrap gap-2">
+                      <button type="button" className={btn} disabled={!!busy || !sp.channelId} onClick={() => run("pings", () => api.robRunServerPing(guildId, "test"), "✅ Sent a test ping. Nobody was pinged.")}>
+                        {busy === "pings" ? "Sending…" : "Send a test ping"}
+                      </button>
+                      {sp.optIn && (
+                        <button type="button" className={btn2} disabled={!!busy || !sp.channelId || !sp.roleId} onClick={() => run("pings", () => api.robRunServerPing(guildId, "optin"), "✅ Posted the Notify me button.")}>
+                          Post the Notify me button
+                        </button>
+                      )}
+                    </div>
+                    <div className="pb-3">{say("pings")}</div>
+                    {sp.optIn && !sp.roleId && <p className="pb-3 text-xs text-amber-300">Pick a ping role so the Notify me button has a role to give.</p>}
+                  </>
+                )}
               </SettingsSection>
 
               <SettingsSection title="🖥️ ROB RUN server board" description="One post that updates itself every 10 minutes: maintenance, players, your clan server, and the servers with room.">

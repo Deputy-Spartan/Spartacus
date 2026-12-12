@@ -4057,6 +4057,8 @@ model GameIntelConfig {
   playersFormat    String  @default("🎮 ROB RUN: {count} playing")
   alertGear        Boolean @default(true)
   clanServer       Json? // {region, id, name}: the clan's ROB RUN server
+  serverPings      Json    @default("{}") // new server pings: on, channel, role, regions, kinds, heads-up
+  serverPingState  Json    @default("{}") // seen server ids, last heads-up, posted pings
 }
 
 // ---- Squad Sign-ups (Events page) ----

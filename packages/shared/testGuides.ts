@@ -211,8 +211,10 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
       "Run /intel in a different channel and check you get the hidden \"only works in\" message.",
       "On the panel, pick Items, page with ▶️, pick one, then tap 📢 Share.",
       "Tap 🔎 Search on the panel and type gold.",
+      "Under 🆕 ROB RUN new server pings, pick this channel and tap Send a test ping.",
+      "Tap Post the Notify me button, then tap 🔔 Notify me twice: the role is given, then taken away.",
     ],
-    needs: "Nothing extra.",
+    needs: "For Notify me: Spartacus needs Manage Roles, with its role above the ping role.",
   },
   "/staff-tools": {
     prepared: "Pick this channel as the inbox on the dashboard and tap Post the inbox.",

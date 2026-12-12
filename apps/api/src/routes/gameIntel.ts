@@ -62,6 +62,7 @@ router.put(P, requireAuth, requireGuildPermission, async (req, res) => {
     playersFormat: s.playersFormat,
     alertGear: s.alertGear,
     clanServer: s.clanServer ? (s.clanServer as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+    serverPings: s.serverPings as unknown as Prisma.InputJsonValue,
     ...(moved ? { boardMessageId: null } : {}),
   };
   await prisma.gameIntelConfig.upsert({ where: { guildId }, create: { guildId, ...data }, update: data });
@@ -95,6 +96,17 @@ router.post(`${P}/post`, requireAuth, requireGuildPermission, async (req, res) =
   if (!client) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
   const { syncRobRunBoard } = await import("@spartacus/bot");
   const panelError = await syncRobRunBoard(client, guildId, true).catch((e: Error) => e.message);
+  res.json(await view(guildId, panelError));
+});
+
+// New server pings: a test ping (nobody is pinged), or the 🔔 Notify me post.
+router.post(`${P}/server-pings/:what`, requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const client = getBotClient();
+  if (!client) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
+  const bot = await import("@spartacus/bot");
+  const call = req.params.what === "optin" ? bot.postServerPingOptIn : bot.sendServerPingTest;
+  const panelError = await call(client, guildId).catch((e: Error) => e.message);
   res.json(await view(guildId, panelError));
 });
 

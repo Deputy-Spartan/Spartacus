@@ -128,6 +128,21 @@ async function loadServers(region: RobRunRegion): Promise<RobRunServers> {
   };
 }
 
+// The newest servers of one kind (page 1 is newest first) and when the next
+// scheduled ones open. Light enough for the new-server pings to check often.
+export const robRunNewest = (region: RobRunRegion, kind: "ft" | "vet") =>
+  get(`/rob-run/servers?region=${region}&type=${kind === "vet" ? "veterans" : "first-timers"}&page=1`, 4 * 60_000, (j) => {
+    const o = (j ?? {}) as Record<string, unknown>;
+    const reg = (o.region ?? {}) as { nextScheduledTs?: unknown };
+    const servers: RobRunServer[] = [];
+    for (const s of Array.isArray(o.servers) ? (o.servers as Array<Record<string, unknown>>) : []) {
+      if (!s || typeof s.name !== "string" || typeof s.id !== "number") continue;
+      servers.push({ id: s.id, name: s.name, occupancy: Number(s.occupancy) || 0, startTs: Number(s.startTs) || 0, scheduled: !!s.scheduled, fullAt: typeof s.fullAt === "number" ? s.fullAt : null, wipes: Number(s.wipes) || 0, vet: kind === "vet" });
+    }
+    const maint = (o.maintenance ?? null) as { active?: boolean } | null;
+    return { servers, next: typeof reg.nextScheduledTs === "number" ? reg.nextScheduledTs : null, maintenance: !!maint?.active };
+  });
+
 // Every server in a region. A list under 10 minutes old is used as is; an
 // older one is still answered with right away while a fresh one loads.
 const serverLists = new Map<RobRunRegion, RobRunServers>();

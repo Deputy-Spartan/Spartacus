@@ -51,3 +51,26 @@ test("ping settings are cleaned", () => {
   assert.equal(x.cleanup, true);
   assert.equal(cleanGameIntel({}).serverPings.on, false);
 });
+
+test("next wipe, when our server closes, and the opening we move to", async () => {
+  const { nextMove, SERVER_LIFE_MS, DAY_MS } = await import("../packages/shared");
+  const now = 10 * DAY_MS;
+  const list = [
+    { id: 5, name: "E", startTs: now - 1 * DAY_MS },
+    { id: 1, name: "A", startTs: now - 6.9 * DAY_MS },
+    { id: 3, name: "C", startTs: now - 4 * DAY_MS },
+    { id: 9, name: "Z", startTs: 0 },
+  ];
+  const next = now + 2 * 3600_000; // tomorrow's opening is in 2h
+  const m = nextMove(list, { id: 3, name: "C" }, next, now);
+  assert.equal(m.nextWipe?.id, 1);
+  assert.equal(m.closes, now - 4 * DAY_MS + SERVER_LIFE_MS); // 3 days from now
+  assert.equal(m.opens, next + 3 * DAY_MS); // first daily opening after it closes
+  assert.equal(m.clanIsNext, false);
+  assert.equal(nextMove(list, { id: 1, name: "A" }, next, now).clanIsNext, true);
+  assert.equal(nextMove(list, { id: 77, name: "C" }, next, now).clan?.id, 3);
+  const none = nextMove(list, null, next, now);
+  assert.equal(none.clan, null);
+  assert.equal(none.opens, null);
+  assert.equal(nextMove(list, { id: 3, name: "C" }, null, now).opens, null);
+});

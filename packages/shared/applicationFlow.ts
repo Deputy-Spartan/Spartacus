@@ -150,6 +150,86 @@ export function appDefaultIntro(flow: AppFlow): string {
     : "Thanks for applying!\n\nI'll ask **{count}** question(s), one at a time. Some you type, some you just tap.\n\nYour first question is below.";
 }
 
+// ---- The posted panel's buttons / drop-down ----
+// Built as raw Discord JSON so the bot (posting) and the API (switching an
+// application open or closed in place) make exactly the same thing.
+
+export interface AppPanelTypeInfo {
+  id: string;
+  name: string;
+  emoji: string | null;
+  description: string | null;
+}
+
+function rawEmoji(emoji: string | null): Record<string, unknown> | undefined {
+  const e = (emoji ?? "").trim();
+  if (!e) return undefined;
+  const custom = /^<(a?):(\w{2,32}):(\d{5,25})>$/.exec(e);
+  if (custom) return { id: custom[3], name: custom[2], animated: custom[1] === "a" };
+  return /^[\w\s]+$/.test(e) ? undefined : { name: e };
+}
+
+export function cleanIdList(raw: unknown): string[] {
+  return [...new Set((Array.isArray(raw) ? raw : []).filter((v): v is string => typeof v === "string" && v.length > 0))];
+}
+
+// Closed applications stay on the panel as grey, untappable buttons so
+// members can see they exist. In a drop-down they're left out; with nothing
+// open the menu shows as closed. A paused panel closes everything.
+export function appPanelComponents(
+  panel: { id: string; layout: string; paused: boolean },
+  types: AppPanelTypeInfo[],
+  closedTypeIds: string[]
+): Array<Record<string, unknown>> {
+  const closed = new Set(closedTypeIds);
+  const isOpen = (t: AppPanelTypeInfo) => !panel.paused && !closed.has(t.id);
+  if (!types.length) return [];
+
+  if (panel.layout === "DROPDOWN") {
+    const open = types.filter(isOpen).slice(0, 25);
+    const shown = open.length ? open : types.slice(0, 25);
+    return [
+      {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            custom_id: `applicationpanel:${panel.id}`,
+            placeholder: open.length ? "Select an application type…" : "Applications are closed right now",
+            disabled: open.length === 0,
+            options: shown.map((t) => ({
+              label: t.name.slice(0, 100),
+              value: t.id,
+              ...(rawEmoji(t.emoji) ? { emoji: rawEmoji(t.emoji) } : {}),
+              ...(t.description ? { description: t.description.slice(0, 100) } : {}),
+            })),
+          },
+        ],
+      },
+    ];
+  }
+
+  const rows: Array<Record<string, unknown>> = [];
+  const list = types.slice(0, 25);
+  for (let r = 0; r < list.length; r += 5) {
+    rows.push({
+      type: 1,
+      components: list.slice(r, r + 5).map((t) => {
+        const open = isOpen(t);
+        return {
+          type: 2,
+          custom_id: `applicationpanel:${panel.id}:${t.id}`,
+          label: (open ? t.name : `${t.name} · Closed`).slice(0, 80),
+          style: open ? 1 : 2,
+          disabled: !open,
+          ...(rawEmoji(t.emoji) ? { emoji: rawEmoji(t.emoji) } : {}),
+        };
+      }),
+    });
+  }
+  return rows;
+}
+
 export function appFillTokens(text: string, values: { type: string; count: number; start: string }): string {
   return text.replace(/\{type\}/g, values.type).replace(/\{count\}/g, String(values.count)).replace(/\{start\}/g, values.start);
 }

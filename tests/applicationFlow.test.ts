@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   APP_FLOW_DEFAULTS,
   appFillTokens,
+  appPanelComponents,
   appProgressBar,
   cleanAppFlow,
   cleanAppQuestions,
@@ -58,6 +59,36 @@ test("flow falls back to defaults for missing or bad values", () => {
 
 test("role ids are deduped and must look like Discord ids", () => {
   assert.deepEqual(cleanRoleIds(["123456789012345678", "123456789012345678", "abc", 5]), ["123456789012345678"]);
+});
+
+test("panel buttons: closed types are grey and untappable, pause closes all", () => {
+  const types = [
+    { id: "a", name: "Clan", emoji: "⚔️", description: null },
+    { id: "b", name: "Staff", emoji: "<:shield:123456789012>", description: "Mods" },
+  ];
+  const [row] = appPanelComponents({ id: "p", layout: "BUTTONS", paused: false }, types, ["b"]) as Array<{ components: Array<Record<string, unknown>> }>;
+  assert.equal(row.components[0].disabled, false);
+  assert.equal(row.components[0].style, 1);
+  assert.deepEqual(row.components[0].emoji, { name: "⚔️" });
+  assert.equal(row.components[1].disabled, true);
+  assert.equal(row.components[1].label, "Staff · Closed");
+  assert.deepEqual(row.components[1].emoji, { id: "123456789012", name: "shield", animated: false });
+
+  const [paused] = appPanelComponents({ id: "p", layout: "BUTTONS", paused: true }, types, []) as Array<{ components: Array<Record<string, unknown>> }>;
+  assert.ok(paused.components.every((c) => c.disabled === true));
+});
+
+test("panel drop-down leaves closed types out, and closes when none are open", () => {
+  const types = [
+    { id: "a", name: "Clan", emoji: null, description: null },
+    { id: "b", name: "Staff", emoji: null, description: null },
+  ];
+  const menu = (closed: string[]) =>
+    (appPanelComponents({ id: "p", layout: "DROPDOWN", paused: false }, types, closed)[0] as { components: Array<Record<string, any>> }).components[0];
+  assert.deepEqual(menu(["b"]).options.map((o: { value: string }) => o.value), ["a"]);
+  assert.equal(menu(["b"]).disabled, false);
+  assert.equal(menu(["a", "b"]).disabled, true);
+  assert.equal(menu(["a", "b"]).placeholder, "Applications are closed right now");
 });
 
 test("progress bar and tokens", () => {

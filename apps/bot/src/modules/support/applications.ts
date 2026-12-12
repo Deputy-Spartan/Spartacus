@@ -22,6 +22,7 @@ import {
   appProgressBar,
   cleanAppFlow,
   cleanAppQuestions,
+  cleanIdList,
   cleanRoleIds,
   isChoiceKind,
 } from "@spartacus/shared";
@@ -149,8 +150,12 @@ export async function handleApplyButton(
 
   const resolvedTypeId = interaction.isStringSelectMenu() ? interaction.values[0] : typeId;
   const type = resolvedTypeId ? await prisma.applicationType.findUnique({ where: { id: resolvedTypeId } }) : null;
-  if (!type || !type.enabled) {
+  if (!type) {
     await interaction.reply({ content: "This application type isn't configured yet.", ephemeral: true });
+    return;
+  }
+  if (!type.enabled || cleanIdList(panel.closedTypeIds).includes(type.id)) {
+    await interaction.reply({ content: `**${type.name}** applications are closed right now. Check back later.`, ephemeral: true });
     return;
   }
 

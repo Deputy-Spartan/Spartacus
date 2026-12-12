@@ -220,8 +220,19 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
     refresh();
   }
 
+  // Both switches change the posted panel in place (no repost): closed
+  // applications turn into grey "Closed" buttons.
   async function togglePause(panel: ApplicationPanelRow) {
+    setPanels((rows) => rows.map((r) => (r.id === panel.id ? { ...r, paused: !panel.paused } : r)));
     await api.updateApplicationPanel(guildId, panel.id, { paused: !panel.paused });
+    refresh();
+  }
+
+  async function toggleType(panel: ApplicationPanelRow, typeId: string) {
+    const closed = panel.closedTypeIds ?? [];
+    const next = closed.includes(typeId) ? closed.filter((id) => id !== typeId) : [...closed, typeId];
+    setPanels((rows) => rows.map((r) => (r.id === panel.id ? { ...r, closedTypeIds: next } : r)));
+    await api.updateApplicationPanel(guildId, panel.id, { closedTypeIds: next });
     refresh();
   }
 
@@ -356,29 +367,65 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
           />
         ) : (
           <div className="divide-y divide-white/5">
-            {panels.map((p) => (
-              <div key={p.id} className="flex items-center justify-between py-3 text-sm">
-                <div>
-                  <p className="font-medium">
-                    {p.name} {p.paused && <span className="text-xs text-amber-400 ml-1">(paused)</span>}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {channelLabel(p.channelId)} · {p.layout === "DROPDOWN" ? "Dropdown" : "Button grid"} · {p.typeIds.length} type(s)
-                  </p>
+            {panels.map((p) => {
+              const closed = p.closedTypeIds ?? [];
+              return (
+                <div key={p.id} className="py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {p.name} {p.paused && <span className="text-xs text-amber-400 ml-1">(all closed)</span>}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {channelLabel(p.channelId)} · {p.layout === "DROPDOWN" ? "Dropdown" : "Button grid"} · {p.typeIds.length} type(s)
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button onClick={() => openEdit(p)} className="text-xs text-slate-500 hover:text-neon-blue">
+                        Edit
+                      </button>
+                      <button onClick={() => remove(p)} className="text-slate-500 hover:text-rose-400 text-xs">
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 bg-base-950 border border-white/5 rounded-lg px-3 divide-y divide-white/5">
+                    <label className="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+                      <span>
+                        <span className="block font-medium">Taking applications</span>
+                        <span className="block text-xs text-slate-500">Off closes every application on this panel</span>
+                      </span>
+                      <ToggleSwitch enabled={!p.paused} onChange={() => togglePause(p)} label={`Taking applications on ${p.name}`} />
+                    </label>
+                    {p.typeIds.map((id) => {
+                      const t = types.find((x) => x.id === id);
+                      if (!t) return null;
+                      const open = !closed.includes(id);
+                      return (
+                        <label key={id} className={`flex items-center justify-between gap-3 py-2.5 cursor-pointer ${p.paused ? "opacity-50" : ""}`}>
+                          <span className="min-w-0">
+                            <span className="block truncate">
+                              {t.emoji ? `${t.emoji} ` : ""}
+                              {t.name}
+                            </span>
+                            <span className="block text-xs text-slate-500">
+                              {!t.enabled ? "Type is turned off in Application Types" : open ? "Open" : "Closed: shows as a grey button"}
+                            </span>
+                          </span>
+                          <ToggleSwitch
+                            enabled={open && t.enabled}
+                            disabled={p.paused || !t.enabled}
+                            onChange={() => toggleType(p, id)}
+                            label={`${t.name} open`}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => openEdit(p)} className="text-xs text-slate-500 hover:text-neon-blue">
-                    Edit
-                  </button>
-                  <button onClick={() => togglePause(p)} className="text-xs text-slate-500 hover:text-neon-blue">
-                    {p.paused ? "Resume" : "Pause"}
-                  </button>
-                  <button onClick={() => remove(p)} className="text-slate-500 hover:text-rose-400 text-xs">
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </NeonCard>

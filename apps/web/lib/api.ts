@@ -1372,6 +1372,7 @@ export interface ApplicationPanelRow {
   typeIds: string[];
   messageId: string | null;
   paused: boolean;
+  closedTypeIds: string[];
   savedEmbedId: string | null;
 }
 

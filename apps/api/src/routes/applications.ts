@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { cleanAppFlow, cleanAppQuestions, cleanRoleIds } from "@spartacus/shared";
+import { appPanelComponents, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
+import { deleteChannelMessage, editChannelMessage } from "../lib/discordRest";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { ownedByGuild } from "../middleware/ownedByGuild";
@@ -22,17 +23,40 @@ router.post("/guilds/:guildId/application-panels", requireAuth, requireGuildPerm
   res.status(201).json(row);
 });
 
+// Redraws only the buttons / drop-down of a panel that's already posted, so
+// switching an application open or closed changes the message in place.
+async function refreshPanelButtons(panelId: string): Promise<void> {
+  const panel = await prisma.applicationPanel.findUnique({ where: { id: panelId } });
+  if (!panel?.messageId) return;
+  const typeIds = cleanIdList(panel.typeIds);
+  const types = await prisma.applicationType.findMany({ where: { id: { in: typeIds } } });
+  const ordered = typeIds.map((id) => types.find((t) => t.id === id)).filter((t) => t !== undefined);
+  if (!ordered.length) return;
+  // A type switched off everywhere shows as closed here too.
+  const closed = [...cleanIdList(panel.closedTypeIds), ...ordered.filter((t) => !t.enabled).map((t) => t.id)];
+  await editChannelMessage(panel.channelId, panel.messageId, { components: appPanelComponents(panel, ordered, closed) });
+}
+
 router.patch("/guilds/:guildId/application-panels/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationPanel"), async (req, res) => {
-  const { name, description, layout, typeIds, paused, savedEmbedId } = req.body;
+  const { name, description, layout, typeIds, paused, savedEmbedId, closedTypeIds } = req.body;
   const data: Record<string, unknown> = {};
   if (name !== undefined) data.name = name;
   if (description !== undefined) data.description = description;
   if (layout !== undefined) data.layout = layout;
   if (typeIds !== undefined) data.typeIds = typeIds;
-  if (paused !== undefined) data.paused = paused;
   if (savedEmbedId !== undefined) data.savedEmbedId = savedEmbedId;
-  if (Object.keys(data).length > 0) data.messageId = null; // invalidate the posted message so the poster job redraws it
+  const repost = Object.keys(data).length > 0;
+  if (paused !== undefined) data.paused = paused === true;
+  if (closedTypeIds !== undefined) data.closedTypeIds = cleanIdList(closedTypeIds);
+
+  const before = await prisma.applicationPanel.findUnique({ where: { id: req.params.id }, select: { channelId: true, messageId: true } });
+  // A changed look or type list is posted fresh by the poster job (and the
+  // old message removed so there's no duplicate); open/closed and pause
+  // just redraw the buttons on the message already there.
+  if (repost) data.messageId = null;
   const row = await prisma.applicationPanel.update({ where: { id: req.params.id }, data });
+  if (repost && before?.messageId) await deleteChannelMessage(before.channelId, before.messageId);
+  if (!repost) await refreshPanelButtons(row.id).catch(() => null);
   res.json(row);
 });
 
@@ -94,6 +118,11 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
   if (req.body.acceptRoleIds !== undefined) data.acceptRoleIds = cleanRoleIds(req.body.acceptRoleIds);
   if (req.body.removeRoleIds !== undefined) data.removeRoleIds = cleanRoleIds(req.body.removeRoleIds);
   const row = await prisma.applicationType.update({ where: { id: req.params.id }, data });
+  // Name, emoji or on/off changes show on every posted panel offering it.
+  if (["name", "emoji", "description", "enabled"].some((f) => req.body[f] !== undefined)) {
+    const panels = await prisma.applicationPanel.findMany({ where: { guildId: req.params.guildId, messageId: { not: null } }, select: { id: true, typeIds: true } });
+    for (const p of panels) if (cleanIdList(p.typeIds).includes(row.id)) await refreshPanelButtons(p.id).catch(() => null);
+  }
   res.json(row);
 });
 

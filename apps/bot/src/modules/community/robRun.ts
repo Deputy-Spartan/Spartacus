@@ -125,18 +125,21 @@ function clanLine(data: RobRunServers, clan: ClanServer | null, region: RobRunRe
   return `⭐ **Clan server: ${clan.name}** · 🔴 closed or gone`;
 }
 
-// ⏳ Next wipe: the server that wipes next, when the clan server closes,
+// ⏳ Next wipe: the veteran servers that wipe next, when the clan server closes,
 // and when the next new servers open after that (the one to move to).
 function nextWipeText(data: RobRunServers, clan: ClanServer | null, region: RobRunRegion, now: number) {
   const reg = data.regions.find((r) => r.id === region);
   const m = nextMove(data.servers, clan && clan.region === region ? clan : null, reg?.nextScheduledTs ?? null, now);
   const when = (at: number) => (at > now ? `${t(at)}` : "any time now");
   const lines: string[] = [];
-  if (m.nextWipe) lines.push(`🔴 **Next to wipe:** ${m.nextWipe.name} · #${m.nextWipe.id}${m.nextWipe.vet ? " · vet" : ""} · closes about ${when(m.nextWipeAt!)}${m.clanIsNext ? " ⭐ that's ours" : ""}`);
+  if (m.wipes.length) {
+    lines.push("🔴 **Next veteran servers to wipe:**");
+    for (const s of m.wipes) lines.push(`• ${s.name} · #${s.id} · closes about ${when(s.startTs + SERVER_LIFE_MS)}${s.id === m.clan?.id ? " ⭐ that's ours" : ""}`);
+  } else lines.push("🔴 **Next veteran servers to wipe:** no veteran servers up right now.");
   if (m.clan && m.closes != null) lines.push(`⭐ **Our server:** ${m.clan.name} · up ${duration(now - m.clan.startTs)} · closes about ${m.closes > now ? `${t(m.closes, "f")} (${t(m.closes)})` : "any time now"}`);
   if (m.opens != null) lines.push(`🆕 **Our next server:** new ones open ${t(m.opens, "f")} (${t(m.opens)}), the first opening after ours closes`);
   else if (m.clan) lines.push("🆕 **Our next server:** MetaForge hasn't posted the next opening yet.");
-  return { text: lines.join("\n"), key: [m.nextWipe?.id ?? null, m.clan?.id ?? null, m.opens] };
+  return { text: lines.join("\n"), key: [m.wipes.map((s) => s.id),m.clan?.id ?? null, m.opens] };
 }
 
 function serverHead(data: RobRunServers, players: number | null, region: RobRunRegion) {

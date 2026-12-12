@@ -56,14 +56,17 @@ test("next wipe, when our server closes, and the opening we move to", async () =
   const { nextMove, SERVER_LIFE_MS, DAY_MS } = await import("../packages/shared");
   const now = 10 * DAY_MS;
   const list = [
-    { id: 5, name: "E", startTs: now - 1 * DAY_MS },
-    { id: 1, name: "A", startTs: now - 6.9 * DAY_MS },
-    { id: 3, name: "C", startTs: now - 4 * DAY_MS },
-    { id: 9, name: "Z", startTs: 0 },
+    { id: 5, name: "E", startTs: now - 1 * DAY_MS, vet: true },
+    { id: 1, name: "A", startTs: now - 6.9 * DAY_MS, vet: true },
+    { id: 7, name: "F", startTs: now - 6.95 * DAY_MS }, // older, but a first-timer server
+    { id: 3, name: "C", startTs: now - 4 * DAY_MS, vet: true },
+    { id: 8, name: "V", startTs: now - 0.5 * DAY_MS, vet: true },
+    { id: 9, name: "Z", startTs: 0, vet: true },
   ];
   const next = now + 2 * 3600_000; // tomorrow's opening is in 2h
   const m = nextMove(list, { id: 3, name: "C" }, next, now);
-  assert.equal(m.nextWipe?.id, 1);
+  assert.equal(m.nextWipe?.id, 1); // veterans only
+  assert.deepEqual(m.wipes.map((s) => s.id), [1, 3, 5]); // the next 3, oldest first
   assert.equal(m.closes, now - 4 * DAY_MS + SERVER_LIFE_MS); // 3 days from now
   assert.equal(m.opens, next + 3 * DAY_MS); // first daily opening after it closes
   assert.equal(m.clanIsNext, false);

@@ -172,13 +172,14 @@ export function findServers<T extends { id: number; name: string }>(list: T[], t
 
 export const DAY_MS = 24 * 3600_000;
 
-// The server that wipes next (the oldest: each closes about a week after it
-// opens), when the clan server closes, and the first scheduled opening at or
-// after that: the new server to move to. Openings are daily, so it steps a
-// day at a time from MetaForge's next scheduled opening.
-export function nextMove<T extends { id: number; name: string; startTs: number }>(list: T[], clan: { id: number; name: string } | null, nextScheduledTs: number | null | undefined, now: number) {
+// The veteran servers that wipe next (the oldest first: each closes about a
+// week after it opens), when the clan server closes, and the first scheduled
+// opening at or after that: the new server to move to. Openings are daily, so
+// it steps a day at a time from MetaForge's next scheduled opening.
+export function nextMove<T extends { id: number; name: string; startTs: number; vet?: boolean }>(list: T[], clan: { id: number; name: string } | null, nextScheduledTs: number | null | undefined, now: number, count = 3) {
   const up = list.filter((s) => s.startTs > 0);
-  const nextWipe = up.reduce<T | null>((a, s) => (!a || s.startTs < a.startTs ? s : a), null);
+  const wipes = up.filter((s) => s.vet).sort((a, b) => a.startTs - b.startTs).slice(0, count);
+  const nextWipe = wipes[0] ?? null;
   const mine = clan ? (up.find((s) => s.id === clan.id) ?? up.find((s) => s.name === clan.name) ?? null) : null;
   const closes = mine ? mine.startTs + SERVER_LIFE_MS : null;
   let opens: number | null = null;
@@ -186,5 +187,5 @@ export function nextMove<T extends { id: number; name: string; startTs: number }
     const from = Math.max(closes, now);
     opens = nextScheduledTs >= from ? nextScheduledTs : nextScheduledTs + Math.ceil((from - nextScheduledTs) / DAY_MS) * DAY_MS;
   }
-  return { nextWipe, nextWipeAt: nextWipe ? nextWipe.startTs + SERVER_LIFE_MS : null, clan: mine, closes, opens, clanIsNext: !!mine && mine.id === nextWipe?.id };
+  return { wipes, nextWipe, nextWipeAt: nextWipe ? nextWipe.startTs + SERVER_LIFE_MS : null, clan: mine, closes, opens, clanIsNext: !!mine && mine.id === nextWipe?.id };
 }

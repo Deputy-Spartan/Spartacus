@@ -33,7 +33,7 @@ function infoOf(sub: Sub, check?: LiveCheck | null, settings?: Partial<StreamAle
     thumbnail: check?.thumbnail ?? sub.lastThumbnail,
     avatar: check?.avatar ?? sub.lastAvatar,
     userId: sub.discordUserId,
-    roleId: sub.pingRoleId || settings?.pingRoleId || null,
+    roleId: sub.pingEnabled === false ? null : sub.pingRoleId || settings?.pingRoleId || null,
     startedAt: sub.liveStartedAt,
   };
 }

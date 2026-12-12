@@ -8,6 +8,7 @@ import { ModuleHeader } from "../ui/ModuleHeader";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { api, type ProfileCardSettingsRow } from "../../lib/api";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { GameStatsSection } from "./GameStatsSection";
 
 export default function ProfileCardsPage({ params }: { params: { guildId: string } }) {
   const guildId = params.guildId;
@@ -168,6 +169,8 @@ export default function ProfileCardsPage({ params }: { params: { guildId: string
             </label>
             <p className="text-xs text-slate-500 mt-2">Bios can't have links or mentions, and are checked against AutoMod's banned words when Moderation is on.</p>
           </NeonCard>
+
+          <GameStatsSection guildId={guildId} />
 
           <NeonCard>
             <p className="font-medium mb-2">How members customise their card</p>

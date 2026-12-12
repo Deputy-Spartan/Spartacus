@@ -25,12 +25,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "Shop tab: add items (or the 4 starters), turn the shop on, pick a channel for the shop panel, and turn on loot crates.",
       "Boosts tab: Voice XP, voice time tracking, XP weekends and Happy Hour, and prestige with its permanent bonus.",
       "Achievements and Profile Cards tabs: turn each on and set it up.",
+      "Profile Cards › Game Stats: turn on \"Members can log stats in Discord\", add the games members play (each with its type and the stats to show), and pick an approval channel if staff approve prison time.",
       "Leaderboards tab: Weekly Champions, the coin leaderboard and economy analytics.",
     ],
     members: [
       "Chatting earns 15–25 XP a minute; level 1 costs 500 XP and each level after costs 150 more (level 10 = 11,750 XP total). Level-ups post a colored card with rewards.",
       "/shop to buy rewards, /crates to open loot crates, /daily every day (streak freezes save a missed day), /profile for their card, /rank for their rank card.",
       "Or the shop panel's buttons: Shop, My Crates, Daily and Balance.",
+      "With Game Stats on: the green 📊 Log stats button under any /profile card (+1 Kill, Log a match, Prison time, Achievement), or /stats. Their card shows a GAME STATS row per game.",
     ],
     tips: [
       "Keep only the newest level role on, so name colors always match levels.",

@@ -47,3 +47,4 @@ export * from "./commandLocks";
 export * from "./robRun";
 export * from "./gameIntel";
 export * from "./applicationFlow";
+export * from "./gameStats";

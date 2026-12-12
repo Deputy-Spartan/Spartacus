@@ -32,6 +32,7 @@ import {
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { drawProfileCard, drawSideBySide, type ProfileCardData } from "../../lib/profileCardRender";
+import { cardGameStats, gameStatsOn, openLogMenu } from "./gameStats";
 
 const xpForNextLevel = (level: number) => xpForLevel(level + 1);
 const num = (n: number) => n.toLocaleString("en-US");
@@ -82,6 +83,7 @@ export async function profileData(guild: Guild, userId: string): Promise<Profile
     earnedBadges(guildId, userId),
     profileSettings(guildId),
   ]);
+  const gameStats = await cardGameStats(guildId, userId).catch(() => null);
   const rank = xp ? (await prisma.memberXp.count({ where: { guildId, xp: { gt: xp.xp } } })) + 1 : null;
   const level = xp?.level ?? 0;
 
@@ -118,6 +120,9 @@ export async function profileData(guild: Guild, userId: string): Promise<Profile
     stats: settings.stats.map((k) => [shortLabel[k], values[k]] as [string, string]),
     badges: badges.map((b) => ({ emoji: b.emoji, label: b.label })),
     games: (card?.games ?? []).slice(0, MAX_PROFILE_GAMES),
+    gameStats: gameStats?.rows ?? [],
+    loggedAchievements: gameStats?.achievements ?? [],
+    screenshots: gameStats?.screenshots ?? 0,
     serverName: guild.name,
   };
 }
@@ -126,11 +131,14 @@ export async function renderProfile(guild: Guild, userId: string): Promise<Buffe
   return drawProfileCard(await profileData(guild, userId));
 }
 
-function cardButtons(shownUserId: string) {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+function cardButtons(shownUserId: string, logStats = false) {
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("pcard:edit").setLabel("Edit my card").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`pcard:cmp:${shownUserId}`).setLabel("Compare with me").setEmoji("⚔️").setStyle(ButtonStyle.Secondary)
   );
+  // Game Stats: each member logs their own, whoever's card this is.
+  if (logStats) row.addComponents(new ButtonBuilder().setCustomId("pcard:log").setLabel("Log stats").setEmoji("📊").setStyle(ButtonStyle.Success));
+  return row;
 }
 
 // /profile [user] [compare_with]
@@ -145,11 +153,11 @@ export async function runProfileCommand(interaction: ChatInputCommandInteraction
   await interaction.deferReply();
   if (other && other.id !== target.id) {
     const [a, b] = await Promise.all([renderProfile(interaction.guild, target.id), renderProfile(interaction.guild, other.id)]);
-    await interaction.editReply({ files: [new AttachmentBuilder(await drawSideBySide(a, b), { name: "compare.png" })], components: [cardButtons(target.id)] });
+    await interaction.editReply({ files: [new AttachmentBuilder(await drawSideBySide(a, b), { name: "compare.png" })], components: [cardButtons(target.id, await gameStatsOn(interaction.guild.id))] });
     return;
   }
   const png = await renderProfile(interaction.guild, target.id);
-  await interaction.editReply({ files: [new AttachmentBuilder(png, { name: "profile.png" })], components: [cardButtons(target.id)] });
+  await interaction.editReply({ files: [new AttachmentBuilder(png, { name: "profile.png" })], components: [cardButtons(target.id, await gameStatsOn(interaction.guild.id))] });
 }
 
 // ---- The edit menu (only the member themselves sees it) ----
@@ -260,13 +268,13 @@ async function sendPanelCard(interaction: ButtonInteraction | UserSelectMenuInte
   if (interaction.isUserSelectMenu()) {
     if (pub) {
       await interaction.update({ content: `Posted <@${shownId}>'s card below.`, components: [], allowedMentions: { parse: [] } });
-      await interaction.followUp({ content: `<@${interaction.user.id}> pulled up <@${shownId}>'s card`, files, components: [cardButtons(shownId)], allowedMentions: { parse: [] } });
+      await interaction.followUp({ content: `<@${interaction.user.id}> pulled up <@${shownId}>'s card`, files, components: [cardButtons(shownId, await gameStatsOn(guild.id))], allowedMentions: { parse: [] } });
     } else {
-      await interaction.update({ content: "", files, components: [cardButtons(shownId)] });
+      await interaction.update({ content: "", files, components: [cardButtons(shownId, await gameStatsOn(guild.id))] });
     }
     return;
   }
-  await interaction.editReply({ files, components: [cardButtons(shownId)] });
+  await interaction.editReply({ files, components: [cardButtons(shownId, await gameStatsOn(guild.id))] });
 }
 
 export async function handleProfileComponent(interaction: ButtonInteraction | StringSelectMenuInteraction | UserSelectMenuInteraction | ModalSubmitInteraction) {
@@ -301,6 +309,10 @@ export async function handleProfileComponent(interaction: ButtonInteraction | St
     await sendPanelCard(interaction, interaction.values[0]);
     return;
   }
+  if (interaction.isButton() && id === "pcard:log") {
+    await openLogMenu(interaction);
+    return;
+  }
   if (interaction.isButton() && id === "pcard:edit") {
     await interaction.reply({ ...(await editorView(guild, userId)), ephemeral: true });
     return;
@@ -313,7 +325,7 @@ export async function handleProfileComponent(interaction: ButtonInteraction | St
     }
     await interaction.deferReply();
     const [a, b] = await Promise.all([renderProfile(guild, userId), renderProfile(guild, shown)]);
-    await interaction.editReply({ files: [new AttachmentBuilder(await drawSideBySide(a, b), { name: "compare.png" })], components: [cardButtons(userId)] });
+    await interaction.editReply({ files: [new AttachmentBuilder(await drawSideBySide(a, b), { name: "compare.png" })], components: [cardButtons(userId, await gameStatsOn(guild.id))] });
     return;
   }
   if (interaction.isButton() && id === "pcard:preview") {

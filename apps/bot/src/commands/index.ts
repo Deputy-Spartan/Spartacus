@@ -37,6 +37,7 @@ import schedule from "./community/schedule";
 import link from "./community/link";
 import mystream from "./community/mystream";
 import profile from "./leveling/profile";
+import stats from "./leveling/stats";
 import levelroles from "./leveling/levelroles";
 import resetlevels from "./leveling/resetlevels";
 import shop from "./economy/shop";
@@ -94,6 +95,7 @@ for (const command of [
   link,
   mystream,
   profile,
+  stats,
   levelroles,
   resetlevels,
   shop,

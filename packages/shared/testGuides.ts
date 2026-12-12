@@ -415,6 +415,8 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
       "Chat in any channel. XP is given at most once a minute, and your level-up card appears here.",
       `At level 1, check that you have the ${TEST_ROLES.level} role.`,
       "Run /rank, /leaderboard and /profile.",
+      "Game Stats: turn it on under Profile Cards › Game Stats and add a game. Tap 📊 Log stats under your /profile card, add a kill and a match, then run /profile again and check the GAME STATS row.",
+      "For a roleplay game, log Prison time and approve it in the approval channel (or on the dashboard).",
       "Run /balance and /daily, then /pay to send coins to another account.",
       "Tap Shop on the panel here, then /shop and /crates.",
       "Reach the max level and run /prestige.",

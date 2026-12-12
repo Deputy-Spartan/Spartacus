@@ -231,6 +231,7 @@ export interface StreamSubscription {
   platformName?: string | null;
   discordUserId?: string | null;
   pingRoleId?: string | null;
+  pingEnabled?: boolean;
   liveStartedAt?: string | null;
   lastTitle?: string | null;
   lastGame?: string | null;
@@ -2190,6 +2191,37 @@ export interface RoleManagerInfo {
   roles: RoleManagerRole[];
   isOwner: boolean;
 }
+export interface GameStatsSettingsRow {
+  enabled: boolean;
+  approvePrison: boolean;
+  approvalChannelId: string | null;
+  proofKillThreshold: number;
+}
+export interface ProfileGameRow {
+  id: string;
+  name: string;
+  type: import("@spartacus/shared").GameStatType;
+  stats: import("@spartacus/shared").GameStatKey[];
+}
+export interface StatLogRow {
+  id: string;
+  userId: string;
+  gameId: string;
+  kind: import("@spartacus/shared").StatLogKind;
+  data: unknown;
+  imageUrl: string | null;
+  status: import("@spartacus/shared").StatLogStatus;
+  reviewedBy: string | null;
+  createdAt: string;
+  text: string;
+}
+export interface GameStatsView {
+  settings: GameStatsSettingsRow;
+  games: ProfileGameRow[];
+  pending: StatLogRow[];
+  players: Array<{ userId: string; entries: number; lastAt: string | null }>;
+}
+
 export interface RoleManagerMember {
   id: string;
   displayName: string;
@@ -2507,6 +2539,18 @@ export const api = {
   addStarterShopItems: (guildId: string) => request<EconomyHubView>(`/guilds/${guildId}/economy-hub/items/starter`, { method: "POST", body: "{}" }),
   updateShopItem: (guildId: string, id: string, item: unknown) => request<EconomyHubView>(`/guilds/${guildId}/economy-hub/items/${id}`, { method: "PUT", body: JSON.stringify(item) }),
   deleteShopItem: (guildId: string, id: string) => request<EconomyHubView>(`/guilds/${guildId}/economy-hub/items/${id}`, { method: "DELETE" }),
+  getGameStats: (guildId: string) => request<GameStatsView>(`/guilds/${guildId}/game-stats`),
+  setGameStatsSettings: (guildId: string, s: GameStatsSettingsRow) =>
+    request<GameStatsSettingsRow>(`/guilds/${guildId}/game-stats/settings`, { method: "PUT", body: JSON.stringify(s) }),
+  addProfileGame: (guildId: string, g: Omit<ProfileGameRow, "id">) =>
+    request<ProfileGameRow>(`/guilds/${guildId}/game-stats/games`, { method: "POST", body: JSON.stringify(g) }),
+  updateProfileGame: (guildId: string, id: string, g: Omit<ProfileGameRow, "id">) =>
+    request<ProfileGameRow>(`/guilds/${guildId}/game-stats/games/${id}`, { method: "PATCH", body: JSON.stringify(g) }),
+  deleteProfileGame: (guildId: string, id: string) => request(`/guilds/${guildId}/game-stats/games/${id}`, { method: "DELETE" }),
+  getStatLogs: (guildId: string, userId: string) => request<StatLogRow[]>(`/guilds/${guildId}/game-stats/logs?userId=${encodeURIComponent(userId)}`),
+  reviewStatLog: (guildId: string, id: string, decision: "approve" | "deny") =>
+    request<StatLogRow>(`/guilds/${guildId}/game-stats/logs/${id}/${decision}`, { method: "POST" }),
+  undoStatLog: (guildId: string, id: string) => request(`/guilds/${guildId}/game-stats/logs/${id}`, { method: "DELETE" }),
   getProfileCardSettings: (guildId: string) => request<ProfileCardSettingsRow>(`/guilds/${guildId}/profile-cards`),
   setProfileCardSettings: (guildId: string, s: ProfileCardSettingsRow & { repost?: boolean }) =>
     request<ProfileCardSettingsRow>(`/guilds/${guildId}/profile-cards`, { method: "PUT", body: JSON.stringify(s) }),

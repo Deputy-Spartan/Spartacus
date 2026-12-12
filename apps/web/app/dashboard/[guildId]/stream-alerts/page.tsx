@@ -724,6 +724,7 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
   const [site, setSite] = useState(sub.platformName ?? "");
   const [channelId, setChannelId] = useState(sub.announceChannelId);
   const [pingRoleId, setPingRoleId] = useState<string | null>(sub.pingRoleId ?? null);
+  const [pingEnabled, setPingEnabled] = useState(sub.pingEnabled !== false);
   const [userId, setUserId] = useState<string | null>(sub.discordUserId ?? null);
   const [userName, setUserName] = useState<string | null>(null);
   const [memberQ, setMemberQ] = useState("");
@@ -754,7 +755,7 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
     viewers: 127,
     url: p.url(sub.channelName),
     userId,
-    roleId: pingRoleId || settings.pingRoleId || null,
+    roleId: pingEnabled ? pingRoleId || settings.pingRoleId || null : null,
   };
   const merged = custom ? withStreamerOverrides(settings, o) : settings;
 
@@ -767,6 +768,7 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
         platformName: sub.platform === "other" ? site.trim() || null : null,
         announceChannelId: channelId,
         pingRoleId,
+        pingEnabled,
         discordUserId: userId,
         alertOverrides: custom ? o : null,
       });
@@ -817,7 +819,17 @@ function EditStreamer({ guildId, sub, settings, onClose, onSaved }: { guildId: s
           <label className={sub2}>Alert Channel</label>
           <ChannelSelect guildId={guildId} value={channelId} onChange={(id) => id && setChannelId(id)} kind="text" />
           <label className={sub2}>Ping Role</label>
-          <RoleSelect guildId={guildId} value={pingRoleId} onChange={(id) => setPingRoleId(id || null)} placeholder="The server's ping role" />
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm">Ping When They Go Live</p>
+            <ToggleSwitch enabled={pingEnabled} onChange={setPingEnabled} label="Ping when they go live" />
+          </div>
+          {pingEnabled ? (
+            <div className="mt-2">
+              <RoleSelect guildId={guildId} value={pingRoleId} onChange={(id) => setPingRoleId(id || null)} placeholder="The server's ping role" />
+            </div>
+          ) : (
+            <p className={`${hint} mt-1`}>No ping for {name}. Their alert still posts in the alert channel, it just won&apos;t notify anyone.</p>
+          )}
 
           <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-white/5">
             <div>

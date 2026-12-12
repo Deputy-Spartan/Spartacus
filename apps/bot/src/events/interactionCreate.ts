@@ -66,6 +66,13 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  // Game Stats: the Log stats menu, its modals, and staff approvals.
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("gstat:")) {
+    const { handleGameStatsComponent } = await import("../modules/leveling/gameStats");
+    await handleGameStatsComponent(interaction);
+    return;
+  }
+
   // Stream Extras: the vote button on a posted clip.
   if (interaction.isButton() && interaction.customId.startsWith("clipv:")) {
     const { handleClipVote } = await import("../modules/stream/clips");

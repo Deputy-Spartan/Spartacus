@@ -370,6 +370,7 @@ model StreamSubscription {
   platformName   String? // for "other", e.g. Facebook
   discordUserId  String? // the streamer's own account: gets the live role, can use /golive
   pingRoleId     String? // overrides the server's ping role
+  pingEnabled    Boolean   @default(true) // off = the live alert still posts but pings nobody
   liveMessageId  String?
   liveStartedAt  DateTime?
   lastTitle      String?
@@ -3226,6 +3227,92 @@ model ProfileCardSettings {
   panelText      String?
   panelColor     String?
   panelPublic    Boolean  @default(false) // cards from the panel: in the channel for everyone, or only the clicker sees them
+}
+
+// ---- Game Stats (on profile cards; see packages/shared/gameStats.ts) ----
+// Members log their own stats in Discord (Log stats button, /stats). Totals
+// on the card count APPROVED log entries only.
+
+model GameStatsSettings {
+  id                 String  @id @default(cuid())
+  guildId            String  @unique
+  enabled            Boolean @default(false)
+  approvePrison      Boolean @default(true) // prison time waits for staff
+  approvalChannelId  String?
+  proofKillThreshold Int     @default(30) // a match with this many kills needs a screenshot; 0 = off
+}
+
+enum ProfileGameType {
+  FPS
+  RP
+  SURVIVAL
+}
+
+model ProfileGame {
+  id        String          @id @default(cuid())
+  guildId   String
+  name      String
+  type      ProfileGameType
+  stats     String[] // stat keys shown on the card, in order
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+
+  @@index([guildId])
+}
+
+// Running totals per member per game, rebuilt from APPROVED log entries.
+model PlayerGameStat {
+  id           String   @id @default(cuid())
+  guildId      String
+  userId       String
+  gameId       String
+  kills        Int      @default(0)
+  deaths       Int      @default(0)
+  wins         Int      @default(0)
+  prisonMonths Int      @default(0)
+  arrests      Int      @default(0)
+  fines        Int      @default(0)
+  escapes      Int      @default(0)
+  days         Int      @default(0)
+  raids        Int      @default(0)
+  wipes        Int      @default(0)
+  headshotPct  Int?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([guildId, userId, gameId])
+  @@index([guildId, gameId])
+}
+
+enum PlayerStatLogKind {
+  MATCH
+  PRISON
+  ACHIEVEMENT
+  SCREENSHOT
+  QUICK
+}
+
+enum PlayerStatLogStatus {
+  APPROVED
+  PENDING
+  DENIED
+}
+
+model PlayerStatLog {
+  id                String              @id @default(cuid())
+  guildId           String
+  userId            String
+  gameId            String
+  kind              PlayerStatLogKind
+  data              Json                @default("{}")
+  imageUrl          String?
+  status            PlayerStatLogStatus @default(APPROVED)
+  reviewedBy        String?
+  approvalChannelId String? // where the Approve/Deny message was posted
+  approvalMessageId String?
+  createdAt         DateTime            @default(now())
+
+  @@index([guildId, userId, gameId])
+  @@index([guildId, status])
 }
 
 // ---- Economy Hub (one module: Economy) ----

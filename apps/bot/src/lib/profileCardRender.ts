@@ -25,6 +25,10 @@ export interface ProfileCardData {
   stats: Array<[string, string]>; // [label, value], up to 6
   badges: Array<{ emoji: string; label: string }>; // up to 3
   games: string[]; // up to 3
+  // Game Stats: a row per game (up to 3) with its chosen stats as [label, value].
+  gameStats?: Array<{ name: string; type: string; cells: Array<[string, string]> }>;
+  loggedAchievements?: string[]; // shown next to the badges
+  screenshots?: number;
   serverName: string;
 }
 
@@ -155,10 +159,35 @@ export async function drawProfileCard(d: ProfileCardData): Promise<Buffer> {
     });
     y += Math.ceil(Math.min(6, d.stats.length) / 3) * 120 - 14;
   }
-  // Badges, then games on their own line
-  if (d.badges.length) {
+  // Game Stats: one row per game, its name on the left and its stats across.
+  const gameRows = (d.gameStats ?? []).slice(0, 3);
+  if (gameRows.length) {
     y += 44;
-    parts.push(`<text x="44" y="${y}" font-family="${FONT}" font-size="19" letter-spacing="1.5" fill="#8a93a8">BADGES</text>`);
+    parts.push(`<text x="44" y="${y}" font-family="${FONT}" font-size="19" letter-spacing="1.5" fill="#8a93a8">GAME STATS</text>`);
+    y += 16;
+    for (const g of gameRows) {
+      parts.push(`<rect x="44" y="${y}" width="${W - 88}" height="100" rx="16" fill="#ffffff" fill-opacity="0.05"/>`);
+      parts.push(`<rect x="44" y="${y}" width="6" height="100" rx="3" fill="${t.accent}"/>`);
+      parts.push(`<text x="68" y="${y + 46}" font-family="${FONT}" font-size="25" font-weight="bold" fill="#ffffff">${x(fit(plain(g.name) || "Game", 13))}</text>`);
+      parts.push(`<text x="68" y="${y + 76}" font-family="${FONT}" font-size="18" fill="#8a93a8">${x(g.type)}</text>`);
+      const cells = g.cells.slice(0, 5);
+      const left = 280;
+      const cw = (W - 44 - 16 - left) / Math.max(cells.length, 1);
+      cells.forEach(([label, value], i) => {
+        const cx = left + i * cw;
+        parts.push(`<text x="${cx}" y="${y + 40}" font-family="${FONT}" font-size="15" letter-spacing="1.2" fill="#8a93a8">${x(label)}</text>`);
+        parts.push(`<text x="${cx}" y="${y + 78}" font-family="${FONT}" font-size="${cells.length > 4 ? 27 : 30}" font-weight="bold" fill="${t.accent}">${x(fit(value, 7))}</text>`);
+      });
+      y += 112;
+    }
+    y -= 12;
+  }
+  // Badges (and logged achievements next to them), then games on their own line
+  const logged = (d.loggedAchievements ?? []).slice(0, 2);
+  const shots = d.screenshots ?? 0;
+  if (d.badges.length || logged.length || shots > 0) {
+    y += 44;
+    parts.push(`<text x="44" y="${y}" font-family="${FONT}" font-size="19" letter-spacing="1.5" fill="#8a93a8">${logged.length || shots ? "BADGES &amp; ACHIEVEMENTS" : "BADGES"}</text>`);
     d.badges.forEach((b, i) => {
       const bx = 44 + i * 96;
       const by = y + 16;
@@ -167,7 +196,31 @@ export async function drawProfileCard(d: ProfileCardData): Promise<Buffer> {
       if (img) pastes.push({ buf: img, size: 52, left: bx + 15, top: by + 15, round: false });
       else parts.push(`<text x="${bx + 41}" y="${by + 50}" font-family="${FONT}" font-size="18" fill="#c9d1dd" text-anchor="middle">${x(fit(plain(b.label), 5))}</text>`);
     });
-    y += 98;
+    // Text chips beside the badge tiles; they wrap below when there's no room.
+    const chips = [...logged.map((a) => plain(a)).filter(Boolean), ...(shots > 0 ? [`${shots} screenshot${shots === 1 ? "" : "s"}`] : [])];
+    // First line sits beside the badges (centred on them); more lines go underneath.
+    const chipH = 40;
+    const top = y + 16;
+    const firstTop = d.badges.length ? top + 21 : top;
+    const nextTop = (line: number) => (d.badges.length ? top + 82 + 10 : top) + (d.badges.length ? line - 1 : line) * (chipH + 8);
+    let cx = 44 + d.badges.length * 96;
+    let line = 0;
+    let bottom = d.badges.length ? top + 82 : top;
+    chips.forEach((c, i) => {
+      const label = fit(c, 26);
+      const w = 36 + label.length * 12;
+      if (cx + w > W - 44) {
+        cx = 44;
+        line += 1;
+      }
+      const cy = line === 0 ? firstTop : nextTop(line);
+      const isShots = shots > 0 && i === chips.length - 1;
+      parts.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${chipH}" rx="20" fill="${isShots ? "#ffffff" : t.accent}" fill-opacity="${isShots ? 0.07 : 0.16}"/>`);
+      parts.push(`<text x="${cx + w / 2}" y="${cy + 27}" font-family="${FONT}" font-size="19" fill="${isShots ? "#c9d1dd" : "#ffffff"}" text-anchor="middle">${x(label)}</text>`);
+      bottom = Math.max(bottom, cy + chipH);
+      cx += w + 10;
+    });
+    y = bottom;
   }
   if (d.games.length) {
     y += 44;

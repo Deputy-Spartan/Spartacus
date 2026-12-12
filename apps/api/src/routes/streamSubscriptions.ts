@@ -53,6 +53,7 @@ function streamerData(b: Record<string, unknown>, platform: LivePlatform) {
   if ("platformName" in b) out.platformName = platform === "other" ? text(b.platformName, 40) : null;
   if ("discordUserId" in b) out.discordUserId = id(b.discordUserId);
   if ("pingRoleId" in b) out.pingRoleId = id(b.pingRoleId);
+  if (typeof b.pingEnabled === "boolean") out.pingEnabled = b.pingEnabled;
   if ("announceChannelId" in b && id(b.announceChannelId)) out.announceChannelId = id(b.announceChannelId);
   if ("alertOverrides" in b) {
     // Only the known parts, trimmed; nothing set means "use the server's look".

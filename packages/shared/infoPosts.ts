@@ -12,9 +12,11 @@ export interface InfoTimer {
   at: string | null; // ISO time
   followClan: boolean; // count-up: from when the ROB RUN clan server opened
   pos: number; // how many fields sit above it: 0 = the big clock at the top
+  note: string; // the small line under the clock; "" = the default. {date} and {relative} fill in
+  showNote: boolean; // false hides the small line
 }
 
-export const INFO_TIMER_DEFAULTS: InfoTimer = { on: false, label: "Server Lifetime:", mode: "up", at: null, followClan: false, pos: 0 };
+export const INFO_TIMER_DEFAULTS: InfoTimer = { on: false, label: "Server Lifetime:", mode: "up", at: null, followClan: false, pos: 0, note: "", showNote: true };
 
 /** How the words under a heading look. Set once on the dashboard; every Update keeps it. */
 export type InfoFieldStyle = "plain" | "bold" | "big" | "code";
@@ -71,7 +73,7 @@ export function cleanInfoTimer(v: unknown, now = Date.now()): InfoTimer | string
   let at = typeof t.at === "string" && t.at ? new Date(t.at).getTime() : NaN;
   if (on && mode === "down" && !Number.isFinite(at)) return "Pick when the timer ends.";
   if (mode === "up" && (!Number.isFinite(at) || at > now)) at = now; // a start can't be in the future
-  return { on, label, mode, at: Number.isFinite(at) ? new Date(at).toISOString() : null, followClan: on && mode === "up" && t.followClan === true, pos: Number.isInteger(t.pos) ? Math.min(Math.max(t.pos as number, 0), INFO_FIELDS_MAX) : 0 };
+  return { on, label, mode, at: Number.isFinite(at) ? new Date(at).toISOString() : null, followClan: on && mode === "up" && t.followClan === true, pos: Number.isInteger(t.pos) ? Math.min(Math.max(t.pos as number, 0), INFO_FIELDS_MAX) : 0, note: text(t.note, 150).replace(/\n+/g, " "), showNote: t.showNote !== false };
 }
 
 /**
@@ -85,9 +87,12 @@ export function infoTimerText(t: InfoTimer, now = Date.now()): { text: string; f
   const unix = Math.floor(at / 1000);
   const up = t.mode === "up";
   const clock = up ? timerElapsed(now - at) : timerClock(at - now);
-  const when = up ? `Started <t:${unix}:f>` : at > now ? `Ends <t:${unix}:f> (<t:${unix}:R>)` : `Ended <t:${unix}:f>`;
-  return { clock, text: `**${t.label}**\n## ${clock}\n-# ${when}${up ? " · updates every minute" : ""}`, field: `**${clock}**\n${when}` };
+  const line = t.showNote === false ? "" : (t.note || infoTimerDefaultNote(t.mode, at > now)).replace(/\{date\}/gi, `<t:${unix}:f>`).replace(/\{relative\}/gi, `<t:${unix}:R>`);
+  return { clock, text: `**${t.label}**\n## ${clock}${line ? `\n-# ${line}` : ""}`, field: `**${clock}**${line ? `\n${line}` : ""}` };
 }
+
+/** The small line under the clock when nobody typed their own. */
+export const infoTimerDefaultNote = (mode: "up" | "down", future = true) => (mode === "up" ? "Started {date} · updates every minute" : future ? "Ends {date} ({relative})" : "Ended {date}");
 
 /** The embed's description and fields, with the timer where it was dragged to. */
 export function infoBoardLayout(fields: InfoField[], t: InfoTimer, now = Date.now()) {

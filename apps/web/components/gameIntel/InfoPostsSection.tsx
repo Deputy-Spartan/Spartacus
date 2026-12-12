@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, INFO_POST_DEFAULTS, INFO_TIMER_DEFAULTS, infoBoardLayout, infoTimerText, type InfoField, type InfoPostInput, type InfoTimer } from "@spartacus/shared";
+import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, INFO_POST_DEFAULTS, INFO_TIMER_DEFAULTS, infoBoardLayout, infoTimerDefaultNote, infoTimerText, type InfoField, type InfoPostInput, type InfoTimer } from "@spartacus/shared";
 import { api, type InfoPostRow } from "../../lib/api";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { RolesPicker } from "../ui/RolesPicker";
@@ -27,6 +27,7 @@ const label = "text-xs font-semibold text-slate-400 block mb-1.5";
 const field = "w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm";
 const btn = "rounded-lg bg-neon-blue px-4 py-2 text-sm font-semibold text-base-950 disabled:opacity-40";
 const btn2 = "rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold hover:border-white/25 disabled:opacity-40";
+const iconBtn = "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 text-slate-400 hover:border-white/25 hover:text-white disabled:opacity-30 disabled:hover:border-white/10";
 
 // The formatting buttons above each words box.
 const FORMATS = [
@@ -229,7 +230,19 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
                       <input id="ip-tend" type="datetime-local" className={field} value={d.timer.at ? toLocal(d.timer.at) : ""} onChange={(e) => setTimer({ at: fromLocal(e.target.value) })} />
                     </div>
                   )}
-                  <p className="text-xs text-slate-500">In Discord, people with a picked role get ⏱️ Set timer{d.timer.mode === "up" ? " and 🔄 Start at 0" : ""} on the board.</p>
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">Small line under the clock</p>
+                        <p className="text-xs text-slate-500">
+                          Type your own words, or leave it empty for &quot;{infoTimerDefaultNote(d.timer.mode)}&quot;. <code className="text-neon-blue">{"{date}"}</code> shows the date and time, <code className="text-neon-blue">{"{relative}"}</code> shows &quot;in 2 hours&quot; or &quot;3 days ago&quot;.
+                        </p>
+                      </div>
+                      <ToggleSwitch enabled={d.timer.showNote !== false} onChange={(showNote) => setTimer({ showNote })} label="Small line under the clock" />
+                    </div>
+                    {d.timer.showNote !== false && <input aria-label="Small line under the clock" className={field} maxLength={150} placeholder={infoTimerDefaultNote(d.timer.mode)} value={d.timer.note ?? ""} onChange={(e) => setTimer({ note: e.target.value })} />}
+                  </div>
+                  <p className="text-xs text-slate-500">In Discord, people with a picked role get ⏱️ Set timer{d.timer.mode === "up" ? " and 🔄 Start at 0" : ""} on the board. Set timer can change the time, the name and the small line.</p>
                 </>
               )}
             </div>
@@ -263,7 +276,7 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
                         tabIndex={-1}
                         aria-hidden="true"
                         title="Drag to move"
-                        className="cursor-grab select-none px-1 text-lg leading-none text-slate-500 active:cursor-grabbing"
+                        className="flex h-10 w-5 shrink-0 cursor-grab select-none items-center justify-center text-lg leading-none text-slate-500 active:cursor-grabbing"
                         onMouseDown={() => setGrab(i)}
                         onMouseUp={() => setGrab(null)}
                         onTouchStart={() => setGrab(i)}
@@ -271,36 +284,37 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
                         ⠿
                       </span>
                       {r === "timer" ? (
-                        <p className="min-w-0 flex-1 text-sm font-semibold">
-                          ⏱️ Timer: {d.timer.label} <span className="font-normal text-xs text-slate-400">{i === 0 ? "· big clock at the top" : "· between the fields"}</span>
-                        </p>
+                        <input className={`${field} h-10`} maxLength={60} aria-label="Timer name" placeholder="⏱️ Timer name" value={d.timer.label} onChange={(e) => setTimer({ label: e.target.value })} />
                       ) : (
-                        <input className={field} maxLength={45} aria-label={`Field ${r + 1} heading`} placeholder="Heading, like Server:" value={d.fields[r].name} onChange={(e) => setField(r, { name: e.target.value })} />
+                        <input className={`${field} h-10`} maxLength={45} aria-label={`Field ${r + 1} heading`} placeholder="Heading, like Server:" value={d.fields[r].name} onChange={(e) => setField(r, { name: e.target.value })} />
                       )}
-                      <button type="button" aria-label="Move up" disabled={i === 0} className={`${btn2} px-2 text-slate-400`} onClick={() => move(i, i - 1)}>
+                      <button type="button" aria-label="Move up" disabled={i === 0} className={iconBtn} onClick={() => move(i, i - 1)}>
                         ↑
                       </button>
-                      <button type="button" aria-label="Move down" disabled={i === rows.length - 1} className={`${btn2} px-2 text-slate-400`} onClick={() => move(i, i + 1)}>
+                      <button type="button" aria-label="Move down" disabled={i === rows.length - 1} className={iconBtn} onClick={() => move(i, i + 1)}>
                         ↓
                       </button>
-                      {r !== "timer" && (
-                        <button type="button" aria-label={`Remove field ${r + 1}`} className={`${btn2} text-slate-400`} onClick={() => removeField(r)}>
+                      {r === "timer" ? (
+                        <span className="h-10 w-10 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <button type="button" aria-label={`Remove field ${r + 1}`} className={iconBtn} onClick={() => removeField(r)}>
                           ✕
                         </button>
                       )}
                     </div>
+                    {r === "timer" && <p className="pl-7 text-xs text-slate-400">⏱️ Timer · {i === 0 ? "the big clock at the top of the post" : "sits between the fields"}. Its time and small line are set in the timer box above.</p>}
                     {r !== "timer" && (
                       <>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] text-slate-500 mr-1">Style:</span>
+                          <span className="mr-1 text-[11px] text-slate-500">Style:</span>
                           {INFO_FIELD_STYLES.map((st) => (
-                            <button key={st.id} type="button" aria-pressed={(d.fields[r].style ?? "plain") === st.id} onClick={() => setField(r, { style: st.id })} className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${(d.fields[r].style ?? "plain") === st.id ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+                            <button key={st.id} type="button" aria-pressed={(d.fields[r].style ?? "plain") === st.id} onClick={() => setField(r, { style: st.id })} className={`inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-semibold ${(d.fields[r].style ?? "plain") === st.id ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
                               {st.label}
                             </button>
                           ))}
                           <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
                           {FORMATS.map((x) => (
-                            <button key={x.label} type="button" title={x.label} aria-label={x.label} onClick={() => format(r, x.before, x.after, x.sample)} className={`h-7 min-w-7 rounded-md border border-white/10 px-1.5 text-xs text-slate-200 hover:border-white/25 ${x.cls}`}>
+                            <button key={x.label} type="button" title={x.label} aria-label={x.label} onClick={() => format(r, x.before, x.after, x.sample)} className={`inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-white/10 px-1.5 text-xs text-slate-200 hover:border-white/25 ${x.cls}`}>
                               {x.text}
                             </button>
                           ))}

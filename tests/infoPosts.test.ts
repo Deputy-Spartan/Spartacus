@@ -111,3 +111,18 @@ test("info board: the timer can sit at the top or between fields", () => {
   assert.ok(typeof p !== "string");
   assert.equal(p.timer.pos, 2);
 });
+test("info board timer: your own small line, or none", () => {
+  const at = new Date(Date.now() - 3_600_000).toISOString();
+  const base = { on: true, label: "Life:", mode: "up" as const, at, followClan: false, pos: 0, note: "", showNote: true };
+  assert.ok(infoTimerText(base)?.text.includes("-# Started <t:"));
+  const own = infoTimerText({ ...base, note: "Wiped {relative}, on {date}" });
+  assert.match(own?.text ?? "", /-# Wiped <t:\d+:R>, on <t:\d+:f>$/);
+  const none = infoTimerText({ ...base, showNote: false });
+  assert.equal(none?.text.includes("-#"), false);
+  const c = cleanInfoTimer({ on: true, mode: "up", at, note: "  two\nlines ", showNote: false });
+  assert.ok(typeof c !== "string");
+  assert.equal(c.note, "two lines");
+  assert.equal(c.showNote, false);
+  const old = cleanInfoTimer({ on: true, mode: "up", at });
+  assert.ok(typeof old !== "string" && old.showNote === true && old.note === "");
+});

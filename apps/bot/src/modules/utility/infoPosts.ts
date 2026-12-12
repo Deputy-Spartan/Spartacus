@@ -12,7 +12,7 @@ import {
   type ModalSubmitInteraction,
 } from "discord.js";
 import type { InfoPost } from "@prisma/client";
-import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, cleanGameIntel, cleanInfoTimer, infoBoardLayout, infoTimerText, parseSpan, type ClanServer, type InfoField, type InfoTimer } from "@spartacus/shared";
+import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, cleanGameIntel, cleanInfoTimer, infoBoardLayout, infoTimerDefaultNote, infoTimerText, parseSpan, type ClanServer, type InfoField, type InfoTimer } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
@@ -34,7 +34,7 @@ const labelFor = (f: InfoField) => {
 const fieldsOf = (p: InfoPost) => ((Array.isArray(p.fields) ? p.fields : []) as unknown as InfoField[]).slice(0, INFO_FIELDS_MAX);
 const timerOf = (p: InfoPost): InfoTimer => {
   const t = cleanInfoTimer(p.timer);
-  return typeof t === "string" ? { on: false, label: "", mode: "up", at: null, followClan: false, pos: 0 } : t;
+  return typeof t === "string" ? { on: false, label: "", mode: "up", at: null, followClan: false, pos: 0, note: "", showNote: true } : t;
 };
 
 export function infoPostBody(p: InfoPost, now = Date.now()) {
@@ -85,9 +85,9 @@ export async function removeInfoPost(client: Client, id: string): Promise<void> 
   if (isSendableChannel(channel)) await channel.messages.delete(p.messageId).catch(() => null);
 }
 
-async function saveTimer(i: ButtonInteraction | ModalSubmitInteraction, p: InfoPost, at: Date, done: string) {
+async function saveTimer(i: ButtonInteraction | ModalSubmitInteraction, p: InfoPost, at: Date, done: string, words: Partial<InfoTimer> = {}) {
   await i.deferReply({ ephemeral: true });
-  await prisma.infoPost.update({ where: { id: p.id }, data: { timer: { ...timerOf(p), at: at.toISOString() } as unknown as object } });
+  await prisma.infoPost.update({ where: { id: p.id }, data: { timer: { ...timerOf(p), ...words, at: at.toISOString() } as unknown as object } });
   const problem = await syncInfoPost(i.client, p.id).catch(() => "Something went wrong updating the board.");
   await i.editReply({ content: problem ? `⚠️ Saved, but ${problem}` : done });
 }
@@ -137,23 +137,52 @@ export async function handleInfoPost(i: ButtonInteraction | ModalSubmitInteracti
 
   if (what === "timer" && i.isButton()) {
     const tt = infoTimerText(timer);
-    const box = new TextInputBuilder()
+    const span = new TextInputBuilder()
       .setCustomId("span")
       .setLabel(up ? "How long has it been going?" : "How long is left?")
-      .setPlaceholder("Like 6d 19h 6m, 2h 30m, or 45m")
+      .setPlaceholder("Like 6d 19h 6m, 2h 30m, or 45m. Leave it to keep the time.")
       .setStyle(TextInputStyle.Short)
-      .setRequired(true)
+      .setRequired(false)
       .setMaxLength(20);
-    if (tt && tt.clock !== "Time's up") box.setValue(tt.clock.replace(/ left$/, ""));
-    const modal = new ModalBuilder().setCustomId(`ipost:tset:${p.id}`).setTitle(`Set ${timer.label}`.replace(/:$/, "").slice(0, 45)).addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(box));
+    const shown = tt && tt.clock !== "Time's up" ? tt.clock.replace(/ left$/, "") : "";
+    if (shown) span.setValue(shown);
+    const name = new TextInputBuilder().setCustomId("name").setLabel("Timer name").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60).setValue(timer.label.slice(0, 60));
+    const note = new TextInputBuilder()
+      .setCustomId("note")
+      .setLabel("Small line under the clock")
+      .setPlaceholder(`Empty = "${infoTimerDefaultNote(timer.mode)}". Type - to hide it.`.slice(0, 100))
+      .setStyle(TextInputStyle.Short)
+      .setRequired(false)
+      .setMaxLength(150);
+    const noteNow = timer.showNote === false ? "-" : timer.note;
+    if (noteNow) note.setValue(noteNow);
+    const modal = new ModalBuilder()
+      .setCustomId(`ipost:tset:${p.id}:${encodeURIComponent(shown).slice(0, 40)}`)
+      .setTitle(`Set ${timer.label}`.replace(/:$/, "").slice(0, 45))
+      .addComponents([span, name, note].map((x) => new ActionRowBuilder<TextInputBuilder>().addComponents(x)));
     return void (await i.showModal(modal));
   }
   if (what === "tset" && i.isModalSubmit()) {
-    const ms = parseSpan(i.fields.getTextInputValue("span"));
-    if (ms == null) return void (await i.reply({ content: "Type it like 6d 19h 6m, 2h 30m, or 45m.", ephemeral: true }));
-    return void (await saveTimer(i, p, new Date(up ? Date.now() - ms : Date.now() + ms), "✅ Timer set. It counts on from there."));
-  }
-  if (what === "zero" && i.isButton() && up) return void (await saveTimer(i, p, new Date(), "✅ Timer started over at 0."));
+    const typed = i.fields.getTextInputValue("span").trim();
+    const before = (() => {
+      try {
+        return decodeURIComponent(i.customId.split(":")[3] ?? "");
+      } catch {
+        return "";
+      }
+    })();
+    let at = timer.at ? new Date(timer.at) : new Date();
+    // Only move the clock when the time box was changed, so fixing the words doesn't reset it.
+    if (typed && typed !== before) {
+      const ms = parseSpan(typed);
+      if (ms == null) return void (await i.reply({ content: "Type the time like 6d 19h 6m, 2h 30m, or 45m.", ephemeral: true }));
+      at = new Date(up ? Date.now() - ms : Date.now() + ms);
+    }
+    const label = i.fields.getTextInputValue("name").replace(/\s+/g, " ").trim().slice(0, 60) || timer.label;
+    const rawNote = i.fields.getTextInputValue("note").replace(/\s+/g, " ").trim().slice(0, 150);
+    const words = { label, note: rawNote === "-" ? timer.note : rawNote, showNote: rawNote !== "-" };
+    return void (await saveTimer(i, p, at, "✅ Timer saved.", words));
+  }  if (what === "zero" && i.isButton() && up) return void (await saveTimer(i, p, new Date(), "✅ Timer started over at 0."));
 }
 
 // ---- The board timers: the clock once a minute, and following the clan server ----

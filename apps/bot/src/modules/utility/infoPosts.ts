@@ -12,7 +12,7 @@ import {
   type ModalSubmitInteraction,
 } from "discord.js";
 import type { InfoPost } from "@prisma/client";
-import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, cleanGameIntel, cleanInfoTimer, infoFieldInline, infoFieldValue, infoTimerText, parseSpan, type ClanServer, type InfoField, type InfoTimer } from "@spartacus/shared";
+import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, cleanGameIntel, cleanInfoTimer, infoBoardLayout, infoTimerText, parseSpan, type ClanServer, type InfoField, type InfoTimer } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
@@ -34,18 +34,19 @@ const labelFor = (f: InfoField) => {
 const fieldsOf = (p: InfoPost) => ((Array.isArray(p.fields) ? p.fields : []) as unknown as InfoField[]).slice(0, INFO_FIELDS_MAX);
 const timerOf = (p: InfoPost): InfoTimer => {
   const t = cleanInfoTimer(p.timer);
-  return typeof t === "string" ? { on: false, label: "", mode: "up", at: null, followClan: false } : t;
+  return typeof t === "string" ? { on: false, label: "", mode: "up", at: null, followClan: false, pos: 0 } : t;
 };
 
 export function infoPostBody(p: InfoPost, now = Date.now()) {
   const timer = timerOf(p);
   const tt = infoTimerText(timer, now);
+  const layout = infoBoardLayout(fieldsOf(p), timer, now);
   const embed = new EmbedBuilder()
     .setColor(parseInt((p.color || "#5865f2").slice(1), 16))
-    .addFields(fieldsOf(p).map((f) => ({ name: `__${f.name}__`.slice(0, 256), value: infoFieldValue(f.value, f.style), inline: infoFieldInline(f.value, f.style) })))
+    .addFields(layout.fields)
     .setFooter({ text: p.footer ? `${p.footer} · Updated` : "Updated" })
     .setTimestamp(p.updatedAt);
-  if (tt) embed.setDescription(tt.text);
+  if (layout.description) embed.setDescription(layout.description);
   if (p.logoUrl) embed.setThumbnail(p.logoUrl);
   if (p.bannerUrl) embed.setImage(p.bannerUrl);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`ipost:edit:${p.id}`).setLabel("Update").setEmoji("✏️").setStyle(ButtonStyle.Secondary));

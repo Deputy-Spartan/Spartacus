@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, INFO_POST_DEFAULTS, INFO_TIMER_DEFAULTS, infoFieldInline, infoFieldValue, infoTimerText, type InfoField, type InfoPostInput, type InfoTimer } from "@spartacus/shared";
+import { INFO_FIELDS_MAX, INFO_FIELD_STYLES, INFO_POST_DEFAULTS, INFO_TIMER_DEFAULTS, infoBoardLayout, infoTimerText, type InfoField, type InfoPostInput, type InfoTimer } from "@spartacus/shared";
 import { api, type InfoPostRow } from "../../lib/api";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { RolesPicker } from "../ui/RolesPicker";
@@ -56,6 +56,28 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
   const setTimer = (p: Partial<InfoTimer>) => setD((x) => ({ ...x, timer: { ...x.timer, ...p } }));
   const setField = (n: number, p: Partial<InfoField>) => set({ fields: d.fields.map((f, i) => (i === n ? { ...f, ...p } : f)) });
 
+  // The list you drag: each field by its number, plus "timer" where the timer sits.
+  const rows: (number | "timer")[] = d.fields.map((_, n) => n);
+  if (d.timer.on) rows.splice(Math.min(d.timer.pos ?? 0, d.fields.length), 0, "timer");
+  const [grab, setGrab] = useState<number | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const endDrag = () => {
+    setGrab(null);
+    setDragFrom(null);
+    setOver(null);
+  };
+  function move(from: number, to: number) {
+    if (to < 0 || to >= rows.length || from === to) return;
+    const next = [...rows];
+    const [r] = next.splice(from, 1);
+    next.splice(to, 0, r);
+    const fields = next.filter((x): x is number => x !== "timer").map((n) => d.fields[n]);
+    const pos = next.indexOf("timer");
+    setD((x) => ({ ...x, fields, timer: pos >= 0 ? { ...x.timer, pos } : x.timer }));
+  }
+  const removeField = (n: number) => setD((x) => ({ ...x, fields: x.fields.filter((_, i) => i !== n), timer: { ...x.timer, pos: (x.timer.pos ?? 0) > n ? x.timer.pos - 1 : x.timer.pos } }));
+
   // Formatting buttons: wrap the highlighted words (or a sample) in Discord's marks.
   function format(n: number, before: string, after: string, sample: string) {
     const el = document.getElementById(`ip-val-${n}`) as HTMLTextAreaElement | null;
@@ -108,7 +130,9 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
 
   const named = d.fields.filter((f) => f.name.trim());
   const missing = [!d.channelId && "Pick a channel", !named.length && "Add a field with a heading", d.timer.on && d.timer.mode === "down" && !d.timer.at && "Pick when the timer ends"].filter(Boolean) as string[];
-  const tt = infoTimerText({ ...d.timer, at: d.timer.at ?? new Date().toISOString() });
+  const shownTimer = { ...d.timer, at: d.timer.at ?? new Date().toISOString() };
+  const tt = infoTimerText(shownTimer);
+  const layout = infoBoardLayout(named, shownTimer);
 
   return (
     <div className="grid gap-4">
@@ -152,56 +176,11 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
               <label className={label} htmlFor="ip-title">Title (big heading above the post)</label>
               <input id="ip-title" className={field} maxLength={200} value={d.title} onChange={(e) => set({ title: e.target.value })} />
             </div>
-            <div>
-              <span className={label}>Fields: the heading, then the words under it. Several lines become a list. Pick a style once and every Update in Discord keeps it.</span>
-              <div className="grid gap-2">
-                {d.fields.map((f, n) => (
-                  <div key={n} className="grid gap-2 rounded-lg border border-white/10 p-2.5">
-                    <div className="flex gap-2">
-                      <input className={field} maxLength={45} aria-label={`Field ${n + 1} heading`} placeholder="Heading, like Server:" value={f.name} onChange={(e) => setField(n, { name: e.target.value })} />
-                      <button type="button" aria-label={`Remove field ${n + 1}`} className={`${btn2} text-slate-400`} onClick={() => set({ fields: d.fields.filter((_, i) => i !== n) })}>
-                        ✕
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-500 mr-1">Style:</span>
-                      {INFO_FIELD_STYLES.map((st) => (
-                        <button key={st.id} type="button" aria-pressed={(f.style ?? "plain") === st.id} onClick={() => setField(n, { style: st.id })} className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${(f.style ?? "plain") === st.id ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
-                          {st.label}
-                        </button>
-                      ))}
-                      <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
-                      {FORMATS.map((x) => (
-                        <button key={x.label} type="button" title={x.label} aria-label={x.label} onClick={() => format(n, x.before, x.after, x.sample)} className={`h-7 min-w-7 rounded-md border border-white/10 px-1.5 text-xs text-slate-200 hover:border-white/25 ${x.cls}`}>
-                          {x.text}
-                        </button>
-                      ))}
-                    </div>
-                    <textarea id={`ip-val-${n}`} className={field} rows={Math.min(5, Math.max(1, f.value.split("\n").length))} maxLength={1000} aria-label={`Field ${n + 1} words`} placeholder="The words under it" value={f.value} onChange={(e) => setField(n, { value: e.target.value })} />
-                  </div>
-                ))}
-              </div>
-              {d.fields.length < INFO_FIELDS_MAX && (
-                <button type="button" className="mt-2 w-full rounded-lg border border-dashed border-white/15 py-2 text-sm font-semibold text-neon-blue" onClick={() => set({ fields: [...d.fields, { name: "", value: "" }] })}>
-                  + Add a field (up to {INFO_FIELDS_MAX})
-                </button>
-              )}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <span className={label}>Logo (top right)</span>
-                <ImageUrlField guildId={guildId} value={d.logoUrl} onChange={(logoUrl) => set({ logoUrl })} placeholder="https://… or upload" />
-              </div>
-              <div>
-                <span className={label}>Banner (bottom)</span>
-                <ImageUrlField guildId={guildId} value={d.bannerUrl} onChange={(bannerUrl) => set({ bannerUrl })} placeholder="https://… or upload" />
-              </div>
-            </div>
             <div className={`rounded-xl border px-3 py-2.5 grid gap-3 ${d.timer.on ? "border-neon-blue/30 bg-neon-blue/5" : "border-white/10"}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">⏱️ Timer on the board</p>
-                  <p className="text-xs text-slate-500">A big clock at the top that counts up (like a server&apos;s lifetime) or down (like time until an event). It changes once a minute.</p>
+                  <p className="text-xs text-slate-500">Counts up (like a server&apos;s lifetime) or down (like time until an event), and changes once a minute. It starts as a big clock at the top: drag ⏱️ Timer in the list below to move it.</p>
                 </div>
                 <ToggleSwitch enabled={d.timer.on} onChange={(on) => setTimer({ on })} label="Timer on the board" />
               </div>
@@ -254,6 +233,100 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
                 </>
               )}
             </div>
+            <div>
+              <span className={label}>Fields: the heading, then the words under it. Several lines become a list. Pick a style once and every Update in Discord keeps it. Drag ⠿ to change the order{d.timer.on ? " (the timer too)" : ""}.</span>
+              <div className="grid gap-2">
+                {rows.map((r, i) => (
+                  <div
+                    key={r === "timer" ? "timer" : `f${r}`}
+                    draggable={grab === i}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      setDragFrom(i);
+                    }}
+                    onDragOver={(e) => {
+                      if (dragFrom === null) return;
+                      e.preventDefault();
+                      if (over !== i) setOver(i);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragFrom !== null) move(dragFrom, i);
+                      endDrag();
+                    }}
+                    onDragEnd={endDrag}
+                    className={`grid gap-2 rounded-lg border p-2.5 ${r === "timer" ? "border-neon-blue/40 bg-neon-blue/5" : "border-white/10"} ${dragFrom === i ? "opacity-40" : ""} ${over === i && dragFrom !== null && dragFrom !== i ? "ring-2 ring-neon-blue" : ""}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        role="button"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        title="Drag to move"
+                        className="cursor-grab select-none px-1 text-lg leading-none text-slate-500 active:cursor-grabbing"
+                        onMouseDown={() => setGrab(i)}
+                        onMouseUp={() => setGrab(null)}
+                        onTouchStart={() => setGrab(i)}
+                      >
+                        ⠿
+                      </span>
+                      {r === "timer" ? (
+                        <p className="min-w-0 flex-1 text-sm font-semibold">
+                          ⏱️ Timer: {d.timer.label} <span className="font-normal text-xs text-slate-400">{i === 0 ? "· big clock at the top" : "· between the fields"}</span>
+                        </p>
+                      ) : (
+                        <input className={field} maxLength={45} aria-label={`Field ${r + 1} heading`} placeholder="Heading, like Server:" value={d.fields[r].name} onChange={(e) => setField(r, { name: e.target.value })} />
+                      )}
+                      <button type="button" aria-label="Move up" disabled={i === 0} className={`${btn2} px-2 text-slate-400`} onClick={() => move(i, i - 1)}>
+                        ↑
+                      </button>
+                      <button type="button" aria-label="Move down" disabled={i === rows.length - 1} className={`${btn2} px-2 text-slate-400`} onClick={() => move(i, i + 1)}>
+                        ↓
+                      </button>
+                      {r !== "timer" && (
+                        <button type="button" aria-label={`Remove field ${r + 1}`} className={`${btn2} text-slate-400`} onClick={() => removeField(r)}>
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    {r !== "timer" && (
+                      <>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-slate-500 mr-1">Style:</span>
+                          {INFO_FIELD_STYLES.map((st) => (
+                            <button key={st.id} type="button" aria-pressed={(d.fields[r].style ?? "plain") === st.id} onClick={() => setField(r, { style: st.id })} className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${(d.fields[r].style ?? "plain") === st.id ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300"}`}>
+                              {st.label}
+                            </button>
+                          ))}
+                          <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
+                          {FORMATS.map((x) => (
+                            <button key={x.label} type="button" title={x.label} aria-label={x.label} onClick={() => format(r, x.before, x.after, x.sample)} className={`h-7 min-w-7 rounded-md border border-white/10 px-1.5 text-xs text-slate-200 hover:border-white/25 ${x.cls}`}>
+                              {x.text}
+                            </button>
+                          ))}
+                        </div>
+                        <textarea id={`ip-val-${r}`} className={field} rows={Math.min(5, Math.max(1, d.fields[r].value.split("\n").length))} maxLength={1000} aria-label={`Field ${r + 1} words`} placeholder="The words under it" value={d.fields[r].value} onChange={(e) => setField(r, { value: e.target.value })} />
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {d.fields.length < INFO_FIELDS_MAX && (
+                <button type="button" className="mt-2 w-full rounded-lg border border-dashed border-white/15 py-2 text-sm font-semibold text-neon-blue" onClick={() => set({ fields: [...d.fields, { name: "", value: "" }] })}>
+                  + Add a field (up to {INFO_FIELDS_MAX})
+                </button>
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <span className={label}>Logo (top right)</span>
+                <ImageUrlField guildId={guildId} value={d.logoUrl} onChange={(logoUrl) => set({ logoUrl })} placeholder="https://… or upload" />
+              </div>
+              <div>
+                <span className={label}>Banner (bottom)</span>
+                <ImageUrlField guildId={guildId} value={d.bannerUrl} onChange={(bannerUrl) => set({ bannerUrl })} placeholder="https://… or upload" />
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <span className={label}>Channel</span>
@@ -283,7 +356,7 @@ export function InfoPostsSection({ guildId }: { guildId: string }) {
           <div className="grid gap-2 min-w-0">
             <p className="text-sm font-medium">👁 Preview in Discord</p>
             <DiscordMessage content={d.title ? `# ${d.title}` : null} time="Today at 5:00 AM">
-              <DiscordEmbed color={d.color} description={tt?.text ?? null} fields={named.map((f) => ({ name: `__${f.name}__`, value: infoFieldValue(f.value, f.style), inline: infoFieldInline(f.value, f.style) }))} thumbnailUrl={d.logoUrl || null} imageUrl={d.bannerUrl || null} footer={d.footer ? `${d.footer} · Updated • Today at 5:00 AM` : "Updated • Today at 5:00 AM"} />
+              <DiscordEmbed color={d.color} description={layout.description} fields={layout.fields} thumbnailUrl={d.logoUrl || null} imageUrl={d.bannerUrl || null} footer={d.footer ? `${d.footer} · Updated • Today at 5:00 AM` : "Updated • Today at 5:00 AM"} />
               <DiscordButtonRow>
                 <DiscordButton label="Update" emoji="✏️" />
                 {tt && <DiscordButton label="Set timer" emoji="⏱️" />}

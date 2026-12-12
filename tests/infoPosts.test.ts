@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canUpdatePost, cleanInfoPost, cleanInfoTimer, infoFieldInline, infoFieldValue, infoTimerText, parseSpan, upForMs } from "../packages/shared/infoPosts";
+import { canUpdatePost, cleanInfoPost, infoBoardLayout, cleanInfoTimer, infoFieldInline, infoFieldValue, infoTimerText, parseSpan, upForMs } from "../packages/shared/infoPosts";
 
 test("info board timer: typed spans", () => {
   assert.equal(parseSpan("6d 19h 6m"), ((6 * 24 + 19) * 60 + 6) * 60_000);
@@ -92,4 +92,22 @@ test("info board styles: bold, big and code box stick on every update", () => {
   const p = cleanInfoPost({ channelId: "123456789012345678", fields: [{ name: "Server:", value: "x", style: "bold" }, { name: "B:", value: "y", style: "huge" }] });
   assert.ok(typeof p !== "string");
   assert.deepEqual(p.fields.map((f) => f.style), ["bold", "plain"]);
+});
+
+test("info board: the timer can sit at the top or between fields", () => {
+  const fields = [{ name: "Server:", value: "04868" }, { name: "Clan:", value: "FUBAR" }];
+  const at = new Date(Date.now() - 3_600_000).toISOString();
+  const top = infoBoardLayout(fields, { on: true, label: "Life:", mode: "up", at, followClan: false, pos: 0 });
+  assert.ok(top.description?.includes("## "));
+  assert.equal(top.fields.length, 2);
+  const mid = infoBoardLayout(fields, { on: true, label: "Life:", mode: "up", at, followClan: false, pos: 1 });
+  assert.equal(mid.description, null);
+  assert.deepEqual(mid.fields.map((f) => f.name), ["__Server:__", "__Life:__", "__Clan:__"]);
+  const end = infoBoardLayout(fields, { on: true, label: "Life:", mode: "up", at, followClan: false, pos: 9 });
+  assert.equal(end.fields[2].name, "__Life:__");
+  const off = infoBoardLayout(fields, { on: false, label: "Life:", mode: "up", at, followClan: false, pos: 1 });
+  assert.equal(off.fields.length, 2);
+  const p = cleanInfoPost({ channelId: "123456789012345678", fields, timer: { on: true, mode: "up", at, pos: 7 } });
+  assert.ok(typeof p !== "string");
+  assert.equal(p.timer.pos, 2);
 });

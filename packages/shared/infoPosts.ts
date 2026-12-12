@@ -11,9 +11,10 @@ export interface InfoTimer {
   mode: "up" | "down"; // up counts from `at`; down counts to `at`
   at: string | null; // ISO time
   followClan: boolean; // count-up: from when the ROB RUN clan server opened
+  pos: number; // how many fields sit above it: 0 = the big clock at the top
 }
 
-export const INFO_TIMER_DEFAULTS: InfoTimer = { on: false, label: "Server Lifetime:", mode: "up", at: null, followClan: false };
+export const INFO_TIMER_DEFAULTS: InfoTimer = { on: false, label: "Server Lifetime:", mode: "up", at: null, followClan: false, pos: 0 };
 
 /** How the words under a heading look. Set once on the dashboard; every Update keeps it. */
 export type InfoFieldStyle = "plain" | "bold" | "big" | "code";
@@ -70,22 +71,32 @@ export function cleanInfoTimer(v: unknown, now = Date.now()): InfoTimer | string
   let at = typeof t.at === "string" && t.at ? new Date(t.at).getTime() : NaN;
   if (on && mode === "down" && !Number.isFinite(at)) return "Pick when the timer ends.";
   if (mode === "up" && (!Number.isFinite(at) || at > now)) at = now; // a start can't be in the future
-  return { on, label, mode, at: Number.isFinite(at) ? new Date(at).toISOString() : null, followClan: on && mode === "up" && t.followClan === true };
+  return { on, label, mode, at: Number.isFinite(at) ? new Date(at).toISOString() : null, followClan: on && mode === "up" && t.followClan === true, pos: Number.isInteger(t.pos) ? Math.min(Math.max(t.pos as number, 0), INFO_FIELDS_MAX) : 0 };
 }
 
-/** The timer as the board shows it (at the top of the post), and its clock for "changed?" checks. */
-export function infoTimerText(t: InfoTimer, now = Date.now()): { text: string; clock: string } | null {
+/**
+ * The timer as the board shows it, and its clock for "changed?" checks.
+ * `text` is the big clock at the top of the post; `field` is the shorter
+ * version used when the timer sits between fields.
+ */
+export function infoTimerText(t: InfoTimer, now = Date.now()): { text: string; field: string; clock: string } | null {
   if (!t.on || !t.at) return null;
   const at = new Date(t.at).getTime();
   const unix = Math.floor(at / 1000);
-  if (t.mode === "up") {
-    const clock = timerElapsed(now - at);
-    return { clock, text: `**${t.label}**\n## ${clock}\n-# Started <t:${unix}:f> · updates every minute` };
-  }
-  const clock = timerClock(at - now);
-  return { clock, text: `**${t.label}**\n## ${clock}\n-# ${at > now ? `Ends <t:${unix}:f> (<t:${unix}:R>)` : `Ended <t:${unix}:f>`}` };
+  const up = t.mode === "up";
+  const clock = up ? timerElapsed(now - at) : timerClock(at - now);
+  const when = up ? `Started <t:${unix}:f>` : at > now ? `Ends <t:${unix}:f> (<t:${unix}:R>)` : `Ended <t:${unix}:f>`;
+  return { clock, text: `**${t.label}**\n## ${clock}\n-# ${when}${up ? " · updates every minute" : ""}`, field: `**${clock}**\n${when}` };
 }
 
+/** The embed's description and fields, with the timer where it was dragged to. */
+export function infoBoardLayout(fields: InfoField[], t: InfoTimer, now = Date.now()) {
+  const tt = infoTimerText(t, now);
+  const list = fields.map((f) => ({ name: `__${f.name}__`.slice(0, 256), value: infoFieldValue(f.value, f.style), inline: infoFieldInline(f.value, f.style) }));
+  const pos = Math.min(Math.max(t.pos ?? 0, 0), fields.length);
+  if (tt && pos > 0) list.splice(pos, 0, { name: `__${t.label}__`.slice(0, 256), value: tt.field.slice(0, 1024), inline: false });
+  return { description: tt && pos === 0 ? tt.text : null, fields: list, clock: tt?.clock ?? null };
+}
 /** "6d 19h 6m", "2h 30m", "45m" or "45" (minutes) in ms. Null when it can't be read. */
 export function parseSpan(s: string): number | null {
   const v = s.toLowerCase().replace(/\s*left$/, "").trim();
@@ -119,6 +130,7 @@ export function cleanInfoPost(b: Record<string, unknown>): InfoPostInput | strin
   if (!fields.length) return "Add at least one field with a heading.";
   const timer = cleanInfoTimer(b.timer);
   if (typeof timer === "string") return timer;
+  timer.pos = Math.min(timer.pos, fields.length);
   return {
     timer,
     channelId,

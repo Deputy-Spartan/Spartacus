@@ -52,3 +52,13 @@ test("bad input is refused with a plain reason", () => {
   const ok = cleanTimerInput({ ...TIMER_DEFAULTS, channelId: "123456789012345678", ping: "everyone", endsAt: new Date(now + 600_000).toISOString() }, now);
   assert.equal(typeof ok, "object");
 });
+
+test("long timer messages: embeds take up to 4000, plain posts stop before Discord's 2000", () => {
+  const now = Date.UTC(2026, 11, 13, 12);
+  const base = { ...TIMER_DEFAULTS, channelId: "123456789012345678", endsAt: new Date(now + 600_000).toISOString() };
+  const ok = cleanTimerInput({ ...base, style: "embed", body: "x".repeat(2100) }, now);
+  assert.ok(typeof ok !== "string" && ok.body.length === 2100, "a 2100-character embed is kept whole");
+  assert.match(String(cleanTimerInput({ ...base, style: "plain", body: "x".repeat(2100) }, now)), /2100 characters.*Embed/);
+  assert.match(String(cleanTimerInput({ ...base, style: "embed", body: "x".repeat(4001) }, now)), /4001 characters/);
+  assert.match(String(cleanTimerInput({ ...base, endMessage: "x".repeat(1901) }, now)), /time's up message/);
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TIMER_COLORS, TIMER_DEFAULTS, TIMER_NO_END, TIMER_PRESETS, TIMER_TAGS, timerEndMessage, timerMessage, type TimerInput } from "@spartacus/shared";
+import { TIMER_BODY_MAX, TIMER_COLORS, TIMER_DEFAULTS, TIMER_END_MAX, TIMER_NO_END, TIMER_PRESETS, TIMER_TAGS, timerEndMessage, timerMessage, type TimerInput } from "@spartacus/shared";
 import { api, type TimerRow } from "../../../../lib/api";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
@@ -111,7 +111,10 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
   const msg = timerMessage({ ...d, startsAt: Number.isFinite(startsAt) ? startsAt : now, endsAt: Number.isFinite(endsAt) ? endsAt : now }, now);
   const running = (timers ?? []).filter((t) => t.status === "running");
   const badTime = up ? !Number.isFinite(startsAt) || startsAt > now + 60_000 : !Number.isFinite(endsAt) || endsAt < now + 60_000;
-  const missing = [!d.channelId && "Pick a channel", pingRole && !d.ping && "Pick the role to ping", !d.body.trim() && !(embed && d.title.trim()) && "Write a message", badTime && (up ? "Pick a start time that is now or earlier" : "Pick a time at least a minute away")].filter(Boolean) as string[];
+  const bodyMax = TIMER_BODY_MAX[embed ? "embed" : "plain"];
+  const bodyLen = d.body.trim().length;
+  const endLen = d.endMessage.trim().length;
+  const missing = [bodyLen > bodyMax && `Shorten the message to ${bodyMax} characters${embed ? "" : " (or switch to Card style)"}`, !up && d.endOn && endLen > TIMER_END_MAX && `Shorten the time's up message to ${TIMER_END_MAX} characters`, !d.channelId && "Pick a channel", pingRole && !d.ping && "Pick the role to ping", !d.body.trim() && !(embed && d.title.trim()) && "Write a message", badTime && (up ? "Pick a start time that is now or earlier" : "Pick a time at least a minute away")].filter(Boolean) as string[];
 
   function addTag(tag: string) {
     const ta = body.current;
@@ -314,8 +317,18 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
                 </div>
               )}
               <div>
-                <label className={label} htmlFor="t-body">Message</label>
-                <textarea id="t-body" ref={body} className={field} rows={3} maxLength={2000} value={d.body} onChange={(e) => set({ body: e.target.value })} />
+                <div className="flex items-baseline justify-between gap-2">
+                  <label className={label} htmlFor="t-body">Message</label>
+                  <span className={`text-[11px] font-mono mb-1.5 ${bodyLen > bodyMax ? "text-red-400 font-semibold" : bodyLen > bodyMax * 0.9 ? "text-amber-400" : "text-slate-600"}`}>
+                    {bodyLen}/{bodyMax}
+                  </span>
+                </div>
+                <textarea id="t-body" ref={body} className={`${field} ${bodyLen > bodyMax ? "!border-red-500/70" : ""}`} rows={bodyLen > 300 ? 10 : 3} value={d.body} onChange={(e) => set({ body: e.target.value })} aria-invalid={bodyLen > bodyMax} />
+                {bodyLen > bodyMax && (
+                  <p className="text-xs text-red-400 mt-1">
+                    {bodyLen - bodyMax} characters too long. Discord won't post it.{!embed && " Card style fits up to 4000."}
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                   {TIMER_TAGS.map((tag) => (
                     <button key={tag} type="button" onClick={() => addTag(tag)} className="rounded-md border border-white/10 bg-base-950 px-2 py-1 font-mono text-xs text-slate-300 hover:border-white/25">
@@ -343,7 +356,10 @@ export default function TimersPage({ params }: { params: { guildId: string } }) 
             <p className="font-semibold mb-3">3. Options</p>
             <div className="grid gap-2">
               {switchRow("🕒 Big clock", `Large "${up ? "18h 51m" : "29m left"}" under the message. Changes once a minute, no pings.`, d.bigClock, (bigClock) => set({ bigClock }))}
-              {!up && switchRow("⏰ Time's up message", "A new post in the same channel when it ends.", d.endOn, (endOn) => set({ endOn }), <textarea className={field} rows={2} maxLength={2000} value={d.endMessage} onChange={(e) => set({ endMessage: e.target.value })} aria-label="Time's up message" />)}
+              {!up && switchRow("⏰ Time's up message", "A new post in the same channel when it ends.", d.endOn, (endOn) => set({ endOn }), <div>
+                  <textarea className={`${field} ${endLen > TIMER_END_MAX ? "!border-red-500/70" : ""}`} rows={2} value={d.endMessage} onChange={(e) => set({ endMessage: e.target.value })} aria-label="Time's up message" aria-invalid={endLen > TIMER_END_MAX} />
+                  <p className={`text-[11px] font-mono text-right ${endLen > TIMER_END_MAX ? "text-red-400 font-semibold" : "text-slate-600"}`}>{endLen}/{TIMER_END_MAX}</p>
+                </div>)}
               {!up && d.endOn && d.ping && switchRow("🔔 Ping again when time is up", "Pings the same people in the time's up message.", d.rePing, (rePing) => set({ rePing }))}
               {up &&
                 switchRow(

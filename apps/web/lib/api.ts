@@ -63,7 +63,11 @@ async function fetchWithWake(url: string, init: RequestInit): Promise<Response> 
     // 502/503/504 come from the host before the API itself saw anything, so
     // trying again is safe for saves too. A network failure is only retried
     // for loads, since a save might have gone through.
-    const asleep = res ? [502, 503, 504].includes(res.status) : isGet;
+    // Our own API answers errors in JSON ("Discord said no: ..."); the host's
+    // sleep page doesn't. A JSON answer means the API is awake, so show its
+    // reason instead of retrying behind "Waking up".
+    const fromApi = !!res && (res.headers.get("content-type") ?? "").includes("application/json");
+    const asleep = res ? [502, 503, 504].includes(res.status) && !fromApi : isGet;
     if (!asleep || attempt >= WAKE_DELAYS.length || typeof window === "undefined") {
       if (attempt > 0 && --waking === 0) wakeEvent("spartacus:awake");
       if (res) return res;

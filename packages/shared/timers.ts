@@ -14,7 +14,14 @@ export const TIMER_PRESETS: Array<[number, string]> = [
   [60, "1 hour"],
   [120, "2 hours"],
 ];
-export const TIMER_COLORS = ["#4a95ff", "#f9c933", "#3ba55d", "#ed4245", "#b9a2ff", "#ff8a3d"];
+/**
+ * Longest message the dashboard takes. An embed holds 4096 characters and a
+ * plain post 2000; room is kept for the ping and the big clock lines.
+ */
+export const TIMER_BODY_MAX = { embed: 4000, plain: 1900 } as const;
+export const TIMER_END_MAX = 1900;
+
+export const TIMER_COLORS =["#4a95ff", "#f9c933", "#3ba55d", "#ed4245", "#b9a2ff", "#ff8a3d"];
 
 export interface TimerInput {
   name: string;
@@ -82,7 +89,11 @@ export function cleanTimerInput(b: Record<string, unknown>, now = Date.now()): T
     if (end > now + TIMER_MAX_MINUTES * 60_000) return "Timers can run for 30 days at most.";
   }
   const style = b.style === "plain" ? "plain" : "embed";
-  const body = text(b.body, 2000);
+  const bodyMax = TIMER_BODY_MAX[style];
+  const body = text(b.body, 10_000);
+  if (body.length > bodyMax) return `The message is ${body.length} characters. Discord allows ${bodyMax} here${style === "plain" ? " (switch to Embed for up to 4000)" : ""}.`;
+  const endMessage = text(b.endMessage, 10_000);
+  if (endMessage.length > TIMER_END_MAX) return `The time's up message is ${endMessage.length} characters. Keep it under ${TIMER_END_MAX}.`;
   const title = text(b.title, 256);
   if (!body && !(style === "embed" && title)) return "Write a message first.";
   const ping = b.ping === "everyone" || b.ping === "here" ? b.ping : snowflake(b.ping);
@@ -96,7 +107,7 @@ export function cleanTimerInput(b: Record<string, unknown>, now = Date.now()): T
     color: typeof b.color === "string" && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color.toLowerCase() : TIMER_DEFAULTS.color,
     bigClock: b.bigClock !== false,
     endOn: !up && b.endOn !== false,
-    endMessage: text(b.endMessage, 2000) || TIMER_DEFAULTS.endMessage,
+    endMessage: endMessage || TIMER_DEFAULTS.endMessage,
     rePing: !up && b.rePing === true,
     deleteWhenDone: !up && b.deleteWhenDone === true,
     mode: up ? "up" : "down",

@@ -258,7 +258,39 @@ function compareGray(A: number[], colorsA: number[], B: number[], colorsB: numbe
   let cd = 0;
   for (let i = 0; i < 48; i++) cd += Math.abs(ca[i] - cb[i]);
   const color = Math.max(0, Math.min(100, Math.round(100 * (1 - cd / 48 / 128))));
-  return { shape, color };
+  return { shape, color, parts: partsScore(A, B) };
+}
+
+// Every part has to match too, not only the whole: the shape score of each
+// 8x8 quarter, averaged over the two weakest. A screenshot that is missing
+// part of the allowed picture (cropped off, or a look-alike line elsewhere)
+// can still score well overall, but one of its quarters falls apart.
+// Tuned on real screenshots: true matches 70-100, misses 45 and under.
+function partsScore(A: number[], B: number[]): number {
+  const q: number[] = [];
+  for (const [ox, oy] of [[0, 0], [8, 0], [0, 8], [8, 8]]) {
+    let sa = 0, sb = 0;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { sa += A[(oy + y) * 16 + ox + x]; sb += B[(oy + y) * 16 + ox + x]; }
+    const ma = sa / 64, mb = sb / 64;
+    let ab = 0, aa = 0, bb = 0;
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const i = (oy + y) * 16 + ox + x, u = A[i] - ma, v = B[i] - mb;
+        ab += u * v; aa += u * u; bb += v * v;
+      }
+    }
+    // A plain quarter (spread under 4 gray levels) has no shape to line up:
+    // it matches another nearly plain one (under 10) and nothing else.
+    if (aa < 64 * 16 || bb < 64 * 16) q.push(aa < 64 * 100 && bb < 64 * 100 ? 100 : 0);
+    else q.push(Math.max(0, Math.round((100 * ab) / Math.sqrt(aa * bb))));
+  }
+  q.sort((x, y) => x - y);
+  return Math.round((q[0] + q[1]) / 2);
+}
+
+/** How well every part must match for a shape level. */
+export function lockImagePartsNeeded(shape: number): number {
+  return Math.max(0, Math.min(60, shape - 15));
 }
 
 /** Facts about a posted file that need no download. Sizes of 0 mean unknown. */
@@ -363,23 +395,23 @@ function boxFingerprint(T: FindTables, x: number, y: number, w: number, h: numbe
 }
 
 /** The best box in img for pic, as an area of img, with its scores; null if pic's shape is unknown. */
-export function lockImageFind(img: LockImagePixels, pic: LockImagePic, ignoreLighting = false, mirror = false): { area: LockImageArea; shape: number; color: number } | null {
+export function lockImageFind(img: LockImagePixels, pic: LockImagePic, ignoreLighting = false, mirror = false): { area: LockImageArea; shape: number; color: number; parts: number } | null {
   if (!pic.w || !pic.h) return null;
   const a = pic.area ?? FULL;
   const ratio = (a.w * pic.w) / (a.h * pic.h);
   const T = tablesOf(img);
   const W = T.W, H = T.H;
   const picGray = grayOf(pic.hash);
-  let best: { area: LockImageArea; shape: number; color: number; score: number } | null = null;
+  let best: { area: LockImageArea; shape: number; color: number; parts: number; score: number } | null = null;
   const tryBox = (x: number, y: number, w: number, h: number) => {
     if (w < 8 || h < 8) return;
     x = Math.max(0, Math.min(W - w, x));
     y = Math.max(0, Math.min(H - h, y));
     const area = { x: x / W, y: y / H, w: w / W, h: h / H };
     const f = boxFingerprint(T, x, y, w, h, mirror);
-    const { shape, color } = compareGray(f.gray, f.colors, picGray, pic.colors, ignoreLighting);
-    const score = shape * 2 + color;
-    if (!best || score > best.score) best = { area, shape, color, score };
+    const { shape, color, parts } = compareGray(f.gray, f.colors, picGray, pic.colors, ignoreLighting);
+    const score = shape * 2 + color + parts;
+    if (!best || score > best.score) best = { area, shape, color, parts, score };
   };
   for (const st of FIND_STRETCH) {
     const r = ratio * st;
@@ -405,14 +437,15 @@ export function lockImageFind(img: LockImagePixels, pic: LockImagePic, ignoreLig
       }
     }
   }
-  const r = best as { area: LockImageArea; shape: number; color: number };
-  return { area: r.area, shape: r.shape, color: r.color };
+  const r = best as { area: LockImageArea; shape: number; color: number; parts: number };
+  return { area: r.area, shape: r.shape, color: r.color, parts: r.parts };
 }
 
 export interface LockImageVerdict {
   ok: boolean;
   shape: number;
   color: number;
+  parts: number; // the two weakest quarters of the closest match, 0-100
   pic: LockImagePic | null; // the closest allowed picture
   mirrored: boolean;
   zoom: number;
@@ -428,7 +461,7 @@ export function lockImageGrade(rule: LockImageRule, file: LockImageFile, img: Lo
   const reasons: string[] = [];
   const fileProblem = lockImageFileProblem(rule, file);
   if (fileProblem) reasons.push(fileProblem);
-  if (!rule.pics.length) return { ok: false, shape: 0, color: 0, pic: null, mirrored: false, zoom: 1, reasons: [...reasons, "No allowed pictures are set, so every image is removed."] };
+  if (!rule.pics.length) return { ok: false, shape: 0, color: 0, parts: 0, pic: null, mirrored: false, zoom: 1, reasons: [...reasons, "No allowed pictures are set, so every image is removed."] };
 
   const fp = (area: LockImageArea, mirror: boolean) => {
     const key = `${area.x.toFixed(4)},${area.y.toFixed(4)},${area.w.toFixed(4)},${area.h.toFixed(4)},${mirror ? 1 : 0}`;
@@ -441,14 +474,19 @@ export function lockImageGrade(rule: LockImageRule, file: LockImageFile, img: Lo
   };
   const zooms = rule.zoom ? LOCK_IMAGE_ZOOMS : [1];
   const mirrors = rule.mirror ? [false, true] : [false];
+  const partsNeed = lockImagePartsNeeded(rule.shape);
+  const judge = (shape: number, color: number, parts: number) => {
+    const pass = shape >= rule.shape && parts >= partsNeed && (!rule.colors || color >= rule.color);
+    const margin = Math.min(shape - rule.shape, parts - partsNeed, rule.colors ? color - rule.color : Infinity);
+    return { pass, score: (pass ? 1000 : 0) + margin };
+  };
   let best: (LockImageVerdict & { score: number }) | null = null;
   for (const pic of rule.pics) {
     for (const m of mirrors) {
       for (const z of zooms) {
-        const { shape, color } = lockImageCompare(fp(scaled(pic.area ?? FULL, z), m), pic, rule.lighting);
-        const pass = shape >= rule.shape && (!rule.colors || color >= rule.color);
-        const score = (pass ? 1000 : 0) + (rule.colors ? Math.min(shape - rule.shape, color - rule.color) : shape - rule.shape);
-        if (!best || score > best.score) best = { ok: pass, shape, color, pic, mirrored: m, zoom: z, reasons: [], score };
+        const { shape, color, parts } = lockImageCompare(fp(scaled(pic.area ?? FULL, z), m), pic, rule.lighting);
+        const { pass, score } = judge(shape, color, parts);
+        if (!best || score > best.score) best = { ok: pass, shape, color, parts, pic, mirrored: m, zoom: z, reasons: [], score };
       }
     }
   }
@@ -459,10 +497,9 @@ export function lockImageGrade(rule: LockImageRule, file: LockImageFile, img: Lo
       for (const m of mirrors) {
         const found = lockImageFind(img, pic, rule.lighting, m);
         if (!found) continue;
-        const { shape, color } = found;
-        const pass = shape >= rule.shape && (!rule.colors || color >= rule.color);
-        const score = (pass ? 1000 : 0) + (rule.colors ? Math.min(shape - rule.shape, color - rule.color) : shape - rule.shape);
-        if (score > best!.score) best = { ok: pass, shape, color, pic, mirrored: m, zoom: 1, reasons: [], score };
+        const { shape, color, parts } = found;
+        const { pass, score } = judge(shape, color, parts);
+        if (score > best!.score) best = { ok: pass, shape, color, parts, pic, mirrored: m, zoom: 1, reasons: [], score };
         if (pass) break;
       }
       if (best!.ok) break;
@@ -470,12 +507,13 @@ export function lockImageGrade(rule: LockImageRule, file: LockImageFile, img: Lo
   }
   const b = best!;
   if (b.shape < rule.shape) reasons.push(rule.pics.length > 1 ? "Doesn't look like any allowed picture." : "Doesn't look like the allowed picture.");
+  else if (b.parts < partsNeed) reasons.push("Part of the allowed picture is missing or different.");
   else if (rule.colors && b.color < rule.color) reasons.push("Right picture, wrong colors.");
   if (rule.aspect && b.pic && b.pic.w && b.pic.h && file.width && file.height) {
     const off = Math.round(100 * Math.abs(Math.log(file.width / file.height / (b.pic.w / b.pic.h))));
     if (off > rule.aspect) reasons.push(`Different shape (${off}% off).`);
   }
-  return { ok: reasons.length === 0, shape: b.shape, color: b.color, pic: b.pic, mirrored: b.mirrored, zoom: b.zoom, reasons };
+  return { ok: reasons.length === 0, shape: b.shape, color: b.color, parts: b.parts, pic: b.pic, mirrored: b.mirrored, zoom: b.zoom, reasons };
 }
 
 /** A short line for the locks list. */

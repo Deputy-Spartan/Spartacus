@@ -72,6 +72,13 @@ test("the allowed picture found inside a bigger screenshot", () => {
   assert.ok(!ok(rule(), other, file({ width: 240, height: 200 })));
 });
 
+test("a screenshot with part of the allowed picture cut off is removed", () => {
+  // The badge with its top quarter (and the notch) cropped away, stretched back to full size.
+  const cut = pic((x, y) => ring(64, orange)(x, 32 + y * 0.75));
+  const v = lockImageGrade(rule({ level: "loose", shape: 75, color: 87 }), file(), cut);
+  assert.equal(v.ok, false);
+});
+
 test("colors and lighting", () => {
   const recolor = pic(ring(64, blue));
   assert.ok(lockImageCompare(baseFp, lockImageFingerprintArea(recolor, null)).shape >= 90);

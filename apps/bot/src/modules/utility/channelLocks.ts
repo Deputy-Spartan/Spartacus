@@ -84,8 +84,8 @@ function shouldDelete(message: Message, lock: {
 }
 
 // Image rules: every picture in the message must look like one of the
-// allowed pictures. A picture that can't be downloaded or read is tried
-// twice, then removed: only pictures that pass are kept.
+// allowed pictures. A picture that can't be downloaded or read (small
+// copy and original both failed) is removed: only pictures that pass are kept.
 async function breaksImageRule(message: Message, imageRule: unknown): Promise<boolean> {
   const rule = cleanLockImageRule(imageRule);
   if (!rule) return false;
@@ -98,7 +98,7 @@ async function breaksImageRule(message: Message, imageRule: unknown): Promise<bo
   if (files.some(({ file }) => lockImageFileProblem(rule, file))) return true;
   // All pictures download at once; the first one that fails ends the check.
   const checks = files.map(async ({ a, file }) => {
-    const pixels = (await decodeImageUrl(a.url, a.proxyURL).catch(() => null)) ?? (await decodeImageUrl(a.url).catch(() => null));
+    const pixels = await decodeImageUrl(a.url, a.proxyURL).catch(() => null);
     if (!pixels) {
       console.warn(`[channelLocks] couldn't read picture ${a.name} (${a.contentType ?? "no type"}, ${a.size} bytes) in ${message.channelId}; removed`);
       return true;

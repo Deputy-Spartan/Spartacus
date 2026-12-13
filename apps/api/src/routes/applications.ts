@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { CLAN_ROLES, appPanelComponents, clanRoleBareName, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
+import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
 import { createGuildRole, deleteChannelMessage, editChannelMessage, forgetGuildRoles, getGuildRoles } from "../lib/discordRest";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
@@ -143,10 +143,11 @@ router.post("/guilds/:guildId/applications/clan-roles", requireAuth, requireGuil
   } catch {
     return res.status(502).json({ error: "Couldn't read this server's roles. Try again in a minute." });
   }
+  const wanted = cleanClanRoles(req.body?.roles);
   const ids: Record<string, string> = {};
   const made: string[] = [];
   const failed: string[] = [];
-  for (const def of CLAN_ROLES) {
+  for (const def of wanted) {
     const found = existing.find((r) => clanRoleBareName(r.name) === clanRoleBareName(def.name));
     if (found) {
       ids[def.key] = found.id;
@@ -159,7 +160,7 @@ router.post("/guilds/:guildId/applications/clan-roles", requireAuth, requireGuil
     } else failed.push(def.name);
   }
   forgetGuildRoles(guildId);
-  if (failed.length === CLAN_ROLES.length) {
+  if (failed.length === wanted.length) {
     return res.status(400).json({ error: "Spartacus couldn't make the roles. Give it the Manage Roles permission and try again." });
   }
   res.json({ ids, made, failed });

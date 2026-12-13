@@ -88,6 +88,33 @@ export const CLAN_APPLICATION = {
   denyMessage: "Thanks for applying. You weren't accepted this time, but you're welcome to try again later.",
 };
 
+// The role list as the person edited it on the dashboard before making it.
+// Anything unusable is dropped; an empty or missing list means the defaults.
+export const CLAN_GROUPS: ClanRoleGroup[] = ["leadership", "officer", "rank", "specialty"];
+export const CLAN_MAX_ROLES = 30;
+
+export function cleanClanRoles(raw: unknown): ClanRoleDef[] {
+  if (!Array.isArray(raw)) return CLAN_ROLES;
+  const out: ClanRoleDef[] = [];
+  const keys = new Set<string>();
+  const names = new Set<string>();
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const name = typeof o.name === "string" ? o.name.trim().slice(0, 100) : "";
+    const key = typeof o.key === "string" && /^[\w-]{1,32}$/.test(o.key) ? o.key : "";
+    const bare = clanRoleBareName(name);
+    if (!name || !bare || !key || keys.has(key) || names.has(bare)) continue;
+    keys.add(key);
+    names.add(bare);
+    const color = typeof o.color === "number" && Number.isInteger(o.color) && o.color >= 0 && o.color <= 0xffffff ? o.color : 0x99aab5;
+    const group = CLAN_GROUPS.includes(o.group as ClanRoleGroup) ? (o.group as ClanRoleGroup) : "rank";
+    out.push({ key, name, color, hoist: o.hoist !== false, group, job: typeof o.job === "string" ? o.job.trim().slice(0, 120) : "" });
+    if (out.length >= CLAN_MAX_ROLES) break;
+  }
+  return out.length ? out : CLAN_ROLES;
+}
+
 // Finds each clan role on the server by name, ignoring case and the emoji,
 // so roles the user already made by hand are reused.
 export function clanRoleBareName(name: string): string {

@@ -15,6 +15,12 @@ import { ReplyMessage, ReplyEmbedsProvider } from "../../../../components/embedC
 import { useMemberNames } from "../../../../lib/useMemberNames";
 import {
   APP_FLOW_DEFAULTS,
+  CLAN_ACCEPT_KEYS,
+  CLAN_APPLICATION,
+  CLAN_FLOW,
+  CLAN_QUESTIONS,
+  CLAN_REVIEWER_KEYS,
+  CLAN_ROLES,
   appDefaultIntro,
   appOptionsMax,
   cleanAppFlow,
@@ -24,6 +30,7 @@ import {
   type AppFlow,
   type AppQuestion,
   type AppQuestionKind,
+  type ClanRoleGroup,
 } from "@spartacus/shared";
 import {
   api,
@@ -719,6 +726,95 @@ function editableType(t: ApplicationTypeRow): Partial<ApplicationTypeRow> {
   };
 }
 
+const CLAN_GROUPS: Array<{ key: ClanRoleGroup; label: string }> = [
+  { key: "leadership", label: "Leadership" },
+  { key: "officer", label: "Officers" },
+  { key: "rank", label: "Ranks" },
+  { key: "specialty", label: "Jobs (stack with a rank)" },
+];
+
+// One tap: makes the ROB RUN clan's roles (reusing any already there) and
+// opens a finished recruit application, with accepted players getting
+// 🆕 Recruit and Recruiters + leaders pinged. They pick a review channel and save.
+function ClanStarter({ guildId, onReady }: { guildId: string; onReady: (type: Partial<ApplicationTypeRow>) => void }) {
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function run() {
+    if (!(await confirm(`Make the ROB RUN clan roles (${CLAN_ROLES.length}) in Discord and open the clan application? Roles you already have with the same names are reused, not doubled.`))) return;
+    setBusy(true);
+    setProblem(null);
+    setNote(null);
+    try {
+      const { ids, made, failed } = await api.makeClanRoles(guildId);
+      const pick = (keys: string[]) => keys.map((k) => ids[k]).filter((id): id is string => Boolean(id));
+      onReady({
+        ...EMPTY_TYPE,
+        ...CLAN_APPLICATION,
+        questions: CLAN_QUESTIONS.map((q) => ({ ...q, options: [...q.options] })),
+        flow: { ...CLAN_FLOW },
+        staffRoleIds: pick(CLAN_REVIEWER_KEYS),
+        acceptRoleIds: pick(CLAN_ACCEPT_KEYS),
+        removeRoleIds: [],
+      });
+      setNote(
+        `${made.length ? `Made ${made.length} new role${made.length === 1 ? "" : "s"}.` : "All clan roles were already there."}` +
+          (failed.length ? ` Couldn't make: ${failed.join(", ")}.` : "") +
+          " The clan application is open below: pick a Review Channel and tap Save."
+      );
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <NeonCard>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="max-w-2xl">
+          <p className="font-medium">🏴 ROB RUN clan starter</p>
+          <p className="text-sm text-slate-400 mt-1">
+            Makes your clan&apos;s ranks and jobs as Discord roles, then fills in a {CLAN_QUESTIONS.length}-question recruit application.
+            Accepted players get 🆕 Recruit, and Recruiters, Co-Leaders and the Clan Leader get pinged for new applications.
+          </p>
+          <button type="button" onClick={() => setOpen(!open)} className="text-xs text-neon-blue mt-2">
+            {open ? "Hide the roles" : "See the roles"}
+          </button>
+        </div>
+        <button type="button" onClick={run} disabled={busy} className="neon-button-sm shrink-0">
+          {busy ? "Setting up…" : "Set up clan"}
+        </button>
+      </div>
+      {open && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          {CLAN_GROUPS.map((g) => (
+            <div key={g.key}>
+              <p className="text-xs uppercase tracking-wide text-slate-500 mb-2">{g.label}</p>
+              <ul className="space-y-1.5">
+                {CLAN_ROLES.filter((r) => r.group === g.key).map((r) => (
+                  <li key={r.key} className="text-sm">
+                    <span className="font-medium" style={{ color: `#${r.color.toString(16).padStart(6, "0")}` }}>{r.name}</span>
+                    <span className="text-slate-500"> · {r.job}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {note && <p className="text-sm text-emerald-400 mt-3">{note}</p>}
+      {problem && <p className="text-sm text-red-400 mt-3">{problem}</p>}
+      <p className="text-xs text-slate-600 mt-3">
+        Roles are made with no permissions and land below Spartacus&apos;s own role, so it can hand them out. Drag them into order and give leaders their permissions in Discord&apos;s Server Settings.
+      </p>
+    </NeonCard>
+  );
+}
+
 function TypesTab({ guildId }: { guildId: string }) {
   const confirm = useConfirm();
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
@@ -796,6 +892,8 @@ function TypesTab({ guildId }: { guildId: string }) {
           + New type
         </button>
       </div>
+
+      <ClanStarter guildId={guildId} onReady={(type) => { setError(null); setEditing(type); }} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard label="Types" value={types.length} />

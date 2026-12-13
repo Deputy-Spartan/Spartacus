@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { appPanelComponents, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
-import { deleteChannelMessage, editChannelMessage } from "../lib/discordRest";
+import { CLAN_ROLES, appPanelComponents, clanRoleBareName, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
+import { createGuildRole, deleteChannelMessage, editChannelMessage, forgetGuildRoles, getGuildRoles } from "../lib/discordRest";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { ownedByGuild } from "../middleware/ownedByGuild";
@@ -129,6 +129,40 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
 router.delete("/guilds/:guildId/application-types/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationType"), async (req, res) => {
   await prisma.applicationType.delete({ where: { id: req.params.id } });
   res.status(204).send();
+});
+
+// ---- ROB RUN clan setup ----
+// Makes any clan rank/job role the server doesn't have yet (matched by name,
+// emoji ignored) and returns every clan role's id by key.
+router.post("/guilds/:guildId/applications/clan-roles", requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  let existing: Awaited<ReturnType<typeof getGuildRoles>>;
+  try {
+    forgetGuildRoles(guildId);
+    existing = await getGuildRoles(guildId);
+  } catch {
+    return res.status(502).json({ error: "Couldn't read this server's roles. Try again in a minute." });
+  }
+  const ids: Record<string, string> = {};
+  const made: string[] = [];
+  const failed: string[] = [];
+  for (const def of CLAN_ROLES) {
+    const found = existing.find((r) => clanRoleBareName(r.name) === clanRoleBareName(def.name));
+    if (found) {
+      ids[def.key] = found.id;
+      continue;
+    }
+    const role = await createGuildRole(guildId, { name: def.name, color: def.color, hoist: def.hoist, mentionable: false, permissions: "0" });
+    if (role) {
+      ids[def.key] = role.id;
+      made.push(def.name);
+    } else failed.push(def.name);
+  }
+  forgetGuildRoles(guildId);
+  if (failed.length === CLAN_ROLES.length) {
+    return res.status(400).json({ error: "Spartacus couldn't make the roles. Give it the Manage Roles permission and try again." });
+  }
+  res.json({ ids, made, failed });
 });
 
 // ---- Applications (submissions) ----

@@ -3021,6 +3021,12 @@ export const api = {
   deleteApplicationPanel: (guildId: string, id: string) => request(`/guilds/${guildId}/application-panels/${id}`, { method: "DELETE" }),
 
   getApplicationTypes: (guildId: string) => request<ApplicationTypeRow[]>(`/guilds/${guildId}/application-types`),
+  makeClanRoles: async (guildId: string) => {
+    const out = await request<{ ids: Record<string, string>; made: string[]; failed: string[] }>(`/guilds/${guildId}/applications/clan-roles`, { method: "POST", body: "{}" });
+    // New roles must show in every role picker straight away.
+    forgetArea(`/guilds/${guildId}/discord/roles`);
+    return out;
+  },
   addApplicationType: (guildId: string, body: Partial<ApplicationTypeRow>) =>
     request<ApplicationTypeRow>(`/guilds/${guildId}/application-types`, { method: "POST", body: JSON.stringify(body) }),
   updateApplicationType: (guildId: string, id: string, body: Partial<ApplicationTypeRow>) =>

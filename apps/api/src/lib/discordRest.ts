@@ -717,6 +717,10 @@ export async function postTranscriptMessage(channelId: string, header: string, t
   return postChannelMessage(channelId, { content: `${header}\n\`\`\`\n${body}\n\`\`\`` });
 }
 
+export function forgetGuildRoles(guildId: string): void {
+  roleCache.delete(guildId);
+}
+
 export async function getGuildRoles(guildId: string): Promise<DiscordRole[]> {
   const cached = roleCache.get(guildId);
   if (cached && cached.expires > Date.now()) return cached.data;

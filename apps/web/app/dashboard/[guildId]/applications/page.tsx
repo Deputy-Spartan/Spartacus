@@ -247,6 +247,23 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
     refresh();
   }
 
+  // Post / Repost: the old message is removed and a fresh one posted now.
+  const [posting, setPosting] = useState<string | null>(null);
+  const [postNote, setPostNote] = useState<Record<string, { ok: boolean; text: string }>>({});
+  async function repost(panel: ApplicationPanelRow) {
+    if (panel.messageId && !(await confirm(`Repost "${panel.name}"? The old message in ${channelLabel(panel.channelId)} is deleted and a fresh one is posted at the bottom of the channel.`))) return;
+    setPosting(panel.id);
+    try {
+      const r = await api.repostApplicationPanel(guildId, panel.id);
+      setPostNote((n) => ({ ...n, [panel.id]: { ok: true, text: r.message } }));
+    } catch (e) {
+      setPostNote((n) => ({ ...n, [panel.id]: { ok: false, text: e instanceof Error ? e.message : "Couldn't post it." } }));
+    } finally {
+      setPosting(null);
+      refresh();
+    }
+  }
+
   async function remove(panel: ApplicationPanelRow) {
     if (!(await confirm(`Delete the "${panel.name}" panel? Its posted message will stop working.`))) return;
     await api.deleteApplicationPanel(guildId, panel.id);
@@ -388,10 +405,20 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
                         {p.name} {p.paused && <span className="text-xs text-amber-400 ml-1">(all closed)</span>}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {channelLabel(p.channelId)} · {p.layout === "DROPDOWN" ? "Dropdown" : "Button grid"} · {p.typeIds.length} type(s)
+                        {channelLabel(p.channelId)} · {p.layout === "DROPDOWN" ? "Dropdown" : "Button grid"} · {p.typeIds.length} type(s) ·{" "}
+                        {p.messageId ? <span className="text-emerald-400">Posted</span> : <span className="text-amber-400">Not posted yet</span>}
                       </p>
+                      {postNote[p.id] && <p className={`text-xs mt-1 ${postNote[p.id].ok ? "text-emerald-400" : "text-rose-400"}`}>{postNote[p.id].text}</p>}
                     </div>
                     <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => repost(p)}
+                        disabled={posting === p.id || p.paused}
+                        title={p.paused ? 'Turn on "Taking applications" first' : undefined}
+                        className="neon-button-sm disabled:opacity-50"
+                      >
+                        {posting === p.id ? "Posting…" : p.messageId ? "Repost" : "Post now"}
+                      </button>
                       <button onClick={() => openEdit(p)} className="text-xs text-slate-500 hover:text-neon-blue">
                         Edit
                       </button>

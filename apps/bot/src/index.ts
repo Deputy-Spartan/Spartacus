@@ -217,6 +217,7 @@ export { cancelRoom, syncMatchmakingPanel } from "./modules/matches/matchmaking"
 export { openTournament, tournamentCheckIn, startTournamentNow, setTieWinner, removeTournamentEntry, cancelTournament, deleteTournament, refreshTournament } from "./modules/matches/tournaments";
 // Re-exported so apps/api's Playing Now page can post the panel and make roles.
 export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement/playingNow";
+export { postApplicationPanelNow } from "./jobs/applicationPanelPoster";
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
 export { syncFindPanel } from "./modules/community/memberTools";
 export { syncInbox } from "./modules/moderation/staffTools";

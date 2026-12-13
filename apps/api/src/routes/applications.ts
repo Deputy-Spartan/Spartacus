@@ -2,6 +2,7 @@ import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
 import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
 import { createGuildRole, deleteChannelMessage, editChannelMessage, forgetGuildRoles, getGuildRoles } from "../lib/discordRest";
+import { getBotClient } from "../lib/botClient";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { ownedByGuild } from "../middleware/ownedByGuild";
@@ -58,6 +59,23 @@ router.patch("/guilds/:guildId/application-panels/:id", requireAuth, requireGuil
   if (repost && before?.messageId) await deleteChannelMessage(before.channelId, before.messageId);
   if (!repost) await refreshPanelButtons(row.id).catch(() => null);
   res.json(row);
+});
+
+// Post / Repost button: removes the old message (if any) and posts a fresh
+// one now. If the bot is restarting, the poster job posts it within a minute.
+router.post("/guilds/:guildId/application-panels/:id/repost", requireAuth, requireGuildPermission, ownedByGuild("applicationPanel"), async (req, res) => {
+  const before = await prisma.applicationPanel.findUnique({ where: { id: req.params.id } });
+  if (!before) return res.status(404).json({ error: "That panel no longer exists." });
+  if (before.paused) return res.status(400).json({ error: 'This panel is closed. Turn on "Taking applications" first.' });
+  await prisma.applicationPanel.update({ where: { id: before.id }, data: { messageId: null } });
+  if (before.messageId) await deleteChannelMessage(before.channelId, before.messageId).catch(() => null);
+
+  const client = getBotClient();
+  if (!client) return res.json({ posted: false, message: "Spartacus is restarting. The panel will post within a minute." });
+  const { postApplicationPanelNow } = await import("@spartacus/bot");
+  const problem = await postApplicationPanelNow(client, before.id).catch((e: Error) => e.message);
+  if (problem) return res.status(400).json({ error: problem });
+  res.json({ posted: true, message: before.messageId ? "Reposted." : "Posted." });
 });
 
 router.delete("/guilds/:guildId/application-panels/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationPanel"), async (req, res) => {

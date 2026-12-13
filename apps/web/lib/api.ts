@@ -3019,6 +3019,8 @@ export const api = {
   updateApplicationPanel: (guildId: string, id: string, body: Partial<ApplicationPanelRow>) =>
     request<ApplicationPanelRow>(`/guilds/${guildId}/application-panels/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteApplicationPanel: (guildId: string, id: string) => request(`/guilds/${guildId}/application-panels/${id}`, { method: "DELETE" }),
+  repostApplicationPanel: (guildId: string, id: string) =>
+    request<{ posted: boolean; message: string }>(`/guilds/${guildId}/application-panels/${id}/repost`, { method: "POST", body: "{}" }),
 
   getApplicationTypes: (guildId: string) => request<ApplicationTypeRow[]>(`/guilds/${guildId}/application-types`),
   makeClanRoles: async (guildId: string, roles: unknown[]) => {

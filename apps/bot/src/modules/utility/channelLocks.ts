@@ -93,18 +93,27 @@ async function breaksImageRule(message: Message, imageRule: unknown): Promise<bo
   if (images.length === 0) return false;
   if (lockImageQuickProblem(rule, images.length, message.content.trim().length > 0)) return true;
   if (rule.pics.length === 0) return true;
-  for (const a of images) {
-    // Type, file size and picture size come with the message: no download.
-    const file = { type: lockImageTypeOf(a.contentType ?? a.name), bytes: a.size, width: a.width ?? 0, height: a.height ?? 0 };
-    if (lockImageFileProblem(rule, file)) return true;
+  // Type, file size and picture size come with the message: no download.
+  const files = images.map((a) => ({ a, file: { type: lockImageTypeOf(a.contentType ?? a.name), bytes: a.size, width: a.width ?? 0, height: a.height ?? 0 } }));
+  if (files.some(({ file }) => lockImageFileProblem(rule, file))) return true;
+  // All pictures download at once; the first one that fails ends the check.
+  const checks = files.map(async ({ a, file }) => {
     const pixels = (await decodeImageUrl(a.url, a.proxyURL).catch(() => null)) ?? (await decodeImageUrl(a.url).catch(() => null));
     if (!pixels) {
       console.warn(`[channelLocks] couldn't read picture ${a.name} (${a.contentType ?? "no type"}, ${a.size} bytes) in ${message.channelId}; removed`);
       return true;
     }
-    if (!lockImageGrade(rule, file, pixels, new Map()).ok) return true;
-  }
-  return false;
+    return !lockImageGrade(rule, file, pixels, new Map()).ok;
+  });
+  return new Promise<boolean>((resolve) => {
+    let left = checks.length;
+    for (const c of checks) {
+      void c.then((bad) => {
+        if (bad) resolve(true);
+        else if (--left === 0) resolve(false);
+      }, () => resolve(true));
+    }
+  });
 }
 
 function buildNoticeText(notifyContent: string | null, authorMention: string, channelId: string): string {

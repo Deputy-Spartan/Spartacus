@@ -18,8 +18,14 @@ async function download(url: string): Promise<Buffer | null> {
 }
 
 /** The pixels of a picture at a URL, or null when it can't be read. */
+// The bot asks the proxy for a much smaller copy than the dashboard decodes:
+// fingerprints are 64x64 averages and the search works at 256, so the
+// scores come out the same (checked on real screenshots) and the download
+// is several times smaller.
+const BOT_SIDE = Math.min(LOCK_IMAGE_DECODE_SIDE, 384);
+
 export async function decodeImageUrl(url: string, proxyUrl?: string): Promise<LockImagePixels | null> {
-  const S = LOCK_IMAGE_DECODE_SIDE;
+  const S = BOT_SIDE;
   let buf: Buffer | null = null;
   if (proxyUrl) {
     const small = `${proxyUrl}${proxyUrl.includes("?") ? "&" : "?"}width=${S}&height=${S}`;

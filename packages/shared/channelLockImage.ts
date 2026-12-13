@@ -287,6 +287,66 @@ function scaled(a: LockImageArea, z: number): LockImageArea {
   return { x, y, w, h };
 }
 
+// Picture search: the allowed picture (or its focus area) may sit anywhere
+// in a posted screenshot, cropped tighter or looser. Search a small copy of
+// the posted picture for the box that looks most like it: a coarse pass over
+// sizes and places, then a fine pass around the best one.
+const FIND_SIDE = 256;
+const FIND_SCALES = [1, 0.93, 0.86, 0.79, 0.72, 0.65, 0.58, 0.5];
+const FIND_STRETCH = [1, 0.94, 1.06];
+
+function smallCopy(img: LockImagePixels): LockImagePixels {
+  const k = Math.min(1, FIND_SIDE / Math.max(img.width, img.height));
+  if (k >= 1) return img;
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  return { px: shrink(img.px, img.channels, img.width, 0, 0, img.width, img.height, w, h), channels: 3, width: w, height: h };
+}
+
+/** The best box in img for pic, as an area of img, with its scores; null if pic's shape is unknown. */
+export function lockImageFind(img: LockImagePixels, pic: LockImagePic, ignoreLighting = false, mirror = false): { area: LockImageArea; shape: number; color: number } | null {
+  if (!pic.w || !pic.h) return null;
+  const a = pic.area ?? FULL;
+  const ratio = (a.w * pic.w) / (a.h * pic.h);
+  const small = smallCopy(img);
+  const W = small.width, H = small.height;
+  let best: { area: LockImageArea; shape: number; color: number; score: number } | null = null;
+  const tryBox = (x: number, y: number, w: number, h: number) => {
+    if (w < 8 || h < 8) return;
+    x = Math.max(0, Math.min(W - w, x));
+    y = Math.max(0, Math.min(H - h, y));
+    const area = { x: x / W, y: y / H, w: w / W, h: h / H };
+    const { shape, color } = lockImageCompare(lockImageFingerprintArea(small, area, mirror), pic, ignoreLighting);
+    const score = shape * 2 + color;
+    if (!best || score > best.score) best = { area, shape, color, score };
+  };
+  for (const st of FIND_STRETCH) {
+    const r = ratio * st;
+    const fitW = W / H > r ? H * r : W, fitH = fitW / r;
+    for (const s of FIND_SCALES) {
+      const w = fitW * s, h = fitH * s;
+      const step = Math.max(2, Math.min(w, h) * 0.08);
+      for (let y = 0; y <= H - h + 0.5; y += step) {
+        for (let x = 0; x <= W - w + 0.5; x += step) tryBox(x, y, w, h);
+      }
+    }
+  }
+  if (!best) return null;
+  // Fine pass: nudge the best box's place and size.
+  for (const f of [0.04, 0.02, 0.01]) {
+    const b: { area: LockImageArea } = best;
+    const bx = b.area.x * W, by = b.area.y * H, bw = b.area.w * W, bh = b.area.h * H;
+    const d = Math.max(1, Math.min(bw, bh) * f);
+    for (const sw of [1 - f, 1, 1 + f]) {
+      for (const sh of [1 - f, 1, 1 + f]) {
+        const w = Math.min(W, bw * sw), h = Math.min(H, bh * sh);
+        for (const dy of [-d, 0, d]) for (const dx of [-d, 0, d]) tryBox(bx + (bw - w) / 2 + dx, by + (bh - h) / 2 + dy, w, h);
+      }
+    }
+  }
+  const r = best as { area: LockImageArea; shape: number; color: number };
+  return { area: r.area, shape: r.shape, color: r.color };
+}
+
 export interface LockImageVerdict {
   ok: boolean;
   shape: number;
@@ -328,6 +388,22 @@ export function lockImageGrade(rule: LockImageRule, file: LockImageFile, img: Lo
         const score = (pass ? 1000 : 0) + (rule.colors ? Math.min(shape - rule.shape, color - rule.color) : shape - rule.shape);
         if (!best || score > best.score) best = { ok: pass, shape, color, pic, mirrored: m, zoom: z, reasons: [], score };
       }
+    }
+  }
+  // Not a match where expected: look for the allowed picture anywhere in the
+  // posted one (a tighter or looser screenshot of the same thing).
+  if (!best!.ok) {
+    for (const pic of rule.pics) {
+      for (const m of mirrors) {
+        const found = lockImageFind(img, pic, rule.lighting, m);
+        if (!found) continue;
+        const { shape, color } = found;
+        const pass = shape >= rule.shape && (!rule.colors || color >= rule.color);
+        const score = (pass ? 1000 : 0) + (rule.colors ? Math.min(shape - rule.shape, color - rule.color) : shape - rule.shape);
+        if (score > best!.score) best = { ok: pass, shape, color, pic, mirrored: m, zoom: 1, reasons: [], score };
+        if (pass) break;
+      }
+      if (best!.ok) break;
     }
   }
   const b = best!;

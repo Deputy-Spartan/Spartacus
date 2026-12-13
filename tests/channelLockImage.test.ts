@@ -62,6 +62,16 @@ test("bigger copy of the same picture is kept", () => {
   assert.ok(ok(rule(), pic((x, y) => ring(64, orange)(x / 2, y / 2), 256, 256)));
 });
 
+test("the allowed picture found inside a bigger screenshot", () => {
+  // Same badge, placed off-center in a wider picture with a bar along the bottom.
+  const framed = pic((x, y) => (y > 180 ? [200, 240, 40] : x >= 50 && x < 178 && y >= 30 && y < 158 ? ring(64, orange)(x - 50, y - 30) : BG), 240, 200);
+  assert.ok(lockImageCompare(baseFp, lockImageFingerprintArea(framed, null)).shape < 88);
+  assert.ok(ok(rule(), framed, file({ width: 240, height: 200 })));
+  // A different picture in the same frame is still removed.
+  const other = pic((x, y) => (y > 180 ? [200, 240, 40] : x >= 50 && x < 178 && y >= 30 && y < 158 && (x + y) % 40 < 20 ? orange : BG), 240, 200);
+  assert.ok(!ok(rule(), other, file({ width: 240, height: 200 })));
+});
+
 test("colors and lighting", () => {
   const recolor = pic(ring(64, blue));
   assert.ok(lockImageCompare(baseFp, lockImageFingerprintArea(recolor, null)).shape >= 90);

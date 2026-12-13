@@ -772,6 +772,7 @@ function ClanStarter({ guildId, onReady }: { guildId: string; onReady: (type: Pa
   const confirm = useConfirm();
   const [editingRoles, setEditingRoles] = useState(false);
   const [open, setOpen] = useState(false);
+  const [showQuestions, setShowQuestions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -873,12 +874,38 @@ function ClanStarter({ guildId, onReady }: { guildId: string; onReady: (type: Pa
                 {open ? "Hide the roles" : "See the roles"}
               </button>
             )}
+            <button type="button" onClick={() => setShowQuestions(!showQuestions)} className="text-xs text-neon-blue mt-2">
+              {showQuestions ? "Hide the questions" : "See the questions"}
+            </button>
           </div>
         </div>
         <button type="button" onClick={run} disabled={busy} className="neon-button-sm shrink-0">
           {busy ? "Setting up…" : "Set up clan"}
         </button>
       </div>
+
+      {showQuestions && (
+        <div className="mt-4">
+          <p className="text-xs text-slate-500 mb-2">
+            These fill in when you tap Set up clan. The application then opens below, where you can change, add or remove any of them before saving.
+          </p>
+          <ol className="space-y-1.5">
+            {CLAN_QUESTIONS.map((q, i) => (
+              <li key={i} className="flex gap-3 items-start text-sm bg-base-950 border border-white/10 rounded-lg px-3 py-2">
+                <span className="text-slate-500 w-5 shrink-0">{i + 1}</span>
+                <span className="flex-1 min-w-0">
+                  {q.label}
+                  {q.options.length > 0 && <span className="block text-xs text-slate-500 mt-0.5">{q.options.join(" · ")}</span>}
+                </span>
+                <span className="text-xs text-slate-500 shrink-0">
+                  {q.kind === "short" ? "Typed" : q.kind === "long" ? "Typed (long)" : q.kind === "buttons" ? "Buttons" : q.multi ? "Drop-down, pick many" : "Drop-down"}
+                  {!q.required && " · optional"}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {open && !editingRoles && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
@@ -1043,7 +1070,15 @@ function TypesTab({ guildId }: { guildId: string }) {
         </button>
       </div>
 
-      <ClanStarter guildId={guildId} onReady={(type) => { setError(null); setEditing(type); }} />
+      <ClanStarter
+        guildId={guildId}
+        onReady={(type) => {
+          setError(null);
+          setEditing(type);
+          // The filled-in application opens further down; take them to it.
+          setTimeout(() => document.getElementById("type-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+        }}
+      />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard label="Types" value={types.length} />
@@ -1053,6 +1088,7 @@ function TypesTab({ guildId }: { guildId: string }) {
       </div>
 
       {editing && (
+        <div id="type-editor" className="scroll-mt-20">
         <NeonCard>
           <p className="font-medium mb-3">{editing.id ? "Edit Type" : "New Type"}</p>
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 mb-4">
@@ -1257,6 +1293,7 @@ function TypesTab({ guildId }: { guildId: string }) {
           </div>
           <FormError message={error} />
         </NeonCard>
+        </div>
       )}
 
       <NeonCard>

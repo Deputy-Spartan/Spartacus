@@ -20,6 +20,12 @@ export const name = Events.MessageCreate;
 
 const URL_PATTERN = /https?:\/\//i;
 
+// A picture, even when Discord leaves out its content type (some pasted or
+// forwarded uploads): judged by type, then file name, then a known size.
+type Attached = { contentType: string | null; name: string; width: number | null; height: number | null };
+const isPicture = (a: Attached) =>
+  (a.contentType ?? "").startsWith("image/") || (!a.contentType && (/\.(png|jpe?g|webp|gif|bmp|avif|heic)$/i.test(a.name) || (!!a.width && !!a.height)));
+
 function shouldDelete(message: Message, lock: {
   allowImages: boolean;
   allowLinks: boolean;
@@ -44,8 +50,8 @@ function shouldDelete(message: Message, lock: {
   }
 
   const content = message.content;
-  const hasImage = message.attachments.some((a) => (a.contentType ?? "").startsWith("image/"));
-  const hasFile = message.attachments.some((a) => !(a.contentType ?? "").startsWith("image/"));
+  const hasImage = message.attachments.some(isPicture);
+  const hasFile = message.attachments.some((a) => !isPicture(a));
   const hasLink = URL_PATTERN.test(content);
   const hasText = content.trim().length > 0;
 
@@ -78,12 +84,12 @@ function shouldDelete(message: Message, lock: {
 }
 
 // Image rules: every picture in the message must look like one of the
-// allowed pictures. A picture that can't be downloaded or read is let
-// through, so a Discord hiccup never wipes good posts.
+// allowed pictures. A picture that can't be downloaded or read is tried
+// twice, then removed: only pictures that pass are kept.
 async function breaksImageRule(message: Message, imageRule: unknown): Promise<boolean> {
   const rule = cleanLockImageRule(imageRule);
   if (!rule) return false;
-  const images = [...message.attachments.values()].filter((a) => (a.contentType ?? "").startsWith("image/"));
+  const images = [...message.attachments.values()].filter(isPicture);
   if (images.length === 0) return false;
   if (lockImageQuickProblem(rule, images.length, message.content.trim().length > 0)) return true;
   if (rule.pics.length === 0) return true;
@@ -91,8 +97,11 @@ async function breaksImageRule(message: Message, imageRule: unknown): Promise<bo
     // Type, file size and picture size come with the message: no download.
     const file = { type: lockImageTypeOf(a.contentType ?? a.name), bytes: a.size, width: a.width ?? 0, height: a.height ?? 0 };
     if (lockImageFileProblem(rule, file)) return true;
-    const pixels = await decodeImageUrl(a.url, a.proxyURL).catch(() => null);
-    if (!pixels) continue;
+    const pixels = (await decodeImageUrl(a.url, a.proxyURL).catch(() => null)) ?? (await decodeImageUrl(a.url).catch(() => null));
+    if (!pixels) {
+      console.warn(`[channelLocks] couldn't read picture ${a.name} (${a.contentType ?? "no type"}, ${a.size} bytes) in ${message.channelId}; removed`);
+      return true;
+    }
     if (!lockImageGrade(rule, file, pixels, new Map()).ok) return true;
   }
   return false;

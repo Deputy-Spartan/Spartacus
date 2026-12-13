@@ -228,11 +228,17 @@ export function lockImageFingerprintArea(img: LockImagePixels, area: LockImageAr
 export function lockImageCompare(a: LockImageFingerprint, b: LockImageFingerprint, ignoreLighting = false) {
   // Shape: how well the 16x16 gray pictures line up (correlation), so a
   // resized or re-saved copy still scores high while a different layout drops.
-  const A: number[] = [], B: number[] = [];
-  for (let i = 0; i < LOCK_IMAGE_HASH_LEN; i += 2) {
-    A.push(parseInt(a.hash.slice(i, i + 2), 16));
-    B.push(parseInt(b.hash.slice(i, i + 2), 16));
-  }
+  return compareGray(grayOf(a.hash), a.colors, grayOf(b.hash), b.colors, ignoreLighting);
+}
+
+function grayOf(hash: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < LOCK_IMAGE_HASH_LEN; i += 2) out.push(parseInt(hash.slice(i, i + 2), 16));
+  return out;
+}
+
+function compareGray(A: number[], colorsA: number[], B: number[], colorsB: number[], ignoreLighting: boolean) {
+  const a = { colors: colorsA }, b = { colors: colorsB };
   const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
   const ma = mean(A), mb = mean(B);
   let sab = 0, saa = 0, sbb = 0;
@@ -295,11 +301,65 @@ const FIND_SIDE = 256;
 const FIND_SCALES = [1, 0.93, 0.86, 0.79, 0.72, 0.65, 0.58, 0.5];
 const FIND_STRETCH = [1, 0.94, 1.06];
 
-function smallCopy(img: LockImagePixels): LockImagePixels {
+// Running totals (summed-area tables) of a small copy of a picture, so the
+// average of any box, even one with fractional edges, costs four lookups.
+interface FindTables {
+  W: number;
+  H: number;
+  t: Float64Array[]; // lightness, red, green, blue; (W+1) x (H+1) each
+}
+const findTables = new WeakMap<object, FindTables>();
+
+function tablesOf(img: LockImagePixels): FindTables {
+  const hit = findTables.get(img);
+  if (hit) return hit;
   const k = Math.min(1, FIND_SIDE / Math.max(img.width, img.height));
-  if (k >= 1) return img;
-  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
-  return { px: shrink(img.px, img.channels, img.width, 0, 0, img.width, img.height, w, h), channels: 3, width: w, height: h };
+  const W = Math.max(1, Math.round(img.width * k)), H = Math.max(1, Math.round(img.height * k));
+  const px = k >= 1 && img.channels === 3 ? img.px : shrink(img.px, img.channels, img.width, 0, 0, img.width, img.height, W, H);
+  const t = [0, 1, 2, 3].map(() => new Float64Array((W + 1) * (H + 1)));
+  for (let y = 0; y < H; y++) {
+    const rs = [0, 0, 0, 0];
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 3;
+      const r = px[i], g = px[i + 1], b = px[i + 2];
+      rs[0] += 0.299 * r + 0.587 * g + 0.114 * b; rs[1] += r; rs[2] += g; rs[3] += b;
+      const o = (y + 1) * (W + 1) + x + 1, up = y * (W + 1) + x + 1;
+      for (let c = 0; c < 4; c++) t[c][o] = t[c][up] + rs[c];
+    }
+  }
+  const out = { W, H, t };
+  findTables.set(img, out);
+  return out;
+}
+
+// Total of table c over [0,x] x [0,y], for fractional x, y.
+function totalAt(T: FindTables, c: number, x: number, y: number): number {
+  const s = T.t[c], R = T.W + 1;
+  const i = Math.min(T.W - 1, Math.floor(x)), j = Math.min(T.H - 1, Math.floor(y));
+  const fx = x - i, fy = y - j;
+  const a = s[j * R + i], b = s[j * R + i + 1], d = s[(j + 1) * R + i], e = s[(j + 1) * R + i + 1];
+  return a + fx * (b - a) + fy * (d - a) + fx * fy * (e - b - d + a);
+}
+
+// The same fingerprint lockImageFingerprintArea gives, read from the tables.
+function boxFingerprint(T: FindTables, x: number, y: number, w: number, h: number, mirror: boolean): { gray: number[]; colors: number[] } {
+  const avg = (c: number, x0: number, y0: number, x1: number, y1: number) =>
+    (totalAt(T, c, x1, y1) - totalAt(T, c, x0, y1) - totalAt(T, c, x1, y0) + totalAt(T, c, x0, y0)) / Math.max(1e-9, (x1 - x0) * (y1 - y0));
+  const gray: number[] = [];
+  for (let gy = 0; gy < 16; gy++) {
+    for (let gx = 0; gx < 16; gx++) {
+      const cx = mirror ? 15 - gx : gx;
+      gray.push(Math.max(0, Math.min(255, Math.round(avg(0, x + (cx * w) / 16, y + (gy * h) / 16, x + ((cx + 1) * w) / 16, y + ((gy + 1) * h) / 16)))));
+    }
+  }
+  const colors: number[] = [];
+  for (let gy = 0; gy < 4; gy++) {
+    for (let gx = 0; gx < 4; gx++) {
+      const cx = mirror ? 3 - gx : gx;
+      for (let c = 1; c <= 3; c++) colors.push(Math.round(avg(c, x + (cx * w) / 4, y + (gy * h) / 4, x + ((cx + 1) * w) / 4, y + ((gy + 1) * h) / 4)));
+    }
+  }
+  return { gray, colors };
 }
 
 /** The best box in img for pic, as an area of img, with its scores; null if pic's shape is unknown. */
@@ -307,15 +367,17 @@ export function lockImageFind(img: LockImagePixels, pic: LockImagePic, ignoreLig
   if (!pic.w || !pic.h) return null;
   const a = pic.area ?? FULL;
   const ratio = (a.w * pic.w) / (a.h * pic.h);
-  const small = smallCopy(img);
-  const W = small.width, H = small.height;
+  const T = tablesOf(img);
+  const W = T.W, H = T.H;
+  const picGray = grayOf(pic.hash);
   let best: { area: LockImageArea; shape: number; color: number; score: number } | null = null;
   const tryBox = (x: number, y: number, w: number, h: number) => {
     if (w < 8 || h < 8) return;
     x = Math.max(0, Math.min(W - w, x));
     y = Math.max(0, Math.min(H - h, y));
     const area = { x: x / W, y: y / H, w: w / W, h: h / H };
-    const { shape, color } = lockImageCompare(lockImageFingerprintArea(small, area, mirror), pic, ignoreLighting);
+    const f = boxFingerprint(T, x, y, w, h, mirror);
+    const { shape, color } = compareGray(f.gray, f.colors, picGray, pic.colors, ignoreLighting);
     const score = shape * 2 + color;
     if (!best || score > best.score) best = { area, shape, color, score };
   };

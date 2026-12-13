@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LOCK_AUTOMOD_NOTE_DEFAULT,
   LOCK_AUTOMOD_NOTE_MAX,
@@ -633,7 +633,8 @@ function ImageRules({
     setTests((t) => [...added, ...t].slice(0, 20));
   }
 
-  const graded = value ? tests.map((t) => ({ t, v: lockImageGrade(rule, t.file, t.pixels, t.cache) })) : [];
+  // Graded only when the rule or the test pictures change, not on every redraw.
+  const graded = useMemo(() => (value ? tests.map((t) => ({ t, v: lockImageGrade(rule, t.file, t.pixels, t.cache) })) : []), [value, tests]); // eslint-disable-line react-hooks/exhaustive-deps
   const kept = graded.filter((g) => g.v.ok).length;
   const editPic = rule.pics.find((p) => p.id === editing);
   const allTypes = LOCK_IMAGE_TYPES.every((t) => rule.types.includes(t));

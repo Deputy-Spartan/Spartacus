@@ -85,6 +85,17 @@ router.delete("/guilds/:guildId/application-panels/:id", requireAuth, requireGui
 
 // ---- Types ----
 
+// Send to DMs: start this application in one person's DMs, no panel needed.
+router.post("/guilds/:guildId/application-types/:id/send-dm", requireAuth, requireGuildPermission, ownedByGuild("applicationType"), async (req, res) => {
+  const who = typeof req.body?.user === "string" ? req.body.user.slice(0, 100) : "";
+  const client = getBotClient();
+  if (!client) return res.status(400).json({ error: "Spartacus is restarting. Try again in a minute." });
+  const { sendApplicationToUser } = await import("@spartacus/bot");
+  const r = await sendApplicationToUser(client, req.params.guildId, req.params.id, who);
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  res.json({ message: `Sent to ${r.tag}. Their answers show up in your review channel like any other application.` });
+});
+
 router.get("/guilds/:guildId/application-types", requireAuth, requireGuildPermission, async (req, res) => {
   const rows = await prisma.applicationType.findMany({ where: { guildId: req.params.guildId }, orderBy: { createdAt: "asc" } });
   res.json(rows);
@@ -110,6 +121,7 @@ router.post("/guilds/:guildId/application-types", requireAuth, requireGuildPermi
       flow: cleanAppFlow(req.body.flow) as unknown as Prisma.InputJsonValue,
       acceptRoleIds: cleanRoleIds(req.body.acceptRoleIds),
       removeRoleIds: cleanRoleIds(req.body.removeRoleIds),
+      slashCommand: req.body.slashCommand === true,
     },
   });
   res.status(201).json(row);
@@ -129,6 +141,8 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
     "customResponses",
     "enabled",
   ];
+  if (req.body.slashCommand !== undefined) req.body.slashCommand = req.body.slashCommand === true;
+  fields.push("slashCommand");
   const data: Record<string, unknown> = {};
   for (const f of fields) if (req.body[f] !== undefined) data[f] = req.body[f];
   if (req.body.questions !== undefined) data.questions = cleanAppQuestions(req.body.questions);

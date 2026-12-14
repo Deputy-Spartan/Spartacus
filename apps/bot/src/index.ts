@@ -218,6 +218,7 @@ export { openTournament, tournamentCheckIn, startTournamentNow, setTieWinner, re
 // Re-exported so apps/api's Playing Now page can post the panel and make roles.
 export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement/playingNow";
 export { postApplicationPanelNow } from "./jobs/applicationPanelPoster";
+export { sendApplicationToUser } from "./modules/support/applications";
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
 export { syncFindPanel } from "./modules/community/memberTools";
 export { syncInbox } from "./modules/moderation/staffTools";
@@ -378,6 +379,7 @@ export function startBot() {
   client.on(joinRoles.name, joinRoles.execute);
   client.on(antiRaid.name, antiRaid.execute);
   client.on(Events.GuildMemberAdd, rolePersistence.onRejoin);
+  client.on(Events.GuildMemberAdd, (m) => void applications.giveAcceptedRolesOnJoin(m).catch(() => null));
   client.on(inviteTracking.name, inviteTracking.execute);
   client.on(Events.GuildMemberRemove, inviteTracking.onMemberLeave);
   client.on(Events.InviteCreate, inviteTracking.onInviteCreate);

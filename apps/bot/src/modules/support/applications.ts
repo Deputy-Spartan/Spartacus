@@ -4,7 +4,10 @@ import {
   ButtonInteraction,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   Client,
+  Guild,
+  GuildMember,
   EmbedBuilder,
   Events,
   Message,
@@ -196,6 +199,93 @@ export async function handleApplyButton(
   if (!interaction.replied) await interaction.reply({ content: "📬 Check your DMs — I've sent you the application.", ephemeral: true });
 }
 
+// Applications sent from the dashboard straight to someone's DMs have no
+// panel behind them; their drafts and submissions carry this instead.
+export const DIRECT_PANEL_ID = "direct";
+
+type SendResult = { ok: true; tag: string } | { ok: false; error: string };
+
+/**
+ * Dashboard › Applications › Send to DMs: starts an application in a
+ * person's DMs, the same as if they had tapped Apply on a panel. They don't
+ * have to be in the server, but Discord only lets a bot DM people who share a
+ * server with it and allow DMs.
+ */
+export async function sendApplicationToUser(
+  client: Client,
+  guildId: string,
+  typeId: string,
+  who: string,
+  opts: { self?: boolean; slashOnly?: boolean } = {}
+): Promise<SendResult> {
+  if (!(await isModuleEnabled(guildId, "APPLICATIONS"))) return { ok: false, error: "Turn on the Applications module first." };
+  const type = await prisma.applicationType.findFirst({ where: { id: typeId, guildId, ...(opts.slashOnly ? { slashCommand: true } : {}) } });
+  if (!type) return { ok: false, error: opts.slashOnly ? "Pick an application from the list." : "That application type is gone." };
+  if (!type.enabled) return { ok: false, error: `${type.name} is switched off. Turn it on first.` };
+  const questions = questionsOf(type);
+  if (!questions.length) return { ok: false, error: "This application has no questions yet." };
+
+  const guild = await client.guilds.fetch(guildId).catch(() => null);
+  const raw = who.trim().replace(/^<@!?(\d+)>$/, "$1").replace(/^@/, "");
+  if (!raw) return { ok: false, error: "Type their user ID or username." };
+  let user: User | null = null;
+  if (/^\d{15,25}$/.test(raw)) {
+    user = await client.users.fetch(raw).catch(() => null);
+    if (!user) return { ok: false, error: "No Discord account has that user ID." };
+  } else {
+    const q = raw.toLowerCase();
+    const found = guild ? await guild.members.search({ query: raw, limit: 10 }).catch(() => null) : null;
+    const member = found?.find((m) => [m.user.username, m.user.globalName, m.displayName].some((n) => n?.toLowerCase() === q));
+    if (!member) return { ok: false, error: `Nobody named "${raw}" is in your server. For someone outside it, use their user ID.` };
+    user = member.user;
+  }
+  if (user.bot) return { ok: false, error: "That's a bot." };
+  const tag = user.globalName ? `${user.globalName} (@${user.username})` : `@${user.username}`;
+
+  const existing = await prisma.applicationDraft.findUnique({ where: { userId: user.id } });
+  if (existing && (existing.guildId !== guildId || existing.typeId !== type.id)) {
+    return { ok: false, error: opts.self ? "You're in the middle of another application. Finish it in your DMs first." : `${tag} is in the middle of another application. Wait until they finish it.` };
+  }
+
+  const intro = await introMessage(type, guildId, questions);
+  const from = opts.self ? "" : `📨 **${guild?.name ?? "A server"}** sent you an application.`;
+  const sent = await user.send({ ...intro, content: [from, intro.content].filter(Boolean).join("\n") || undefined }).catch(() => null);
+  if (!sent) {
+    return {
+      ok: false,
+      error: opts.self
+        ? "I couldn't DM you. Turn on DMs from server members (Server name › Privacy Settings) and try again."
+        : `Discord wouldn't let Spartacus DM ${tag}. They need to be in a server with Spartacus and have DMs open. If they aren't, send them the server invite instead.`,
+    };
+  }
+
+  const startAt = flowOf(type).introMode === "button" ? WAITING_FOR_START : 0;
+  await prisma.applicationDraft.upsert({
+    where: { userId: user.id },
+    create: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, userId: user.id, questionIndex: startAt, answers: [] },
+    update: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, questionIndex: startAt, answers: [] },
+  });
+  if (startAt === 0) await sendQuestion(user, type, questions, 0);
+  return { ok: true, tag };
+}
+
+// An accepted applicant who isn't in the server yet gets a one-time invite,
+// from the panel's channel when there is one, else the server's main channel.
+async function inviteFor(guild: Guild, panelId: string): Promise<string | null> {
+  const panel = panelId === DIRECT_PANEL_ID ? null : await prisma.applicationPanel.findUnique({ where: { id: panelId } });
+  const me = guild.members.me;
+  const ids = [panel?.channelId, guild.rulesChannelId, guild.systemChannelId].filter((x): x is string => !!x);
+  const fallback = guild.channels.cache.find((c) => c.type === ChannelType.GuildText && !!me && c.permissionsFor(me).has(PermissionFlagsBits.CreateInstantInvite));
+  if (fallback) ids.push(fallback.id);
+  for (const id of ids) {
+    const channel = await guild.channels.fetch(id).catch(() => null);
+    if (!channel || !("createInvite" in channel)) continue;
+    const invite = await channel.createInvite({ maxAge: 7 * 86_400, maxUses: 1, unique: true, reason: "Application accepted" }).catch(() => null);
+    if (invite) return invite.url;
+  }
+  return null;
+}
+
 // Saves one answer, but only if the draft is still on that question (a
 // double tap or a stale button can't answer twice). Returns what's next.
 async function claimAnswer(draftId: string, index: number, answers: Answer[], total: number): Promise<"next" | "done" | null> {
@@ -288,7 +378,7 @@ export async function handleApplicationDmComponent(interaction: ButtonInteractio
   if (action === "cancel") {
     await prisma.applicationDraft.deleteMany({ where: { id: draft.id } });
     await interaction.update({ components: [] }).catch(() => null);
-    await interaction.followUp({ content: "Application cancelled. You can apply again from the server any time." }).catch(() => null);
+    await interaction.followUp({ content: "Application cancelled." }).catch(() => null);
     return;
   }
 
@@ -384,7 +474,8 @@ async function applyAcceptRoles(interaction: ButtonInteraction, userId: string, 
   if (!give.length && !take.length) return "";
   const guild = interaction.guild;
   const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
-  if (!guild || !member) return " · Not in the server, no roles changed";
+  if (!guild) return "";
+  if (!member) return give.length ? " · Not in the server yet: roles are given when they join" : "";
 
   const usable = (id: string) => {
     const role = guild.roles.cache.get(id);
@@ -446,6 +537,36 @@ export async function handleApplicationReview(interaction: ButtonInteraction, ap
 
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
   await applicant?.send(await replyBody(application.guildId, type?.replyEmbeds, decision === "accept" ? "acceptMessage" : "denyMessage", dmText, { type: type?.name ?? "this role" })).catch(() => null);
+
+  // Accepted but not in the server (sent to their DMs from the dashboard): give them a way in.
+  const guild = interaction.guild;
+  if (decision === "accept" && applicant && guild && !(await guild.members.fetch(applicant.id).catch(() => null))) {
+    const url = await inviteFor(guild, application.panelId);
+    const note = url
+      ? `📨 Join **${guild.name}** here: ${url}\n-# This invite works once and lasts 7 days.`
+      : `Ask a staff member in **${guild.name}** for an invite to join.`;
+    await applicant.send(note).catch(() => null);
+  }
+}
+
+/**
+ * Someone accepted by application joins (or rejoins) within 30 days: give
+ * them the type's roles then, since they couldn't be given while they were
+ * outside the server.
+ */
+export async function giveAcceptedRolesOnJoin(member: GuildMember) {
+  if (!(await isModuleEnabled(member.guild.id, "APPLICATIONS"))) return;
+  const app = await prisma.application.findFirst({
+    where: { guildId: member.guild.id, userId: member.id, status: "ACCEPTED", createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!app?.typeId) return;
+  const type = await prisma.applicationType.findUnique({ where: { id: app.typeId } });
+  const roles = cleanRoleIds(type?.acceptRoleIds).filter((id) => {
+    const role = member.guild.roles.cache.get(id);
+    return role && !role.managed && role.id !== member.guild.id;
+  });
+  if (roles.length) await member.roles.add(roles, "Accepted by application before joining").catch(() => null);
 }
 
 // A staff-defined "custom response" button — DMs the applicant a canned

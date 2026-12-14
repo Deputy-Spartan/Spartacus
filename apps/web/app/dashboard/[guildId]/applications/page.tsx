@@ -1019,6 +1019,83 @@ function ClanStarter({ guildId, onReady }: { guildId: string; onReady: (type: Pa
   );
 }
 
+// Starts an application in one person's DMs, so they can apply without
+// finding a panel (or before they've joined the server).
+function SendToDms({ guildId, types }: { guildId: string; types: ApplicationTypeRow[] }) {
+  const usable = types.filter((t) => t.enabled && t.questions.length > 0);
+  const [typeId, setTypeId] = useState("");
+  const [who, setWho] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [help, setHelp] = useState(false);
+  const picked = usable.find((t) => t.id === typeId) ?? usable[0];
+
+  async function send() {
+    if (!picked || !who.trim() || busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await api.sendApplicationDm(guildId, picked.id, who.trim());
+      setNote({ ok: true, text: r.message });
+      setWho("");
+    } catch (e) {
+      setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't send it." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <NeonCard>
+      <p className="font-semibold">📨 Send an application to someone&apos;s DMs</p>
+      <p className="text-xs text-slate-500 mt-1 mb-3">
+        Spartacus DMs them the application and they answer right there. They don&apos;t have to join your server first. When you accept them, they get a one-time invite link and their roles when they join.
+        In Discord, <span className="font-mono text-slate-300">/apply</span> does the same: members apply themselves, and staff add <span className="font-mono text-slate-300">user</span> to send it to someone. Flip the <span className="font-mono text-slate-300">/apply</span> switch on each application below to list it there.
+      </p>
+      {usable.length === 0 ? (
+        <p className="text-sm text-slate-400">Make an application type below (and switch it on) first.</p>
+      ) : (
+        <>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
+            <select aria-label="Application" value={picked?.id ?? ""} onChange={(e) => setTypeId(e.target.value)} className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-w-0">
+              {usable.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.emoji ? `${t.emoji} ` : ""}
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="User ID or username"
+              placeholder="Their user ID, or username if they're in your server"
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && send()}
+              className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-w-0"
+            />
+            <button onClick={send} disabled={busy || !who.trim()} className="neon-button-sm disabled:opacity-50">
+              {busy ? "Sending…" : "Send to DMs"}
+            </button>
+          </div>
+          {note && <p className={`text-sm mt-2 ${note.ok ? "text-emerald-400" : "text-rose-400"}`}>{note.ok ? "✅ " : "⚠️ "}{note.text}</p>}
+          <button type="button" onClick={() => setHelp(!help)} className="text-xs text-slate-500 hover:text-neon-blue mt-2">
+            {help ? "Hide" : "How do I get someone's user ID?"}
+          </button>
+          {help && (
+            <ul className="text-xs text-slate-400 mt-2 space-y-1 list-disc pl-5">
+              <li>In Discord: Settings › Advanced › turn on <b>Developer Mode</b>.</li>
+              <li>Right-click (or long-press) their name anywhere and tap <b>Copy User ID</b>.</li>
+              <li>
+                Discord only lets bots DM people who share a server with the bot and allow DMs. If the send fails, send them your server invite instead.
+              </li>
+            </ul>
+          )}
+        </>
+      )}
+    </NeonCard>
+  );
+}
+
 function TypesTab({ guildId }: { guildId: string }) {
   const confirm = useConfirm();
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
@@ -1081,6 +1158,11 @@ function TypesTab({ guildId }: { guildId: string }) {
     refresh();
   }
 
+  async function toggleSlash(t: ApplicationTypeRow) {
+    await api.updateApplicationType(guildId, t.id, { slashCommand: !t.slashCommand });
+    refresh();
+  }
+
   async function toggleEnabled(t: ApplicationTypeRow) {
     await api.updateApplicationType(guildId, t.id, { enabled: !t.enabled });
     refresh();
@@ -1106,6 +1188,8 @@ function TypesTab({ guildId }: { guildId: string }) {
           setTimeout(() => document.getElementById("type-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
         }}
       />
+
+      <SendToDms guildId={guildId} types={types} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard label="Types" value={types.length} />
@@ -1347,9 +1431,14 @@ function TypesTab({ guildId }: { guildId: string }) {
                   </p>
                   <p className="text-xs text-slate-500">
                     {t.questions.length} question(s) · {t.staffRoleIds.length} staff role(s)
+                    {t.slashCommand && <span className="text-neon-blue"> · in /apply</span>}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap justify-end">
+                  <span title="Shows up in the /apply command's list while typing" className="flex items-center gap-1.5 text-xs text-slate-400">
+                    /apply
+                    <ToggleSwitch enabled={!!t.slashCommand} onChange={() => toggleSlash(t)} label={`Show ${t.name} in /apply`} />
+                  </span>
                   <ToggleSwitch enabled={t.enabled} onChange={() => toggleEnabled(t)} label="Enabled" />
                   <button onClick={() => { setError(null); setEditing(editableType(t)); }} className="text-xs text-slate-500 hover:text-neon-blue">
                     Edit

@@ -1405,6 +1405,8 @@ export interface ApplicationTypeRow {
   flow: import("@spartacus/shared").AppFlow | null;
   acceptRoleIds: string[];
   removeRoleIds: string[];
+  /** Offered in /apply's application list. */
+  slashCommand?: boolean;
 }
 
 export type ApplicationStatus = "PENDING" | "ACCEPTED" | "DENIED";
@@ -3025,6 +3027,9 @@ export const api = {
   deleteApplicationPanel: (guildId: string, id: string) => request(`/guilds/${guildId}/application-panels/${id}`, { method: "DELETE" }),
   repostApplicationPanel: (guildId: string, id: string) =>
     request<{ posted: boolean; message: string }>(`/guilds/${guildId}/application-panels/${id}/repost`, { method: "POST", body: "{}" }),
+
+  sendApplicationDm: (guildId: string, typeId: string, user: string) =>
+    request<{ message: string }>(`/guilds/${guildId}/application-types/${typeId}/send-dm`, { method: "POST", body: JSON.stringify({ user }) }),
 
   getApplicationTypes: (guildId: string) => request<ApplicationTypeRow[]>(`/guilds/${guildId}/application-types`),
   makeClanRoles: async (guildId: string, roles: unknown[]) => {

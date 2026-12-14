@@ -54,6 +54,7 @@ import snooze from "./community/snooze";
 import lookup from "./moderation/lookup";
 import note from "./moderation/note";
 import intel from "./community/intel";
+import apply from "./community/apply";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -112,6 +113,7 @@ for (const command of [
   lookup,
   note,
   intel,
+  apply,
 ]) {
   commands.set(command.data.name, command);
 }

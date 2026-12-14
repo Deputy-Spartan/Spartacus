@@ -13,6 +13,7 @@ import { FormError } from "../../../../components/ui/FormError";
 import { ModuleMessage, designFrom } from "../../../../components/embedCreator/ModuleMessage";
 import { ReplyMessage, ReplyEmbedsProvider } from "../../../../components/embedCreator/ReplyMessage";
 import { useMemberNames } from "../../../../lib/useMemberNames";
+import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
 import {
   APP_FLOW_DEFAULTS,
   CLAN_ACCEPT_KEYS,
@@ -39,6 +40,8 @@ import {
 import {
   api,
   type ApplicationCounts,
+  type ApplicationDmPreview,
+  type ApplicationProgress,
   type ApplicationPanelLayout,
   type ApplicationPanelRow,
   type ApplicationRow,
@@ -1021,12 +1024,145 @@ function ClanStarter({ guildId, onReady }: { guildId: string; onReady: (type: Pa
 
 // Starts an application in one person's DMs, so they can apply without
 // finding a panel (or before they've joined the server).
-function SendToDms({ guildId, types }: { guildId: string; types: ApplicationTypeRow[] }) {
+const BUTTON_STYLE_NAME: Record<number, string> = { 1: "primary", 2: "secondary", 3: "success", 4: "danger" };
+
+// The DM exactly as Spartacus sent it. Nobody but the person can open their
+// DMs, so this copy is how staff see what went out.
+function DmPreviewCard({ preview, to, onClose }: { preview: ApplicationDmPreview; to: string; onClose: () => void }) {
+  return (
+    <div className="mt-3 rounded-xl border border-white/10 bg-base-950 p-3">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className="text-xs text-slate-400">
+          What <b className="text-slate-200">{to}</b> got in their DMs:
+        </p>
+        <button type="button" onClick={onClose} className="text-xs text-slate-500 hover:text-neon-blue">
+          Hide
+        </button>
+      </div>
+      <DiscordMessage content={preview.content || null} time="Just now">
+        {preview.embeds.map((e, i) => (
+          <DiscordEmbed key={i} color={e.color} author={e.author} title={e.title} description={e.description} footer={e.footer} />
+        ))}
+        {preview.buttons.length > 0 && (
+          <DiscordButtonRow>
+            {preview.buttons.map((b, i) => (
+              <DiscordButton key={i} label={b.label} style={BUTTON_STYLE_NAME[b.style] ?? "secondary"} />
+            ))}
+          </DiscordButtonRow>
+        )}
+      </DiscordMessage>
+    </div>
+  );
+}
+
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  if (m < 1440) return `${Math.floor(m / 60)}h ago`;
+  return `${Math.floor(m / 1440)}d ago`;
+};
+
+// Who has an application open in their DMs right now, and how far along
+// they are. Refreshes on its own every 15 seconds.
+function InProgress({ guildId, bump }: { guildId: string; bump: number }) {
+  const confirm = useConfirm();
+  const [data, setData] = useState<ApplicationProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      api
+        .getApplicationProgress(guildId)
+        .then((d) => live && (setData(d), setError(null)))
+        .catch((e: Error) => live && setError(e.message));
+    load();
+    const t = setInterval(() => document.visibilityState === "visible" && load(), 15_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [guildId, bump]);
+
+  async function cancel(row: ApplicationProgress["open"][number]) {
+    if (!(await confirm(`Cancel ${row.name}'s ${row.type} application? Spartacus tells them it was cancelled.`))) return;
+    await api.cancelApplicationDraft(guildId, row.id).catch(() => null);
+    setData((d) => (d ? { ...d, open: d.open.filter((x) => x.id !== row.id) } : d));
+  }
+
+  const STATUS: Record<ApplicationStatus, [string, string]> = {
+    PENDING: ["Finished · waiting for review", "text-amber-300"],
+    ACCEPTED: ["Accepted", "text-emerald-400"],
+    DENIED: ["Denied", "text-rose-400"],
+  };
+
+  return (
+    <NeonCard>
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">⏳ In progress</p>
+        <span className="text-[11px] text-slate-500">Updates every 15 seconds</span>
+      </div>
+      <p className="text-xs text-slate-500 mt-1 mb-3">Everyone with an application open in their DMs, and how far along they are.</p>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+      {!data ? (
+        <p className="text-sm text-slate-500">Loading…</p>
+      ) : data.open.length === 0 && data.finished.length === 0 ? (
+        <p className="text-sm text-slate-500">Nobody has an application open right now.</p>
+      ) : (
+        <div className="divide-y divide-white/5">
+          {data.open.map((r) => {
+            const pct = r.total ? Math.round((r.answered / r.total) * 100) : 0;
+            return (
+              <div key={r.id} className="py-2.5 flex items-center gap-3 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium truncate">
+                    {r.name} <span className="text-slate-500 font-normal">· {r.type}</span>
+                  </p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="h-1.5 w-32 rounded-full bg-white/10 overflow-hidden">
+                      <div className="h-full bg-neon-blue" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="text-xs text-slate-400">
+                      {!r.started ? "Sent, not started yet" : `On question ${Math.min(r.answered + 1, r.total)} of ${r.total}`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {r.direct ? "Sent to DMs (dashboard or /apply)" : "From a panel"} · {ago(r.sentAt)}
+                  </p>
+                </div>
+                <button type="button" onClick={() => cancel(r)} className="text-xs text-slate-500 hover:text-rose-400 shrink-0">
+                  Cancel
+                </button>
+              </div>
+            );
+          })}
+          {data.finished.map((a) => (
+            <div key={a.id} className="py-2.5 flex items-center gap-3 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium truncate">
+                  {a.name} <span className="text-slate-500 font-normal">· {a.type}</span>
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  <span className={STATUS[a.status][1]}>✓ {STATUS[a.status][0]}</span> · {ago(a.at)}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {data && data.finished.length > 0 && <p className="text-[11px] text-slate-500 mt-2">Finished ones stay here for 3 days. Their answers are in the Submissions tab and your review channel.</p>}
+    </NeonCard>
+  );
+}
+
+function SendToDms({ guildId, types, onSent }: { guildId: string; types: ApplicationTypeRow[]; onSent?: () => void }) {
   const usable = types.filter((t) => t.enabled && t.questions.length > 0);
   const [typeId, setTypeId] = useState("");
   const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [preview, setPreview] = useState<{ to: string; dm: ApplicationDmPreview } | null>(null);
   const [help, setHelp] = useState(false);
   const picked = usable.find((t) => t.id === typeId) ?? usable[0];
 
@@ -1034,10 +1170,13 @@ function SendToDms({ guildId, types }: { guildId: string; types: ApplicationType
     if (!picked || !who.trim() || busy) return;
     setBusy(true);
     setNote(null);
+    setPreview(null);
     try {
       const r = await api.sendApplicationDm(guildId, picked.id, who.trim());
       setNote({ ok: true, text: r.message });
+      if (r.preview) setPreview({ to: r.message.replace(/^Sent to (.*?)\. .*$/, "$1"), dm: r.preview });
       setWho("");
+      onSent?.();
     } catch (e) {
       setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't send it." });
     } finally {
@@ -1078,6 +1217,7 @@ function SendToDms({ guildId, types }: { guildId: string; types: ApplicationType
             </button>
           </div>
           {note && <p className={`text-sm mt-2 ${note.ok ? "text-emerald-400" : "text-rose-400"}`}>{note.ok ? "✅ " : "⚠️ "}{note.text}</p>}
+          {preview && <DmPreviewCard preview={preview.dm} to={preview.to} onClose={() => setPreview(null)} />}
           <button type="button" onClick={() => setHelp(!help)} className="text-xs text-slate-500 hover:text-neon-blue mt-2">
             {help ? "Hide" : "How do I get someone's user ID?"}
           </button>
@@ -1101,6 +1241,7 @@ function TypesTab({ guildId }: { guildId: string }) {
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
   const [panels, setPanels] = useState<ApplicationPanelRow[]>([]);
   const [editing, setEditing] = useState<Partial<ApplicationTypeRow> | null>(null);
+  const [progressBump, setProgressBump] = useState(0);
   const [responseLabelDraft, setResponseLabelDraft] = useState("");
   const [responseMessageDraft, setResponseMessageDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -1189,7 +1330,8 @@ function TypesTab({ guildId }: { guildId: string }) {
         }}
       />
 
-      <SendToDms guildId={guildId} types={types} />
+      <SendToDms guildId={guildId} types={types} onSent={() => setProgressBump((n) => n + 1)} />
+      <InProgress guildId={guildId} bump={progressBump} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard label="Types" value={types.length} />

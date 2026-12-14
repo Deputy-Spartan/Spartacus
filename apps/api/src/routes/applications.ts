@@ -3,6 +3,7 @@ import { Prisma, prisma } from "@spartacus/db";
 import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
 import { createGuildRole, deleteChannelMessage, editChannelMessage, forgetGuildRoles, getGuildRoles } from "../lib/discordRest";
 import { getBotClient } from "../lib/botClient";
+import { memberNames } from "../lib/memberNames";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { ownedByGuild } from "../middleware/ownedByGuild";
@@ -93,7 +94,58 @@ router.post("/guilds/:guildId/application-types/:id/send-dm", requireAuth, requi
   const { sendApplicationToUser } = await import("@spartacus/bot");
   const r = await sendApplicationToUser(client, req.params.guildId, req.params.id, who);
   if (!r.ok) return res.status(400).json({ error: r.error });
-  res.json({ message: `Sent to ${r.tag}. Their answers show up in your review channel like any other application.` });
+  res.json({ message: `Sent to ${r.tag}. Their answers show up in your review channel like any other application.`, preview: r.preview });
+});
+
+// In progress: everyone with an application open in their DMs (panel or sent
+// from here), how far along they are, plus the last few finished ones.
+async function displayNames(guildId: string, ids: string[]) {
+  const names = await memberNames(guildId, ids);
+  const client = getBotClient();
+  for (const id of ids) {
+    if (names[id] !== id || !client) continue;
+    const u = await client.users.fetch(id).catch(() => null);
+    if (u) names[id] = u.globalName ?? u.username;
+  }
+  return names;
+}
+
+router.get("/guilds/:guildId/application-progress", requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const [drafts, done, types] = await Promise.all([
+    prisma.applicationDraft.findMany({ where: { guildId }, orderBy: { createdAt: "desc" }, take: 50 }),
+    prisma.application.findMany({ where: { guildId, createdAt: { gte: new Date(Date.now() - 3 * 86_400_000) } }, orderBy: { createdAt: "desc" }, take: 10 }),
+    prisma.applicationType.findMany({ where: { guildId }, select: { id: true, name: true, emoji: true, questions: true } }),
+  ]);
+  const typeOf = new Map(types.map((t) => [t.id, t]));
+  const names = await displayNames(guildId, [...drafts.map((d) => d.userId), ...done.map((a) => a.userId)]);
+  const label = (id: string | null) => {
+    const t = id ? typeOf.get(id) : null;
+    return t ? `${t.emoji ? `${t.emoji} ` : ""}${t.name}` : "Deleted application";
+  };
+  res.json({
+    open: drafts.map((d) => ({
+      id: d.id,
+      userId: d.userId,
+      name: names[d.userId] ?? d.userId,
+      type: label(d.typeId),
+      direct: d.panelId === "direct",
+      answered: Array.isArray(d.answers) ? d.answers.length : 0,
+      total: cleanAppQuestions(typeOf.get(d.typeId)?.questions).length,
+      started: d.questionIndex >= 0,
+      sentAt: d.createdAt,
+    })),
+    finished: done.map((a) => ({ id: a.id, userId: a.userId, name: names[a.userId] ?? a.userId, type: label(a.typeId), status: a.status, direct: a.panelId === "direct", at: a.createdAt })),
+  });
+});
+
+router.delete("/guilds/:guildId/application-progress/:id", requireAuth, requireGuildPermission, async (req, res) => {
+  const draft = await prisma.applicationDraft.findFirst({ where: { id: req.params.id, guildId: req.params.guildId } });
+  if (!draft) return res.status(404).json({ error: "They already finished or cancelled it." });
+  await prisma.applicationDraft.delete({ where: { id: draft.id } }).catch(() => null);
+  const user = await getBotClient()?.users.fetch(draft.userId).catch(() => null);
+  await user?.send("This application was cancelled by staff.").catch(() => null);
+  res.status(204).send();
 });
 
 router.get("/guilds/:guildId/application-types", requireAuth, requireGuildPermission, async (req, res) => {

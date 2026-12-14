@@ -1409,7 +1409,19 @@ export interface ApplicationTypeRow {
   slashCommand?: boolean;
 }
 
-export type ApplicationStatus = "PENDING" | "ACCEPTED" | "DENIED";
+/** A copy of the DM Spartacus sent, shown after "Send to DMs". */
+export interface ApplicationDmPreview {
+  content: string;
+  embeds: Array<{ color: number | null; author: string | null; title: string | null; description: string | null; footer: string | null }>;
+  buttons: Array<{ label: string; style: number }>;
+}
+
+export interface ApplicationProgress {
+  open: Array<{ id: string; userId: string; name: string; type: string; direct: boolean; answered: number; total: number; started: boolean; sentAt: string }>;
+  finished: Array<{ id: string; userId: string; name: string; type: string; status: ApplicationStatus; direct: boolean; at: string }>;
+}
+
+export type ApplicationStatus ="PENDING" | "ACCEPTED" | "DENIED";
 
 export interface ApplicationRow {
   id: string;
@@ -3028,8 +3040,11 @@ export const api = {
   repostApplicationPanel: (guildId: string, id: string) =>
     request<{ posted: boolean; message: string }>(`/guilds/${guildId}/application-panels/${id}/repost`, { method: "POST", body: "{}" }),
 
+  getApplicationProgress: (guildId: string) => request<ApplicationProgress>(`/guilds/${guildId}/application-progress`),
+  cancelApplicationDraft: (guildId: string, id: string) => request<void>(`/guilds/${guildId}/application-progress/${id}`, { method: "DELETE" }),
+
   sendApplicationDm: (guildId: string, typeId: string, user: string) =>
-    request<{ message: string }>(`/guilds/${guildId}/application-types/${typeId}/send-dm`, { method: "POST", body: JSON.stringify({ user }) }),
+    request<{ message: string; preview?: ApplicationDmPreview }>(`/guilds/${guildId}/application-types/${typeId}/send-dm`, { method: "POST", body: JSON.stringify({ user }) }),
 
   getApplicationTypes: (guildId: string) => request<ApplicationTypeRow[]>(`/guilds/${guildId}/application-types`),
   makeClanRoles: async (guildId: string, roles: unknown[]) => {

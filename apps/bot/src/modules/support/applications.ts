@@ -203,7 +203,26 @@ export async function handleApplyButton(
 // panel behind them; their drafts and submissions carry this instead.
 export const DIRECT_PANEL_ID = "direct";
 
-type SendResult = { ok: true; tag: string } | { ok: false; error: string };
+/** A copy of the DM as sent, so the dashboard can show staff what the person got. */
+export interface DmPreview {
+  content: string;
+  embeds: Array<{ color: number | null; author: string | null; title: string | null; description: string | null; footer: string | null }>;
+  buttons: Array<{ label: string; style: number }>;
+}
+type SendResult = { ok: true; tag: string; preview: DmPreview } | { ok: false; error: string };
+
+function previewOf(m: Message): DmPreview {
+  const buttons: DmPreview["buttons"] = [];
+  for (const row of m.components) {
+    const json = row.toJSON() as unknown as { components?: Array<{ type: number; label?: string; style?: number }> };
+    for (const c of json.components ?? []) if (c.type === 2 && c.label) buttons.push({ label: c.label, style: c.style ?? 2 });
+  }
+  return {
+    content: m.content,
+    embeds: m.embeds.map((e) => ({ color: e.color, author: e.author?.name ?? null, title: e.title, description: e.description, footer: e.footer?.text ?? null })),
+    buttons,
+  };
+}
 
 /**
  * Dashboard › Applications › Send to DMs: starts an application in a
@@ -266,7 +285,7 @@ export async function sendApplicationToUser(
     update: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, questionIndex: startAt, answers: [] },
   });
   if (startAt === 0) await sendQuestion(user, type, questions, 0);
-  return { ok: true, tag };
+  return { ok: true, tag, preview: previewOf(sent) };
 }
 
 // An accepted applicant who isn't in the server yet gets a one-time invite,

@@ -35,7 +35,7 @@ body.preview #empty.show { display: grid; }
 <body>
 <div id="all"><div id="meta"><div id="bar"><i></i></div><div id="dots"></div></div></div>
 <div id="empty">Set some overlays to Cycle and they take turns here.</div>
-<script src="/overlays/counter-engine.js"></script>
+<script src="/overlays/counter-engine.js"></script><script src="/overlays/size-check.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const preview = q.get("preview") === "1";
@@ -114,6 +114,7 @@ function next() {
 
 function apply(r) {
   all.style.opacity = r.hidden && !preview ? "0" : "1";
+  SpartacusSizeCheck(1400, 500);
   // ox, oy: where it was dragged on the dashboard, in % of the canvas (the
   // dashboard preview moves it itself while you drag).
   if (!preview) document.body.style.transform = Number(r.ox) || Number(r.oy) ? `translate(${Number(r.ox) || 0}vw, ${Number(r.oy) || 0}vh)` : "";

@@ -20,7 +20,7 @@ body.preview { background: repeating-conic-gradient(#3a3d44 0 25%, #30333a 0 50%
 </head>
 <body>
 <div id="root"></div>
-<script src="/overlays/counter-engine.js"></script>
+<script src="/overlays/counter-engine.js"></script><script src="/overlays/size-check.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const KINDS = ["money", "kd", "game", "message", "winloss", "timer", "goal", "challenge", "discord", "ticker"];
@@ -51,6 +51,7 @@ function split(r) {
   // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
   document.getElementById("root").style.opacity = r.hidden ? "0" : "1";
   moveTo(r);
+  SpartacusSizeCheck(Number(r.canvasW), Number(r.canvasH));
   const look = { ...r, kind };
   delete look.hidden;
   const values = {};

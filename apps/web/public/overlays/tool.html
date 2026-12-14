@@ -19,7 +19,7 @@ body.preview { background: repeating-conic-gradient(#3a3d44 0 25%, #30333a 0 50%
 <body>
 <div id="root"></div>
 <script src="/overlays/qrcode.min.js"></script>
-<script src="/overlays/tools-engine.js"></script>
+<script src="/overlays/tools-engine.js"></script><script src="/overlays/size-check.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const kind = q.get("kind") || "clip";
@@ -63,6 +63,7 @@ addEventListener("message", (e) => {
       // ox, oy: where it was dragged on the dashboard, in % of the canvas
       // (the dashboard preview moves it itself while you drag).
       const x = Number(r.settings && r.settings.ox) || 0, y = Number(r.settings && r.settings.oy) || 0;
+      SpartacusSizeCheck(Number(r.settings && r.settings.canvasW) || 1920, Number(r.settings && r.settings.canvasH) || 1080);
       if (q.get("preview") !== "1") document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
       fx.set(r.settings, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
     }).catch(() => null);

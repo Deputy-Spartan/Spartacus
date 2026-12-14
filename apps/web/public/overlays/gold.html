@@ -71,7 +71,7 @@ body.preview { background: repeating-conic-gradient(#2a2c31 0 25%, #222428 0 50%
     <div class="badge" id="badge"></div>
   </div>
 </div>
-<script>
+<script src="/overlays/size-check.js"></script><script>
 // Each platform: the words on the gold tag, its color (the thin glowing line), and its logo.
 const PLATFORMS = {
   kick: { tag: "Follow me on Kick", color: "#53fc18",
@@ -103,6 +103,7 @@ if (q.get("preview") === "1") document.body.classList.add("preview");
 // comments and buttons at the bottom don't cover it.
 const vert = q.get("vert") === "1";
 if (vert) document.body.classList.add("vert");
+setTimeout(() => SpartacusSizeCheck(vert ? 1080 : 1920, vert ? 1920 : 1080), 1500);
 // ox, oy: where it was dragged on the dashboard, in % of the canvas.
 if (Number(q.get("ox")) || Number(q.get("oy"))) document.body.style.transform = `translate(${Number(q.get("ox")) || 0}vw, ${Number(q.get("oy")) || 0}vh)`;
 

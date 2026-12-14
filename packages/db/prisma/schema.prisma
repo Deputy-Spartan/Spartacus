@@ -4012,6 +4012,8 @@ model Questionnaire {
   dmCopy          Boolean  @default(false)
   live            Boolean  @default(true) // embeds update with every answer (off = only when staff press Update now)
   open            Boolean  @default(true) // taking answers
+  pingRoleIds     Json     @default("[]") // roles pinged once when it's posted
+  pingAll         String? // everyone | here, pinged once when it's posted
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

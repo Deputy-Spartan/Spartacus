@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { QN_COLORS, QN_DEFAULTS, QN_LIMITS, QN_MAX_QUESTIONS, qnAnswerFields, qnAnswersFooter, qnPostBody, qnPostFooter, type QnInput } from "@spartacus/shared";
+import { QN_COLORS, QN_DEFAULTS, QN_LIMITS, QN_MAX_QUESTIONS, qnAnswerFields, qnAnswersFooter, qnPingText, qnPostBody, qnPostFooter, type QnInput } from "@spartacus/shared";
 import { api, type QnRow } from "../../../../lib/api";
 import { NeonCard } from "../../../../components/ui/NeonCard";
 import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
+import { RolesPicker } from "../../../../components/ui/RolesPicker";
 import { PageGuideButton } from "../../../../components/nav/PageGuideButton";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
@@ -198,6 +199,23 @@ export default function QuestionnairesPage({ params }: { params: { guildId: stri
               </label>
             </div>
 
+            <span className={`${label} mt-4`}>Ping when it&apos;s posted (optional)</span>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {(
+                [
+                  [null, "No @everyone"],
+                  ["everyone", "@everyone"],
+                  ["here", "@here"],
+                ] as const
+              ).map(([v, n]) => (
+                <button key={n} type="button" aria-pressed={d.pingAll === v} onClick={() => set({ pingAll: v })} className={`rounded-lg border px-3 py-1.5 text-sm font-semibold ${d.pingAll === v ? "border-neon-blue bg-neon-blue/10 text-neon-blue" : "border-white/10 text-slate-300 hover:border-white/25"}`}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <RolesPicker guildId={guildId} value={d.pingRoleIds} onChange={(pingRoleIds) => set({ pingRoleIds })} empty="No roles pinged." add="Add a role to ping…" />
+            <p className={`${hint} mt-1`}>Pinged once, when it&apos;s posted. Answers and changes never ping again.</p>
+
             <span className={`${label} mt-4`}>Who sees the answers</span>
             <div className="grid grid-cols-2 gap-2">
               {(
@@ -365,7 +383,7 @@ export default function QuestionnairesPage({ params }: { params: { guildId: stri
           <NeonCard className="!p-3 sm:!p-4">
             <p className="font-medium mb-2">👀 How it looks in Discord</p>
             <div className="rounded-lg bg-[#313338] p-3 space-y-4">
-              <DiscordMessage>
+              <DiscordMessage content={qnPingText(d) || undefined}>
                 <DiscordEmbed color={d.color} title={`📋 ${d.title.trim() || "Your title"}`} description={qnPostBody(d.intro, filled.length ? filled : [{ q: "Your question", long: true }])} footer={postFoot || undefined} />
                 <div className="mt-2">
                   <DiscordButtonRow>

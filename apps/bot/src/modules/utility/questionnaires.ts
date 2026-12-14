@@ -9,10 +9,11 @@ import {
   TextInputStyle,
   type ButtonInteraction,
   type Interaction,
+  type MessageMentionOptions,
   type ModalSubmitInteraction,
 } from "discord.js";
 import type { Questionnaire } from "@prisma/client";
-import { QN_LIMITS, qnAnswerFields, qnAnswersFooter, qnPostBody, qnPostFooter, type QnAnswerRow, type QnQuestion } from "@spartacus/shared";
+import { QN_LIMITS, qnAnswerFields, qnAnswersFooter, qnPingText, qnPostBody, qnPostFooter, type QnAnswerRow, type QnQuestion } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
@@ -50,7 +51,16 @@ function postPayload(q: Questionnaire, count: number) {
     .setEmoji("✍️")
     .setStyle(q.open ? ButtonStyle.Success : ButtonStyle.Secondary)
     .setDisabled(!q.open);
-  return { embeds: [e], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)], allowedMentions: { parse: [] as const } };
+  // The roles (or @everyone / @here) to ping. Only the first post pings: edits never notify.
+  const roles = (Array.isArray(q.pingRoleIds) ? (q.pingRoleIds as string[]) : []).filter((id) => /^\d{15,25}$/.test(id));
+  const all = q.pingAll === "everyone" || q.pingAll === "here" ? q.pingAll : null;
+  const content = qnPingText({ pingRoleIds: roles, pingAll: all });
+  return {
+    content: content || undefined,
+    embeds: [e],
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)],
+    allowedMentions: { roles, parse: all ? ["everyone"] : [] } as MessageMentionOptions,
+  };
 }
 
 function answersPayload(q: Questionnaire, answers: QnAnswerRow[], staff: boolean) {
@@ -62,7 +72,7 @@ function answersPayload(q: Questionnaire, answers: QnAnswerRow[], staff: boolean
     .setTimestamp(new Date());
   if (fields.length) e.addFields(fields);
   else e.setDescription("No answers yet. This message updates as they come in.");
-  return { embeds: [e], components: [], allowedMentions: { parse: [] as const } };
+  return { embeds: [e], components: [], allowedMentions: { parse: [] } as MessageMentionOptions };
 }
 
 /**

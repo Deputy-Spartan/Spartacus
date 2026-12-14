@@ -48,7 +48,7 @@ router.post(P, requireAuth, requireGuildPermission, async (req, res) => {
   const count = await prisma.questionnaire.count({ where: { guildId } });
   if (count >= QN_MAX_OPEN) return res.status(400).json({ error: `You have ${QN_MAX_OPEN} questionnaires. Delete an old one first.` });
 
-  const row = await prisma.questionnaire.create({ data: { guildId, ...input, questions: input.questions as unknown as object[] } });
+  const row = await prisma.questionnaire.create({ data: { guildId, ...input, questions: input.questions as unknown as object[], pingRoleIds: input.pingRoleIds } });
   const error = await sync(row.id);
   if (error) {
     const { removeQuestionnaire } = await import("@spartacus/bot");

@@ -1,7 +1,7 @@
 // Posts & Stats › Questionnaires rules that don't need Discord or the database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanQnInput, qnAnswerField, qnAnswerFields, qnAnswersFooter, QN_DIVIDER } from "../packages/shared";
+import { cleanQnInput, qnAnswerField, qnAnswerFields, qnAnswersFooter, qnPingText, QN_DIVIDER } from "../packages/shared";
 
 const base = { title: "Check-in", channelId: "123456789012345678", questions: [{ q: "Loadout?", long: true }, { q: "Mic?", long: false }] };
 
@@ -19,6 +19,15 @@ test("questionnaire input is cleaned, and bad input explains itself", () => {
   assert.match(String(cleanQnInput({ ...base, questions: [{ q: "x".repeat(50) }] })), /Question 1 is 5 characters too long/);
   assert.match(String(cleanQnInput({ ...base, channelId: "" })), /channel/);
   assert.match(String(cleanQnInput({ ...base, staffChannelId: base.channelId })), /different channel/);
+});
+
+test("pings: roles and @everyone / @here, cleaned", () => {
+  const r = cleanQnInput({ ...base, pingRoleIds: ["111111111111111111", "nope", "111111111111111111", "222222222222222222"], pingAll: "here" });
+  assert.ok(typeof r === "object");
+  assert.deepEqual(r.pingRoleIds, ["111111111111111111", "222222222222222222"]);
+  assert.equal(qnPingText(r), "@here <@&111111111111111111> <@&222222222222222222>");
+  const none = cleanQnInput({ ...base, pingAll: "admins" });
+  assert.ok(typeof none === "object" && none.pingAll === null && qnPingText(none) === "");
 });
 
 test("each answer shows a divider, the @mention, and quoted answers", () => {

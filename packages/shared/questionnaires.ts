@@ -27,6 +27,8 @@ export interface QnInput {
   showCount: boolean; // the post shows how many answers so far
   dmCopy: boolean; // DM people a copy of what they answered
   live: boolean; // the embeds update with every answer (off = only when staff press Update now)
+  pingRoleIds: string[]; // roles pinged once when it's posted
+  pingAll: "everyone" | "here" | null;
 }
 
 export const QN_DEFAULTS: QnInput = {
@@ -44,6 +46,8 @@ export const QN_DEFAULTS: QnInput = {
   showCount: true,
   dmCopy: false,
   live: true,
+  pingRoleIds: [],
+  pingAll: null,
 };
 
 const SNOWFLAKE = /^\d{15,25}$/;
@@ -88,6 +92,8 @@ export function cleanQnInput(raw: Record<string, unknown>): QnInput | string {
     showCount: bool(raw.showCount, true),
     dmCopy: bool(raw.dmCopy, false),
     live: bool(raw.live, true),
+    pingRoleIds: (Array.isArray(raw.pingRoleIds) ? raw.pingRoleIds : []).map(String).filter((id, i, a) => SNOWFLAKE.test(id) && a.indexOf(id) === i).slice(0, 10),
+    pingAll: raw.pingAll === "everyone" || raw.pingAll === "here" ? raw.pingAll : null,
   };
 }
 
@@ -149,6 +155,9 @@ export function qnPostFooter(o: { count: number; showCount: boolean; show: "ever
     .filter(Boolean)
     .join(" · ");
 }
+
+// Who the post pings (once, when it's first posted).
+export const qnPingText = (o: { pingRoleIds: string[]; pingAll: string | null }) => [o.pingAll ? `@${o.pingAll}` : "", ...o.pingRoleIds.map((id) => `<@&${id}>`)].filter(Boolean).join(" ");
 
 // The post's text: your note, then the numbered questions.
 export const qnPostBody = (intro: string, questions: QnQuestion[]) => [intro.trim(), questions.map((q, i) => `**${i + 1}.** ${q.q}`).join("\n")].filter(Boolean).join("\n\n");

@@ -851,6 +851,18 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["See the countdown in the channel, shown in their own time zone.", "Get one ping when it's posted, and one more at the end only if you turned that on."],
     tips: ["The big clock is updated once a minute. Edits never send a notification.", "Use +5 min to push a running timer back, or Stop to remove the post."],
   },
+  "/questionnaires": {
+    title: "Questionnaires",
+    purpose: "Post up to 5 questions with an Answer button. Every answer collects in one embed that keeps updating, shown to everyone or kept for staff only.",
+    before: ["A channel to post in. A staff-only channel for the staff copy if you want one."],
+    steps: [
+      "Type a title, a note if you like, and up to 5 questions. Pick a big box or one line for each.",
+      "Pick the channel, then Show to everyone or Hide, and a staff channel for the copy with names.",
+      "Pick the switches (one answer each, lock answers, live updates) and tap Post it.",
+    ],
+    members: ["Tap ✍️ Answer and fill in every question in a pop-up.", "See the answers under the questions when you show them to everyone, each with their @name."],
+    tips: ["Lock answers means nobody can change theirs after sending.", "Live updates off: answers are saved, and the embeds change only when you tap 🔄 Update now.", "Hide, show, lock and stop any time from Your questionnaires. The same messages are edited."],
+  },
   "/info-board": {
     title: "Info Board",
     purpose: "A post with headings and the words under them, like Server, Clan Name and Settlements, with an optional timer. People with the roles you pick update it right from Discord.",

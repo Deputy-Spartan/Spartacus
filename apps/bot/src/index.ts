@@ -228,6 +228,7 @@ export { sendServerPingTest, postServerPingOptIn } from "./modules/community/rob
 export { robRunPlayers, robRunHeists, robRunServers } from "./lib/gameIntelData";
 export { postTimer, refreshTimer, stopTimer, clanServerStart } from "./modules/utility/timerPosts";
 export { syncInfoPost, removeInfoPost } from "./modules/utility/infoPosts";
+export { syncQuestionnaire, removeQuestionnaire } from "./modules/utility/questionnaires";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";

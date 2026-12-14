@@ -234,6 +234,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/questionnaires": {
+    prepared: "Nothing is posted ahead of time. Questionnaires you post from the dashboard show up here.",
+    tryIt: [
+      "Open Questionnaires, add 2 questions, pick this channel and tap Post it.",
+      "Tap ✍️ Answer, fill it in, and see the answers embed update with your @name.",
+      "Tap 🙈 Hide answers on the dashboard, then 🔒 Lock answers and try to change yours.",
+    ],
+    needs: "A second account, to see two people answer.",
+  },
   "/info-board": {
     prepared: "Nothing is posted ahead of time. Boards you post from the dashboard show up here.",
     tryIt: [

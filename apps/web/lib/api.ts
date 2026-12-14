@@ -2352,6 +2352,27 @@ export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "
 export interface TimersView {
   timers: TimerRow[];
 }
+// Posts & Stats › Questionnaires.
+export interface QnAnswer {
+  id: string;
+  userId: string;
+  name: string;
+  texts: string[];
+  edited: boolean;
+  at: string;
+}
+export type QnRow = import("@spartacus/shared").QnInput & {
+  id: string;
+  open: boolean;
+  messageId: string | null;
+  createdAt: string;
+  answers: QnAnswer[];
+};
+export interface QnView {
+  questionnaires: QnRow[];
+  warning?: string;
+  id?: string;
+}
 export type InfoPostRow = import("@spartacus/shared").InfoPostInput & {
   id: string;
   messageId: string | null;
@@ -2554,6 +2575,12 @@ export const api = {
   createRaidAlertPanel: (guildId: string, name: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels`, { method: "POST", body: JSON.stringify({ name }) }),
   deleteRaidAlertPanel: (guildId: string, panel: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels/${encodeURIComponent(panel)}`, { method: "DELETE" }),
   getTimers: (guildId: string) => request<TimersView>(`/guilds/${guildId}/timers`),
+  getQuestionnaires: (guildId: string) => request<QnView>(`/guilds/${guildId}/questionnaires`),
+  postQuestionnaire: (guildId: string, q: import("@spartacus/shared").QnInput) => request<QnView>(`/guilds/${guildId}/questionnaires`, { method: "POST", body: JSON.stringify(q) }),
+  changeQuestionnaire: (guildId: string, id: string, p: { show?: "everyone" | "hidden"; locked?: boolean; open?: boolean; live?: boolean }) =>
+    request<QnView>(`/guilds/${guildId}/questionnaires/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
+  removeQuestionnaireAnswer: (guildId: string, id: string, answerId: string) => request<QnView>(`/guilds/${guildId}/questionnaires/${id}/answers/${answerId}`, { method: "DELETE" }),
+  deleteQuestionnaire: (guildId: string, id: string) => request<QnView>(`/guilds/${guildId}/questionnaires/${id}`, { method: "DELETE" }),
   postTimer: (guildId: string, t: import("@spartacus/shared").TimerInput) => request<TimersView>(`/guilds/${guildId}/timers`, { method: "POST", body: JSON.stringify(t) }),
   extendTimer: (guildId: string, id: string, minutes: number) => request<TimersView>(`/guilds/${guildId}/timers/${id}/extend`, { method: "POST", body: JSON.stringify({ minutes }) }),
   stopTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}/stop`, { method: "POST", body: "{}" }),

@@ -3988,6 +3988,53 @@ model TimerPost {
   @@index([guildId, createdAt])
 }
 
+// Posts & Stats › Questionnaires: up to 5 questions with an Answer button.
+// Answers collect in one embed the bot keeps editing: shown to everyone under
+// the post (show = "everyone") and/or a staff copy with names.
+model Questionnaire {
+  id              String   @id @default(cuid())
+  guildId         String
+  title           String
+  intro           String   @default("")
+  questions       Json     @default("[]") // [{ q, long }]
+  button          String   @default("Answer")
+  color           String   @default("#4a95ff")
+  channelId       String
+  messageId       String? // the questionnaire post
+  publicMessageId String? // the answers embed under it (show = everyone)
+  staffChannelId  String?
+  staffMessageId  String? // the staff copy
+  show            String   @default("everyone") // everyone | hidden
+  oneEach         Boolean  @default(true)
+  locked          Boolean  @default(false) // answers can't be changed
+  names           Boolean  @default(true) // names on the public embed
+  showCount       Boolean  @default(true)
+  dmCopy          Boolean  @default(false)
+  live            Boolean  @default(true) // embeds update with every answer (off = only when staff press Update now)
+  open            Boolean  @default(true) // taking answers
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  answers QuestionnaireAnswer[]
+
+  @@index([guildId, createdAt])
+}
+
+model QuestionnaireAnswer {
+  id              String        @id @default(cuid())
+  questionnaireId String
+  questionnaire   Questionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  userId          String
+  name            String
+  texts           Json          @default("[]") // one per question
+  edited          Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([questionnaireId, createdAt])
+  @@index([questionnaireId, userId])
+}
+
 // Server info posts (Game Intel page): headings and the words under them.
 // Staff with a picked role tap ✏️ Update in Discord to change the words.
 model InfoPost {

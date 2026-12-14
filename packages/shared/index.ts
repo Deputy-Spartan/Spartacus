@@ -40,6 +40,7 @@ export * from "./inviteTracker";
 export * from "./rsvpOptions";
 export * from "./raidAlerts";
 export * from "./timers";
+export * from "./questionnaires";
 export * from "./channelLockText";
 export * from "./channelLockImage";
 export * from "./serverTools";

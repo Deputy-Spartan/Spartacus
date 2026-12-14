@@ -162,6 +162,12 @@ async function route(interaction: Interaction) {
     await handleInfoPost(interaction);
     return;
   }
+  // Questionnaires: the Answer button and its pop-up.
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("qn:")) {
+    const { handleQuestionnaire } = await import("../modules/utility/questionnaires");
+    await handleQuestionnaire(interaction);
+    return;
+  }
   if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("tmr:")) {
     const { handleTimerButton } = await import("../modules/utility/timerPosts");
     await handleTimerButton(interaction);

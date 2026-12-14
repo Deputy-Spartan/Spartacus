@@ -64,7 +64,8 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
   };
 
   const src = `/overlays/cycle.html?${new URLSearchParams({ preview: "1", g: guildId, api: API_URL })}`;
-  const { list: _l, ...defaults } = CYCLE_DEFAULTS;
+  // Where you dragged it isn't a setting to put back here (its own button does that).
+  const { list: _l, ox: _x, oy: _y, ...defaults } = CYCLE_DEFAULTS;
   const changed = (Object.keys(defaults) as Array<keyof typeof defaults>).some((k) => cycle[k] !== defaults[k]);
 
   return (
@@ -80,7 +81,7 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
         </div>
       </div>
 
-      <EditorSplit preview={<PreviewPane src={src} w={OBS_W} h={OBS_H} frameRef={frame} status={status} note="Live: what's in the cycle right now. The checkered part is see-through on stream." />}>
+      <EditorSplit preview={<PreviewPane src={src} w={OBS_W} h={OBS_H} frameRef={frame} status={status} move={{ x: cycle.ox, y: cycle.oy, onMove: (ox, oy) => update({ ox, oy }) }} note="Live: what's in the cycle right now. The checkered part is see-through on stream." />}>
         <NeonCard>
           <p className="font-medium">🧩 Your overlays</p>
           <p className={`${hint} mb-2`}>

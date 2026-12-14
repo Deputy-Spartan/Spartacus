@@ -40,9 +40,17 @@ const VALUES = {
   money: ["amount"], kd: ["kills", "deaths", "streak"], game: ["game"], message: ["idx", "need", "say", "seq", "cycle", "cycleAt"], winloss: ["wins", "losses", "streak"], timer: ["timer"],
   goal: ["cur", "target"], challenge: ["count"], discord: ["members", "online"], ticker: ["type", "name", "recent"],
 };
+// ox, oy: where it was dragged on the dashboard, in % of the canvas. The
+// dashboard preview moves it itself while you drag.
+function moveTo(s) {
+  if (q.get("preview") === "1") return;
+  const x = Number(s.ox) || 0, y = Number(s.oy) || 0;
+  document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
+}
 function split(r) {
   // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
   document.getElementById("root").style.opacity = r.hidden ? "0" : "1";
+  moveTo(r);
   const look = { ...r, kind };
   delete look.hidden;
   const values = {};

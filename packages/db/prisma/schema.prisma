@@ -3839,6 +3839,7 @@ model SocialsOverlay {
   size      Int      @default(100) // percent
   hold      Int      @default(0) // seconds it stays up (sticker: 0 = until hidden)
   every     Int      @default(0) // minutes before it plays again (0 = once)
+  move      Json     @default("{}") // dragged on the preview, % of the canvas: { x, y } wide, { tx, ty } tall
   updatedAt DateTime @updatedAt
 
   // The socials post in Discord (Streaming › Socials › Discord post). Each

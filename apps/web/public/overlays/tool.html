@@ -60,6 +60,10 @@ addEventListener("message", (e) => {
       if (!r) return;
       // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
       root.style.opacity = r.hidden ? "0" : "1";
+      // ox, oy: where it was dragged on the dashboard, in % of the canvas
+      // (the dashboard preview moves it itself while you drag).
+      const x = Number(r.settings && r.settings.ox) || 0, y = Number(r.settings && r.settings.oy) || 0;
+      if (q.get("preview") !== "1") document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
       fx.set(r.settings, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
     }).catch(() => null);
     await load();

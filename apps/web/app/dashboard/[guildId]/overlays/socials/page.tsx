@@ -7,7 +7,7 @@ import { SaveStatus } from "../../../../../components/ui/SaveStatus";
 import { ChannelSelect } from "../../../../../components/ui/ChannelSelect";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream } from "../../../../../components/streaming/ShowOnStream";
-import { EditorSplit } from "../../../../../components/streaming/CounterParts";
+import { EditorSplit, MoveBar, MoveLayer, type Move } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api, type SocialsOverlaySettings, type SocialsPlatformId } from "../../../../../lib/api";
 import { ToggleSwitch } from "../../../../../components/ui/ToggleSwitch";
@@ -68,6 +68,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
   const [tall, setTall] = useState(false);
   const [playKey, setPlayKey] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement | null>(null);
   const [scale, setScale] = useState(0.4);
   const [posting, setPosting] = useState<"" | "post" | "remove">("");
   const [postMsg, setPostMsg] = useState<{ ok: boolean; text: string; url?: string } | null>(null);
@@ -145,6 +146,11 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
       </NeonCard>
     );
   };
+  // Dragged on the preview: the wide and tall links each keep their own spot.
+  const mv = s.move ?? { x: 0, y: 0, tx: 0, ty: 0 };
+  const spot: Move = tall
+    ? { x: mv.tx, y: mv.ty, onMove: (tx, ty) => update({ move: { ...mv, tx, ty } }) }
+    : { x: mv.x, y: mv.y, onMove: (x, y) => update({ move: { ...mv, x, y } }) };
   const onStream = s.platforms.filter((p) => p.on && p.name.trim());
   const inPost = s.platforms.filter((p) => p.post && p.name.trim());
   const title = s.postTitle?.trim() || SOCIALS_POST_DEFAULTS.title;
@@ -303,13 +309,16 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
               </div>
               <div ref={box} className={`relative overflow-hidden rounded-lg border border-white/10 bg-black ${tall ? "w-full max-w-[150px] sm:max-w-[220px] lg:max-w-[280px] mx-auto aspect-[9/16]" : "w-full aspect-video"}`}>
                 <iframe
+                  ref={frame}
                   key={`${playKey}:${src}`}
                   src={src || undefined}
                   title="Socials overlay preview"
                   className="absolute left-0 top-0 border-0 pointer-events-none"
                   style={{ width: tall ? 1080 : 1920, height: tall ? 1920 : 1080, transform: `scale(${scale})`, transformOrigin: "0 0" }}
                 />
+                <MoveLayer key={tall ? "tall" : "wide"} frameRef={frame} w={tall ? 1080 : 1920} h={tall ? 1920 : 1080} move={spot} />
               </div>
+              <MoveBar frameRef={frame} w={tall ? 1080 : 1920} h={tall ? 1920 : 1080} move={spot} />
               {tall && <p className={`${hint} mt-2 text-center`}>Names stack one per line, up near the top so TikTok&apos;s comments don&apos;t cover them.</p>}
               {onStream.length === 0 && <p className="text-xs text-amber-200 mt-2">Tick Stream on a platform in Your names and type its name to see it.</p>}
             </NeonCard>

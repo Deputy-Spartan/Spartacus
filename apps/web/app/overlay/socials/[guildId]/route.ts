@@ -14,6 +14,7 @@ type Settings = {
   size: number;
   hold: number;
   every: number;
+  move?: { x: number; y: number; tx: number; ty: number };
   updatedAt: string | null;
 };
 
@@ -33,6 +34,13 @@ export async function GET(req: Request, { params }: { params: { guildId: string 
       q.set("size", String(s.size));
       q.set("hold", String(s.hold));
       q.set("every", String(s.every));
+      // Where you dragged it on the dashboard (the wide and tall links each have their own).
+      const vert = q.get("vert") === "1";
+      const ox = Number(vert ? s.move?.tx : s.move?.x) || 0, oy = Number(vert ? s.move?.ty : s.move?.y) || 0;
+      if (ox || oy) {
+        q.set("ox", String(ox));
+        q.set("oy", String(oy));
+      }
       if (s.updatedAt) q.set("v", s.updatedAt);
     }
   } catch {

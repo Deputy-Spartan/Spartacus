@@ -2013,6 +2013,8 @@ export interface SocialsOverlaySettings {
   size: number;
   hold: number;
   every: number;
+  // Dragged on the preview, % of the canvas: x, y for wide, tx, ty for tall.
+  move?: { x: number; y: number; tx: number; ty: number };
   postChannelId: string | null;
   postStyle: "embed" | "plain";
   postTitle: string | null;

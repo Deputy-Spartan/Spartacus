@@ -151,6 +151,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
             onLoad={send}
             status={autoSave}
             interactive={kind === "afk"}
+            move={{ x: Number(settings.ox) || 0, y: Number(settings.oy) || 0, onMove: (ox, oy) => update({ ox, oy }) }}
             note={kind === "afk" ? "Drag the popup to move it. The checkered part is see-through on stream." : "The checkered part is see-through on stream. Buttons play here too."}
             canvas={
               <CanvasPicker
@@ -297,6 +298,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                 ...info.settings,
                 canvasW: W,
                 canvasH: H,
+                ox: settings.ox,
+                oy: settings.oy,
                 // Your words, slices and AFK commands stay; only the look goes back.
                 ...Object.fromEntries(
                   [...info.words.map(([k]) => k), "list", "followUserId", "extra", "hubMedia", "hubText", "chatMsg", "resTop", ...Object.keys(settings).filter((k) => /^s\d+$/.test(k))]

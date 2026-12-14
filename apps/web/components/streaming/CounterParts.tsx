@@ -225,6 +225,201 @@ export function EditorSplit({ preview, children }: { preview: ReactNode; childre
   );
 }
 
+// ---- Moving an overlay by dragging it on the preview ----
+// x, y: how far it's moved from its own spot, in % of the canvas width and
+// height. The overlay page moves its whole body by that much (translate in
+// vw / vh), so it works the same for every overlay and any canvas size.
+
+export type Move = { x: number; y: number; onMove: (x: number, y: number) => void };
+type Box = { l: number; t: number; r: number; b: number };
+
+const clampMove = (v: number) => Math.round(Math.max(-100, Math.min(100, v)) * 10) / 10;
+
+// Move the overlay inside the preview frame (same site, so it can be reached).
+function shiftFrame(frame: HTMLIFrameElement | null, x: number, y: number) {
+  const body = frame?.contentDocument?.body;
+  if (body) body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
+}
+
+// Where the overlay's visible parts are, in canvas pixels (as it sits now).
+// Full-screen wrappers are skipped so only the real thing counts.
+function measure(frame: HTMLIFrameElement | null): Box | null {
+  const doc = frame?.contentDocument, win = frame?.contentWindow;
+  if (!doc?.body || !win) return null;
+  const W = win.innerWidth, H = win.innerHeight;
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const el of Array.from(doc.body.querySelectorAll("*"))) {
+    if (/^(SCRIPT|STYLE|LINK)$/.test(el.tagName)) continue;
+    const rc = el.getBoundingClientRect();
+    if (rc.width < 2 || rc.height < 2) continue;
+    if (rc.width >= W * 0.95 && rc.height >= H * 0.95) continue;
+    const cs = win.getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+    l = Math.min(l, rc.left);
+    t = Math.min(t, rc.top);
+    r = Math.max(r, rc.right);
+    b = Math.max(b, rc.bottom);
+  }
+  return Number.isFinite(l) ? { l, t, r, b } : null;
+}
+
+// The see-through layer over the preview: drag to move, click to put it there.
+// It snaps to the middle (a line shows) when you get close.
+export function MoveLayer({ frameRef, w, h, move }: { frameRef: React.MutableRefObject<HTMLIFrameElement | null>; w: number; h: number; move: Move }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const [live, setLive] = useState<{ x: number; y: number } | null>(null); // while dragging
+  const [box, setBox] = useState<Box | null>(null); // outline, at x, y below
+  const [at, setAt] = useState<{ x: number; y: number }>({ x: move.x, y: move.y }); // where box was measured
+  const [snap, setSnap] = useState({ v: false, h: false });
+  const start = useRef<{ px: number; py: number; x: number; y: number; box: Box | null; moved: boolean } | null>(null);
+  const cur = live ?? { x: move.x, y: move.y };
+  const pos = useRef(cur);
+  pos.current = cur;
+
+  // Keep the frame where it should be: now, after it reloads, and every so often.
+  useEffect(() => shiftFrame(frameRef.current, cur.x, cur.y), [frameRef, cur.x, cur.y]);
+  useEffect(() => {
+    const parent = layer.current?.parentElement;
+    const again = () => shiftFrame(frameRef.current, pos.current.x, pos.current.y);
+    parent?.addEventListener("load", again, true);
+    const t = setInterval(again, 1000);
+    return () => {
+      parent?.removeEventListener("load", again, true);
+      clearInterval(t);
+    };
+  }, [frameRef]);
+
+  const scale = () => (layer.current?.clientWidth || w) / w;
+  const look = () => {
+    const b = measure(frameRef.current);
+    setBox(b);
+    setAt({ ...pos.current });
+    return b;
+  };
+
+  function down(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    layer.current?.setPointerCapture(e.pointerId);
+    layer.current?.focus();
+    start.current = { px: e.clientX, py: e.clientY, x: cur.x, y: cur.y, box: look(), moved: false };
+  }
+  function drag(e: React.PointerEvent) {
+    const s = start.current;
+    if (!s) return;
+    const k = scale();
+    const dx = (e.clientX - s.px) / k, dy = (e.clientY - s.py) / k; // canvas pixels
+    if (!s.moved && Math.hypot(e.clientX - s.px, e.clientY - s.py) < 4) return;
+    s.moved = true;
+    let x = s.x + (dx / w) * 100, y = s.y + (dy / h) * 100;
+    // Snap to the middle when it's within about 10 screen pixels.
+    const near = 10 / k;
+    let v = false, hz = false;
+    if (s.box) {
+      const cx = (s.box.l + s.box.r) / 2 + dx, cy = (s.box.t + s.box.b) / 2 + dy;
+      if (Math.abs(cx - w / 2) < near) {
+        x += ((w / 2 - cx) / w) * 100;
+        v = true;
+      }
+      if (Math.abs(cy - h / 2) < near) {
+        y += ((h / 2 - cy) / h) * 100;
+        hz = true;
+      }
+    }
+    setSnap({ v, h: hz });
+    setLive({ x: clampMove(x), y: clampMove(y) });
+  }
+  function up(e: React.PointerEvent) {
+    const s = start.current;
+    start.current = null;
+    setSnap({ v: false, h: false });
+    if (!s) return;
+    if (s.moved && live) {
+      move.onMove(live.x, live.y);
+    } else if (s.box) {
+      // A click: put the middle of it where you clicked.
+      const rc = layer.current!.getBoundingClientRect(), k = scale();
+      const px = (e.clientX - rc.left) / k, py = (e.clientY - rc.top) / k;
+      move.onMove(clampMove(s.x + ((px - (s.box.l + s.box.r) / 2) / w) * 100), clampMove(s.y + ((py - (s.box.t + s.box.b) / 2) / h) * 100));
+    }
+    setLive(null);
+    setTimeout(look, 60);
+  }
+  function key(e: React.KeyboardEvent) {
+    const step = e.shiftKey ? 2 : 0.5;
+    const d = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
+    if (!d) return;
+    e.preventDefault();
+    move.onMove(clampMove(move.x + d[0]), clampMove(move.y + d[1]));
+    setTimeout(look, 60);
+  }
+
+  // The outline follows the drag without measuring again.
+  const k = layer.current ? scale() : 0;
+  const ox = ((cur.x - at.x) / 100) * w, oy = ((cur.y - at.y) / 100) * h;
+  return (
+    <div
+      ref={layer}
+      tabIndex={0}
+      role="application"
+      aria-label="Overlay position. Drag it, click where you want it, or use the arrow keys."
+      className="group absolute inset-0 z-[2] cursor-move touch-none outline-none focus-visible:ring-2 focus-visible:ring-neon-blue/70 rounded-lg"
+      onPointerDown={down}
+      onPointerMove={drag}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onPointerEnter={() => look()}
+      onKeyDown={key}
+    >
+      {box && k > 0 && (
+        <div
+          className={`absolute pointer-events-none rounded border-2 border-dashed border-neon-blue/80 transition-opacity ${live ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
+          style={{ left: (box.l + ox) * k - 3, top: (box.t + oy) * k - 3, width: (box.r - box.l) * k + 6, height: (box.b - box.t) * k + 6 }}
+        />
+      )}
+      {snap.v && <div className="absolute pointer-events-none top-0 bottom-0 left-1/2 w-px bg-fuchsia-400" />}
+      {snap.h && <div className="absolute pointer-events-none left-0 right-0 top-1/2 h-px bg-fuchsia-400" />}
+    </div>
+  );
+}
+
+// Under the preview: center it either way, or put it back.
+export function MoveBar({ frameRef, w, h, move }: { frameRef: React.MutableRefObject<HTMLIFrameElement | null>; w: number; h: number; move: Move }) {
+  const [msg, setMsg] = useState("");
+  const center = (sideways: boolean, upDown: boolean) => {
+    const b = measure(frameRef.current);
+    if (!b) {
+      setMsg("Nothing showing yet to center. Press Try it or Play again first.");
+      return;
+    }
+    setMsg("");
+    const x = sideways ? clampMove(move.x + ((w / 2 - (b.l + b.r) / 2) / w) * 100) : move.x;
+    const y = upDown ? clampMove(move.y + ((h / 2 - (b.t + b.b) / 2) / h) * 100) : move.y;
+    move.onMove(x, y);
+  };
+  const small = "text-xs px-2.5 py-1.5 rounded-lg border border-white/10 text-slate-300 hover:text-white hover:border-white/30 transition-colors disabled:opacity-40";
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-slate-400 mr-1">✋ Drag it, or click where you want it.</span>
+        <button type="button" className={small} onClick={() => center(true, false)}>
+          ↔ Center
+        </button>
+        <button type="button" className={small} onClick={() => center(false, true)}>
+          ↕ Center
+        </button>
+        <button type="button" className={small} onClick={() => center(true, true)}>
+          ✛ Dead center
+        </button>
+        <button type="button" className={small} disabled={!move.x && !move.y} onClick={() => move.onMove(0, 0)}>
+          ⟲ Back to its spot
+        </button>
+      </div>
+      {msg && <p className="text-xs text-amber-200 mt-1">{msg}</p>}
+    </div>
+  );
+}
+
 // The preview card: the real overlay page in a frame, scaled to fit.
 export function PreviewPane({
   src,
@@ -237,8 +432,10 @@ export function PreviewPane({
   children,
   canvas,
   interactive = false,
+  move,
 }: {
   interactive?: boolean;
+  move?: Move;
   src: string;
   w: number;
   h: number;
@@ -279,7 +476,9 @@ export function PreviewPane({
           className={`absolute left-0 top-0 border-0 ${interactive ? "" : "pointer-events-none"}`}
           style={{ width: w, height: h, transform: `scale(${scale})`, transformOrigin: "0 0" }}
         />
+        {move && !interactive && <MoveLayer frameRef={frameRef} w={w} h={h} move={move} />}
       </div>
+      {move && !interactive && <MoveBar frameRef={frameRef} w={w} h={h} move={move} />}
       {children}
       {canvas}
     </NeonCard>
@@ -335,11 +534,12 @@ export function CounterPreview({
   before,
   after,
   onCanvas,
+  onMove,
   children,
 }: {
   kind: string;
   start: Record<string, string>;
-  settings: object & { canvasW?: number; canvasH?: number };
+  settings: object & { canvasW?: number; canvasH?: number; ox?: number; oy?: number };
   values: object;
   status: AutoSaveStatus;
   frameRef: React.MutableRefObject<HTMLIFrameElement | null>;
@@ -347,6 +547,7 @@ export function CounterPreview({
   before?: ReactNode;
   after?: ReactNode;
   onCanvas?: (w: number, h: number) => void;
+  onMove?: (ox: number, oy: number) => void;
   children?: ReactNode;
 }) {
   const [src] = useState(() => `/overlays/counter.html?${new URLSearchParams({ kind, preview: "1", ...start })}`);
@@ -365,6 +566,7 @@ export function CounterPreview({
           frameRef={frameRef}
           onLoad={send}
           status={status}
+          move={onMove && { x: settings.ox ?? 0, y: settings.oy ?? 0, onMove }}
           canvas={onCanvas && <CanvasPicker w={w} h={h} sizes={CANVAS_SIZES} onPick={onCanvas} note="Use the same Width and Height in OBS. Smaller than 1400 × 500 shrinks it to fit. Bigger gives the animations more room." />}
         >
           {tryBar}

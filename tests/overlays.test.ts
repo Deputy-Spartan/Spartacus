@@ -1,7 +1,7 @@
 // Streaming › Overlays rules that don't need Discord or the database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyOverlayAction, cleanOverlay, cleanToolSettings, messageStep, messageText, type OverlayState } from "../packages/shared";
+import { applyOverlayAction, cleanCycle, cleanMoney, cleanOverlay, cleanToolSettings, messageStep, messageText, type OverlayState } from "../packages/shared";
 
 const msg = (patch: Record<string, unknown> = {}) => cleanOverlay("message", { msgs: ["NEED {n} TO JOIN", "DROP A FOLLOW", "TYPE !discord TO JOIN"], ...patch });
 const act = (st: OverlayState, a: Record<string, unknown>, now = 1_000_000) => {
@@ -62,6 +62,17 @@ test("canvas size is kept, and kept within limits", () => {
   const tool = cleanToolSettings("chat", { canvasW: 1280, canvasH: 720 });
   assert.deepEqual([tool.canvasW, tool.canvasH], [1280, 720]);
   assert.deepEqual([cleanToolSettings("chat", {}).canvasW, cleanToolSettings("chat", {}).canvasH], [1920, 1080]);
+});
+
+test("dragged position is kept, rounded and kept on the canvas", () => {
+  assert.deepEqual([cleanOverlay("game", {}).ox, cleanOverlay("game", {}).oy], [0, 0]);
+  const moved = cleanOverlay("timer", { ox: 12.345, oy: -40.06 });
+  assert.deepEqual([moved.ox, moved.oy], [12.3, -40.1]);
+  const far = cleanToolSettings("chat", { ox: 500, oy: "nope" });
+  assert.deepEqual([far.ox, far.oy], [100, 0]);
+  const c = cleanCycle({ ox: -7.5, oy: -300 });
+  assert.deepEqual([c.ox, c.oy], [-7.5, -100]);
+  assert.equal(cleanMoney({ ox: 3 }).ox, 3);
 });
 
 // ---- Overlay cycle ----

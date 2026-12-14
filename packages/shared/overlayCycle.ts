@@ -3,6 +3,7 @@
 // or Cycle (shown by the cycle source, so its own source hides). One
 // StreamDeckState row holds which ones cycle, in order, and how.
 import { OVERLAYS, OVERLAY_KINDS } from "./overlays";
+import { cleanOffset } from "./counters";
 
 export const OVERLAY_CYCLE_KEY = "overlay-cycle";
 
@@ -37,9 +38,11 @@ export interface OverlayCycle {
   bar: boolean; // a bar that fills until the next one
   shuffle: boolean; // random order each time round
   jump: boolean; // show an overlay right away when its number changes
+  ox: number; // dragged on the preview, in % of the canvas
+  oy: number;
 }
 
-export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true };
+export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true, ox: 0, oy: 0 };
 
 export function cleanCycle(raw: unknown): OverlayCycle {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -55,6 +58,8 @@ export function cleanCycle(raw: unknown): OverlayCycle {
     bar: b("bar"),
     shuffle: b("shuffle"),
     jump: b("jump"),
+    ox: cleanOffset(r.ox),
+    oy: cleanOffset(r.oy),
   };
 }
 

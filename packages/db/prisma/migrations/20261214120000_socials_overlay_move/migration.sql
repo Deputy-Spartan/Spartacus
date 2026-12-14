@@ -1,0 +1,1 @@
+ALTER TABLE "SocialsOverlay" ADD COLUMN "move" JSONB NOT NULL DEFAULT '{}';

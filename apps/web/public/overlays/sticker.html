@@ -71,6 +71,8 @@ const size = Math.min(200, Math.max(30, Number(q.get("size")) || 100)) / 100;
 if (q.get("preview") === "1") document.body.classList.add("preview");
 const vert = q.get("vert") === "1";
 if (vert) document.body.classList.add("vert");
+// ox, oy: where it was dragged on the dashboard, in % of the canvas.
+if (Number(q.get("ox")) || Number(q.get("oy"))) document.body.style.transform = `translate(${Number(q.get("ox")) || 0}vw, ${Number(q.get("oy")) || 0}vh)`;
 
 const row = document.getElementById("row");
 row.className = `row ${pos}`;

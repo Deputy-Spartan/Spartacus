@@ -127,7 +127,15 @@ export interface CounterLook {
   layout: string;
   canvasW?: number; // the OBS browser source size (preview and OBS link)
   canvasH?: number;
+  ox?: number; // dragged on the preview: how far it moved, in % of the canvas width
+  oy?: number; // ...and height (0, 0 = where it sits by itself)
 }
+
+// How far an overlay was dragged from its own spot, in % of the canvas.
+export const cleanOffset = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(Math.max(-100, Math.min(100, n)) * 10) / 10 : 0;
+};
 
 // Canvas sizes for the OBS browser source: [width, height, name].
 export const CANVAS_SIZES = [
@@ -170,5 +178,7 @@ export function cleanCounterLook(
     volume: oneOf(r.volume, COUNTER_VOLUMES, d.volume),
     layout: oneOf(r.layout, lists.layouts, d.layout),
     ...cleanCanvas(r.canvasW, r.canvasH, d.canvasW ?? 1400, d.canvasH ?? 500),
+    ox: cleanOffset(r.ox),
+    oy: cleanOffset(r.oy),
   };
 }

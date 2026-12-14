@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
-import { SOCIAL_PLATFORM_IDS } from "@spartacus/shared";
+import { SOCIAL_PLATFORM_IDS, cleanOffset } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
@@ -50,6 +50,12 @@ function cleanPlatforms(input: unknown): Platform[] {
   return out;
 }
 
+// Dragged on the preview: wide (x, y) and tall (tx, ty), in % of the canvas.
+function cleanMove(v: unknown) {
+  const m = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return { x: cleanOffset(m.x), y: cleanOffset(m.y), tx: cleanOffset(m.tx), ty: cleanOffset(m.ty) };
+}
+
 async function load(guildId: string) {
   const row = await prisma.socialsOverlay.findUnique({ where: { guildId } });
   return {
@@ -59,6 +65,7 @@ async function load(guildId: string) {
     size: row?.size ?? 100,
     hold: row?.hold ?? 0,
     every: row?.every ?? 0,
+    move: cleanMove(row?.move),
     postChannelId: row?.postChannelId ?? null,
     postStyle: row?.postStyle ?? "embed",
     postTitle: row?.postTitle ?? null,
@@ -82,6 +89,7 @@ router.put("/guilds/:guildId/socials-overlay", requireAuth, requireGuildPermissi
     size: clampInt(b.size, 30, 200, 100),
     hold: clampInt(b.hold, 0, 600, 0),
     every: clampInt(b.every, 0, 120, 0),
+    move: cleanMove(b.move),
     postChannelId: typeof b.postChannelId === "string" && /^\d{5,25}$/.test(b.postChannelId) ? b.postChannelId : null,
     postStyle: POST_STYLES.includes(String(b.postStyle)) ? String(b.postStyle) : "embed",
     postTitle: text(b.postTitle, 256),
@@ -125,6 +133,7 @@ router.get("/public/socials-overlay/:guildId", async (req, res) => {
     size: s.size,
     hold: s.hold,
     every: s.every,
+    move: s.move,
     updatedAt: s.updatedAt,
     hidden: await isHidden(req.params.guildId, "socials"),
   });

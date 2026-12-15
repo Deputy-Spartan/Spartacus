@@ -42,9 +42,11 @@ function Tile({ id, size = 36, radius = 10 }: { id: SocialsPlatformId; size?: nu
 
 // The overlay page with these settings, for the preview (before saving).
 // tall = the 1080x1920 (TikTok) version, with the names stacked.
+// Its size on the Tall link: its own, or the same as Wide until you set one.
+const tallSize = (s: SocialsOverlaySettings) => s.move?.zt || s.size;
 function previewUrl(s: SocialsOverlaySettings, tall: boolean) {
   const shown = s.platforms.filter((p) => p.on && p.name.trim());
-  const q = new URLSearchParams({ preview: "1", show: shown.map((p) => p.id).join(","), pos: s.pos, size: String(s.size), hold: String(s.hold), every: "0" });
+  const q = new URLSearchParams({ preview: "1", show: shown.map((p) => p.id).join(","), pos: s.pos, size: String(tall ? tallSize(s) : s.size), hold: String(s.hold), every: "0" });
   if (tall) q.set("vert", "1");
   for (const p of shown) q.set(p.id, p.name.trim());
   return `/overlays/${s.style === "gold" ? "gold" : "sticker"}.html?${q}`;
@@ -148,9 +150,10 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
   };
   // Dragged on the preview: the wide and tall links each keep their own spot.
   const mv = s.move ?? { x: 0, y: 0, tx: 0, ty: 0 };
+  // The size is drawn by the overlay itself (it grows from its own corner), so no z here.
   const spot: Move = tall
-    ? { x: mv.tx, y: mv.ty, onMove: (tx, ty) => update({ move: { ...mv, tx, ty } }) }
-    : { x: mv.x, y: mv.y, onMove: (x, y) => update({ move: { ...mv, x, y } }) };
+    ? { x: mv.tx, y: mv.ty, onMove: (tx, ty) => update({ move: { ...mv, tx, ty } }), size: { value: tallSize(s), min: 30, max: 200, onSize: (zt) => update({ move: { ...mv, zt } }) } }
+    : { x: mv.x, y: mv.y, onMove: (x, y) => update({ move: { ...mv, x, y } }), size: { value: s.size, min: 30, max: 200, onSize: (size) => update({ size }) } };
   const onStream = s.platforms.filter((p) => p.on && p.name.trim());
   const inPost = s.platforms.filter((p) => p.post && p.name.trim());
   const title = s.postTitle?.trim() || SOCIALS_POST_DEFAULTS.title;
@@ -357,10 +360,10 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                     <option value="right">Bottom right</option>
                   </select>
                 </label>
-                <label className="block">
-                  <span className="text-sm">Size: {s.size}%</span>
-                  <input type="range" className="w-full mt-3" min={30} max={200} step={5} value={s.size} onChange={(e) => update({ size: Number(e.target.value) })} />
-                </label>
+                <div className="block">
+                  <span className="text-sm">Size</span>
+                  <p className={`${hint} mt-1.5`}>Under the preview: {s.size}% on Wide, {tallSize(s)}% on Tall. Each screen keeps its own.</p>
+                </div>
                 <label className="block">
                   <span className="text-sm">Stays up for (seconds)</span>
                   <input type="number" className={`${field} mt-1`} min={0} max={600} value={s.hold} onChange={(e) => update({ hold: Math.max(0, Number(e.target.value) || 0) })} />

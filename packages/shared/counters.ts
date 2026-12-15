@@ -131,7 +131,17 @@ export interface CounterLook {
   oy?: number; // ...and height (0, 0 = where it sits by itself)
   tx?: number; // the same for the Tall (1080x1920) link
   ty?: number;
+  zw?: number; // its size on the Wide link, % (100 = normal)
+  zt?: number; // ...and on the Tall link
 }
+
+// The size of an overlay on one screen (Wide or Tall), in %: 100 = normal.
+export const ZOOM_MIN = 30;
+export const ZOOM_MAX = 250;
+export const cleanZoom = (v: unknown) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, n)) : 100;
+};
 
 // The Tall link (?vert=1) of every overlay: a vertical (TikTok) canvas.
 export const TALL_W = 1080;
@@ -188,5 +198,7 @@ export function cleanCounterLook(
     oy: cleanOffset(r.oy),
     tx: cleanOffset(r.tx),
     ty: cleanOffset(r.ty),
+    zw: cleanZoom(r.zw),
+    zt: cleanZoom(r.zt),
   };
 }

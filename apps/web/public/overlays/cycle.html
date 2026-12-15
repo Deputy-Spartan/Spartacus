@@ -119,9 +119,9 @@ function apply(r) {
   if (vert) SpartacusSizeCheck(1080, 1920);
   else SpartacusSizeCheck(1400, 500);
   // ox, oy (tx, ty on Tall): where it was dragged on the dashboard, in % of
-  // the canvas (the dashboard preview moves it itself while you drag).
-  const x = Number(vert ? r.tx : r.ox) || 0, y = Number(vert ? r.ty : r.oy) || 0;
-  if (!preview) document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
+  // the canvas, and zw (zt on Tall) its size there (the dashboard preview
+  // moves it itself while you drag). After this update has drawn it.
+  setTimeout(() => SpartacusPlace(vert ? r.tx : r.ox, vert ? r.ty : r.oy, vert ? r.zt : r.zw), 0);
   cfg = r;
   all.className = `fx-${r.fx}`;
   const items = (r.items || []).filter((it) => !it.state.hidden && VALUES[it.kind]);

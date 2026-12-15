@@ -66,11 +66,11 @@ addEventListener("message", (e) => {
       // ox, oy: where it was dragged on the dashboard, in % of the canvas
       // (the dashboard preview moves it itself while you drag).
       const st = r.settings || {};
-      const x = Number(vert ? st.tx : st.ox) || 0, y = Number(vert ? st.ty : st.oy) || 0;
       if (vert) SpartacusSizeCheck(1080, 1920);
       else SpartacusSizeCheck(Number(st.canvasW) || 1920, Number(st.canvasH) || 1080);
-      if (q.get("preview") !== "1") document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
       fx.set(r.settings, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
+      // zw (zt on Tall): its size on that screen.
+      SpartacusPlace(vert ? st.tx : st.ox, vert ? st.ty : st.oy, vert ? st.zt : st.zw);
     }).catch(() => null);
     await load();
     setInterval(load, 1000);

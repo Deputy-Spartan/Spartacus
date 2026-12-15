@@ -16,6 +16,8 @@ import {
   COUNTER_VOLUMES,
   TALL_H,
   TALL_W,
+  ZOOM_MAX,
+  ZOOM_MIN,
   type AnimChoice,
   type CounterLook,
 } from "@spartacus/shared";
@@ -232,13 +234,25 @@ export function EditorSplit({ preview, children }: { preview: ReactNode; childre
 // height. The overlay page moves its whole body by that much (translate in
 // vw / vh), so it works the same for every overlay and any canvas size.
 
-export type Move = { x: number; y: number; onMove: (x: number, y: number) => void };
+// x, y: how far it was dragged (% of the canvas). z: its size on this screen
+// (%, 100 = normal), grown around its own middle in the overlay page itself.
+// size: the Size control under the preview (some pages keep the size their
+// own way, so it can differ from z).
+export type SizeControl = { value: number; min: number; max: number; onSize: (v: number) => void };
+export type Move = { x: number; y: number; z?: number; onMove: (x: number, y: number) => void; size?: SizeControl };
 type Box = { l: number; t: number; r: number; b: number };
 
 const clampMove = (v: number) => Math.round(Math.max(-100, Math.min(100, v)) * 10) / 10;
 
 // Move the overlay inside the preview frame (same site, so it can be reached).
-function shiftFrame(frame: HTMLIFrameElement | null, x: number, y: number) {
+// The overlay pages place themselves the same way they do in OBS.
+function shiftFrame(frame: HTMLIFrameElement | null, x: number, y: number, z = 100) {
+  const win = frame?.contentWindow as (Window & { SpartacusPlace?: (x: number, y: number, z: number, force: boolean) => void }) | null | undefined;
+  try {
+    if (win?.SpartacusPlace) return win.SpartacusPlace(x, y, z, true);
+  } catch {
+    // not reachable yet
+  }
   const body = frame?.contentDocument?.body;
   if (body) body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
 }
@@ -277,12 +291,15 @@ export function MoveLayer({ frameRef, w, h, move }: { frameRef: React.MutableRef
   const cur = live ?? { x: move.x, y: move.y };
   const pos = useRef(cur);
   pos.current = cur;
+  const z = move.z ?? 100;
+  const zoom = useRef(z);
+  zoom.current = z;
 
   // Keep the frame where it should be: now, after it reloads, and every so often.
-  useEffect(() => shiftFrame(frameRef.current, cur.x, cur.y), [frameRef, cur.x, cur.y]);
+  useEffect(() => shiftFrame(frameRef.current, cur.x, cur.y, z), [frameRef, cur.x, cur.y, z]);
   useEffect(() => {
     const parent = layer.current?.parentElement;
-    const again = () => shiftFrame(frameRef.current, pos.current.x, pos.current.y);
+    const again = () => shiftFrame(frameRef.current, pos.current.x, pos.current.y, zoom.current);
     parent?.addEventListener("load", again, true);
     const t = setInterval(again, 1000);
     return () => {
@@ -418,6 +435,75 @@ export function MoveBar({ frameRef, w, h, move }: { frameRef: React.MutableRefOb
         </button>
       </div>
       {msg && <p className="text-xs text-amber-200 mt-1">{msg}</p>}
+      {move.size && <SizeBar size={move.size} />}
+    </div>
+  );
+}
+
+// Previews you drag inside of (no move layer): still sized like on stream.
+function SizeOnly({ frameRef, move }: { frameRef: React.MutableRefObject<HTMLIFrameElement | null>; move: Move }) {
+  const now = useRef(move);
+  now.current = move;
+  useEffect(() => {
+    const again = () => shiftFrame(frameRef.current, now.current.x, now.current.y, now.current.z);
+    again();
+    const t = setInterval(again, 1000);
+    return () => clearInterval(t);
+  }, [frameRef, move.x, move.y, move.z]);
+  return move.size ? <SizeBar size={move.size} /> : null;
+}
+
+// 📏 Size: ready sizes, a slider, or type your own %.
+const SIZE_PRESETS = [
+  [60, "Small"],
+  [80, "A bit smaller"],
+  [100, "Normal"],
+  [130, "Big"],
+  [170, "Huge"],
+] as const;
+export function SizeBar({ size, label = "📏 Size" }: { size: SizeControl; label?: string }) {
+  const { value, min, max, onSize } = size;
+  const [typed, setTyped] = useState(String(value));
+  useEffect(() => setTyped(String(value)), [value]);
+  const set = (v: number) => {
+    if (!Number.isFinite(v)) return setTyped(String(value));
+    const n = Math.round(Math.max(min, Math.min(max, v)));
+    setTyped(String(n));
+    if (n !== value) onSize(n);
+  };
+  const small = "text-xs px-2.5 py-1.5 rounded-lg border transition-colors";
+  return (
+    <div className="mt-3 rounded-lg border border-white/10 px-2.5 py-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-sm mr-1">{label}</span>
+        {SIZE_PRESETS.filter(([v]) => v >= min && v <= max).map(([v, name]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => set(v)}
+            aria-pressed={value === v}
+            className={`${small} ${value === v ? "border-neon-blue bg-neon-blue/15 text-white" : "border-white/10 text-slate-300 hover:text-white hover:border-white/30"}`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 mt-2">
+        <input type="range" className="flex-1" min={min} max={max} step={1} value={value} aria-label="Size" onChange={(e) => set(Number(e.target.value))} />
+        <input
+          className={`${field} !p-1.5 !w-20 tabular-nums text-right`}
+          value={typed}
+          inputMode="numeric"
+          aria-label="Size in percent"
+          onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+          onBlur={() => set(Number(typed))}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        />
+        <span className="text-slate-400 text-sm">%</span>
+      </div>
+      <p className={`${hint} mt-1`}>
+        Type any size from {min}% to {max}%. It grows and shrinks around its middle, so it stays where you put it.
+      </p>
     </div>
   );
 }
@@ -425,11 +511,14 @@ export function MoveBar({ frameRef, w, h, move }: { frameRef: React.MutableRefOb
 // Every overlay has a Wide link (your normal stream) and a Tall link (?vert=1,
 // a 1080x1920 vertical / TikTok canvas). Each keeps its own spot: ox, oy on
 // Wide and tx, ty on Tall, in % of the canvas.
-export type Spot = { ox?: number; oy?: number; tx?: number; ty?: number };
+// zw and zt are its size on each, in % (100 = normal).
+export type Spot = { ox?: number; oy?: number; tx?: number; ty?: number; zw?: number; zt?: number };
 export function spotFor(s: Spot, tall: boolean, onMove: (patch: Spot) => void): Move {
+  const z = Number(tall ? s.zt : s.zw) || 100;
+  const size: SizeControl = { value: z, min: ZOOM_MIN, max: ZOOM_MAX, onSize: (v) => onMove(tall ? { zt: v } : { zw: v }) };
   return tall
-    ? { x: Number(s.tx) || 0, y: Number(s.ty) || 0, onMove: (tx, ty) => onMove({ tx, ty }) }
-    : { x: Number(s.ox) || 0, y: Number(s.oy) || 0, onMove: (ox, oy) => onMove({ ox, oy }) };
+    ? { x: Number(s.tx) || 0, y: Number(s.ty) || 0, z, size, onMove: (tx, ty) => onMove({ tx, ty }) }
+    : { x: Number(s.ox) || 0, y: Number(s.oy) || 0, z, size, onMove: (ox, oy) => onMove({ ox, oy }) };
 }
 
 // 📺 Wide / 📱 Tall above a preview.
@@ -521,6 +610,7 @@ export function PreviewPane({
         {move && !interactive && <MoveLayer key={tall ? "tall" : "wide"} frameRef={frameRef} w={w} h={h} move={move} />}
       </div>
       {move && !interactive && <MoveBar frameRef={frameRef} w={w} h={h} move={move} />}
+      {move && interactive && <SizeOnly frameRef={frameRef} move={move} />}
       {children}
       {canvas}
     </NeonCard>

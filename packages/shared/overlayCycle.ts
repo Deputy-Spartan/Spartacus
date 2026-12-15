@@ -3,7 +3,7 @@
 // or Cycle (shown by the cycle source, so its own source hides). One
 // StreamDeckState row holds which ones cycle, in order, and how.
 import { OVERLAYS, OVERLAY_KINDS } from "./overlays";
-import { cleanOffset } from "./counters";
+import { cleanOffset, cleanZoom } from "./counters";
 
 export const OVERLAY_CYCLE_KEY = "overlay-cycle";
 
@@ -42,9 +42,11 @@ export interface OverlayCycle {
   oy: number;
   tx: number; // the same on the Tall (1080x1920) link
   ty: number;
+  zw: number; // its size on the Wide link, % (100 = normal)
+  zt: number; // ...and on the Tall link
 }
 
-export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true, ox: 0, oy: 0, tx: 0, ty: 0 };
+export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true, ox: 0, oy: 0, tx: 0, ty: 0, zw: 100, zt: 100 };
 
 export function cleanCycle(raw: unknown): OverlayCycle {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -64,6 +66,8 @@ export function cleanCycle(raw: unknown): OverlayCycle {
     oy: cleanOffset(r.oy),
     tx: cleanOffset(r.tx),
     ty: cleanOffset(r.ty),
+    zw: cleanZoom(r.zw),
+    zt: cleanZoom(r.zt),
   };
 }
 

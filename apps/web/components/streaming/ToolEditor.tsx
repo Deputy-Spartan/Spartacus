@@ -309,6 +309,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                 oy: settings.oy,
                 tx: settings.tx,
                 ty: settings.ty,
+                zw: settings.zw,
+                zt: settings.zt,
                 // Your words, slices and AFK commands stay; only the look goes back.
                 ...Object.fromEntries(
                   [...info.words.map(([k]) => k), "list", "followUserId", "extra", "hubMedia", "hubText", "chatMsg", "resTop", ...Object.keys(settings).filter((k) => /^s\d+$/.test(k))]

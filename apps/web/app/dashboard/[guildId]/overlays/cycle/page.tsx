@@ -65,8 +65,8 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
   };
 
   const src = `/overlays/cycle.html?${new URLSearchParams({ preview: "1", g: guildId, api: API_URL })}`;
-  // Where you dragged it isn't a setting to put back here (its own button does that).
-  const { list: _l, ox: _x, oy: _y, tx: _tx, ty: _ty, ...defaults } = CYCLE_DEFAULTS;
+  // Where you dragged it and its size aren't settings to put back here (their own controls do that).
+  const { list: _l, ox: _x, oy: _y, tx: _tx, ty: _ty, zw: _zw, zt: _zt, ...defaults } = CYCLE_DEFAULTS;
   const changed = (Object.keys(defaults) as Array<keyof typeof defaults>).some((k) => cycle[k] !== defaults[k]);
 
   return (

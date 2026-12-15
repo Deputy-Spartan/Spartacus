@@ -53,7 +53,9 @@ function cleanPlatforms(input: unknown): Platform[] {
 // Dragged on the preview: wide (x, y) and tall (tx, ty), in % of the canvas.
 function cleanMove(v: unknown) {
   const m = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return { x: cleanOffset(m.x), y: cleanOffset(m.y), tx: cleanOffset(m.tx), ty: cleanOffset(m.ty) };
+  // zt: its size on the tall link, 30-200 % (0 = the same as the wide size).
+  const zt = Math.round(Number(m.zt));
+  return { x: cleanOffset(m.x), y: cleanOffset(m.y), tx: cleanOffset(m.tx), ty: cleanOffset(m.ty), zt: Number.isFinite(zt) && zt > 0 ? Math.max(30, Math.min(200, zt)) : 0 };
 }
 
 async function load(guildId: string) {

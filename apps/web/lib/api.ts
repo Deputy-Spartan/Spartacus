@@ -2028,7 +2028,8 @@ export interface SocialsOverlaySettings {
   hold: number;
   every: number;
   // Dragged on the preview, % of the canvas: x, y for wide, tx, ty for tall.
-  move?: { x: number; y: number; tx: number; ty: number };
+  // zt = its size on the tall link (0 = same as size).
+  move?: { x: number; y: number; tx: number; ty: number; zt?: number };
   postChannelId: string | null;
   postStyle: "embed" | "plain";
   postTitle: string | null;

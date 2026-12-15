@@ -75,6 +75,17 @@ test("dragged position is kept, rounded and kept on the canvas", () => {
   assert.equal(cleanMoney({ ox: 3 }).ox, 3);
 });
 
+test("each screen keeps its own size, 30-250 %, 100 when unset", () => {
+  assert.deepEqual([cleanOverlay("game", {}).zw, cleanOverlay("game", {}).zt], [100, 100]);
+  const o = cleanOverlay("message", { zw: 72.4, zt: 999 });
+  assert.deepEqual([o.zw, o.zt], [72, 250]);
+  const t = cleanToolSettings("wheel", { zw: 10, zt: "big" });
+  assert.deepEqual([t.zw, t.zt], [30, 100]);
+  const c = cleanCycle({ zw: 140 });
+  assert.deepEqual([c.zw, c.zt], [140, 100]);
+  assert.equal(cleanMoney({ zt: 55 }).zt, 55);
+});
+
 // ---- Overlay cycle ----
 import { cleanCycle, cycleMode, withMode, CYCLE_DEFAULTS } from "../packages/shared";
 

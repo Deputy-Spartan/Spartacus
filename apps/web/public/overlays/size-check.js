@@ -16,3 +16,46 @@ window.SpartacusSizeCheck = (() => {
     setTimeout(() => el.remove(), 20000);
   };
 })();
+
+// Where the overlay sits: x, y = how far it was dragged on the dashboard (% of
+// the canvas), z = its size on this screen (%, 100 = normal). It grows and
+// shrinks around its own middle, so it stays where you put it. The dashboard
+// preview calls this itself (force) while you drag or change the size.
+window.SpartacusPlace = (() => {
+  const preview = new URLSearchParams(location.search).get("preview") === "1";
+  let origin = null, lastZ = 100;
+  // The middle of the visible parts, where it sits by itself (full-screen wrappers skipped).
+  function middle() {
+    const b = document.body, W = innerWidth, H = innerHeight, br = b.getBoundingClientRect();
+    let l = Infinity, t = Infinity, r = -Infinity, bt = -Infinity;
+    for (const el of b.querySelectorAll("*")) {
+      if (/^(SCRIPT|STYLE|LINK)$/.test(el.tagName)) continue;
+      const rc = el.getBoundingClientRect();
+      if (rc.width < 2 || rc.height < 2) continue;
+      if (rc.width >= W * 0.95 && rc.height >= H * 0.95) continue;
+      if (getComputedStyle(el).visibility === "hidden") continue;
+      l = Math.min(l, rc.left); t = Math.min(t, rc.top); r = Math.max(r, rc.right); bt = Math.max(bt, rc.bottom);
+    }
+    return Number.isFinite(l) ? { x: (l + r) / 2 - br.left, y: (t + bt) / 2 - br.top } : null;
+  }
+  return (x, y, z, force) => {
+    if (preview && !force) return;
+    const b = document.body;
+    x = Number(x) || 0; y = Number(y) || 0;
+    z = Number(z) > 0 ? Number(z) : 100;
+    const move = x || y ? `translate(${x}vw, ${y}vh)` : "";
+    if (z === 100) {
+      b.style.transform = move;
+      lastZ = 100;
+      return;
+    }
+    // Measure again when the size changes or nothing was showing yet.
+    if (!origin || z !== lastZ) {
+      b.style.transform = "";
+      origin = middle() || origin;
+    }
+    lastZ = z;
+    b.style.transformOrigin = origin ? `${origin.x}px ${origin.y}px` : "50% 50%";
+    b.style.transform = `${move} scale(${z / 100})`.trim();
+  };
+})();

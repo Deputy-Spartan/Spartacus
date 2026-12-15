@@ -29,7 +29,9 @@ if (q.get("preview") === "1") document.body.classList.add("preview");
 const fx = CounterFX.mount(document.getElementById("root"));
 // Made for 1400x500. A bigger browser source just gives more room; a smaller
 // one shrinks everything to fit.
-const fitU = () => document.getElementById("root").style.setProperty("--u", `${Math.min(1, innerWidth / 1400, innerHeight / 500)}px`);
+// canvas = the canvas picked on the dashboard for this link (unknown in the preview, which is that size).
+let canvas = [0, 0];
+const fitU = () => document.getElementById("root").style.setProperty("--u", `${SpartacusUnit(1400, 500, canvas[0], canvas[1])}px`);
 fitU();
 addEventListener("resize", fitU);
 const START = { kd: { anim: "bullets", spot: "above", font: "blackops" } };
@@ -52,8 +54,9 @@ function moveTo(s) {
 function split(r) {
   // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
   document.getElementById("root").style.opacity = r.hidden ? "0" : "1";
-  if (vert) SpartacusSizeCheck(Number(r.tallW) || 1080, Number(r.tallH) || 1920);
-  else SpartacusSizeCheck(Number(r.canvasW), Number(r.canvasH));
+  const want = vert ? [Number(r.tallW) || 1080, Number(r.tallH) || 1920] : [Number(r.canvasW) || 1400, Number(r.canvasH) || 500];
+  if (want[0] !== canvas[0] || want[1] !== canvas[1]) { canvas = want; fitU(); }
+  SpartacusSizeCheck(want[0], want[1]);
   const look = { ...r, kind };
   delete look.hidden;
   const values = {};

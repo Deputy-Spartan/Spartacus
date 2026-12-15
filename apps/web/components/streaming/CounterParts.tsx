@@ -622,7 +622,9 @@ export function PreviewPane({
 }
 
 // What to say under the Tall canvas picker.
-export const TALL_NOTE = "Pick your vertical canvas (OBS: the vertical canvas size; Meld: the vertical layout size), and use the same Width and Height on the browser source.";
+export const TALL_NOTE = "Pick the size of your vertical screen in your streaming app (Meld: the vertical layout; OBS: the vertical canvas), and use the same Width and Height on the browser source.";
+// ...and under the Wide one.
+export const WIDE_NOTE = "Pick the size of your stream screen in your streaming app (Meld or OBS: the video / canvas resolution), and use the same Width and Height on the browser source.";
 
 // The OBS browser source size: a few ready sizes, or type your own.
 export function CanvasPicker({
@@ -732,7 +734,7 @@ export function CounterPreview({
                 tall={tall}
                 sizes={tall ? TALL_SIZES : CANVAS_SIZES}
                 onPick={pick}
-                note={tall ? TALL_NOTE : "Use the same Width and Height in OBS. Full screen (your stream size) lines it up with the preview exactly. Smaller than 1400 × 500 shrinks it to fit."}
+                note={tall ? TALL_NOTE : "Use the same Width and Height on the browser source in your streaming app. Full screen (your stream size) lines it up with the preview exactly. Smaller than 1400 × 500 shrinks it to fit."}
               />
             )
           }
@@ -793,26 +795,32 @@ export function ObsCard({ path, note, w = OBS_W, h = OBS_H, tw = TALL_W, th = TA
   const full = fillsScreen(w, h);
   return (
     <NeonCard>
-      <p className="font-medium">🎥 Add it to OBS</p>
-      <p className={`${hint} mb-3`}>Both links keep working when you change anything here.</p>
+      <p className="font-medium">🎥 Add it to your streaming app</p>
+      <p className={`${hint} mb-3`}>Works in Meld, OBS, Streamlabs or any app with a Browser source. Both links keep working when you change anything here.</p>
       <ObsLinkRow label="📺 Wide (normal stream)" size={`${w} × ${h}`} link={`${origin}${path}`} />
       <ObsLinkRow label="📱 Tall (vertical / TikTok canvas)" size={`${tw} × ${th}`} link={`${origin}${path}?vert=1`} />
-      <ol className="list-decimal pl-5 space-y-1 text-sm text-slate-300">
-        <li>In OBS: Sources → + → Browser. Use the Wide link in your normal scenes and the Tall link in your vertical scenes.</li>
-        <li>Untick Local file, paste the link into URL, and type the Width and Height shown above it.</li>
-        <li>
-          Right-click the source → Transform → <strong>Fit to screen</strong>
-          {full ? "" : " (Tall link)"}. Don&apos;t move or stretch it in OBS.
-        </li>
-        <li>
-          {full
-            ? "Move it by dragging it on the preview here (switch the preview to Tall for the Tall link). OBS shows it in the same spot."
-            : "Tall link: move it by dragging it on the Tall preview here. Wide link: it's smaller than your stream, so drag it where you want it in OBS, or pick Full screen under Canvas size to place it from here too."}
-        </li>
-        <li>Bigger? Use the Size slider here, not OBS, so it stays sharp.</li>
-        <li>Using a sound? Tick Control audio via OBS so it plays in your stream.</li>
-      </ol>
+      <SetupSteps full={full} />
       {note}
     </NeonCard>
+  );
+}
+
+// How to add an overlay link, in any streaming app.
+export function SetupSteps({ full = true, sound = true }: { full?: boolean; sound?: boolean }) {
+  return (
+    <ol className="list-decimal pl-5 space-y-1 text-sm text-slate-300">
+      <li>Add a <strong>Browser</strong> source (Meld: + → Browser; OBS / Streamlabs: Sources → + → Browser). Use the Wide link on your normal screen and the Tall link on your vertical one.</li>
+      <li>Paste the link as its URL and set its Width and Height to the size shown above the link.</li>
+      <li>
+        Make it fill the whole screen{full ? "" : " (Tall link)"}: Meld: X 0, Y 0 and the same Width and Height; OBS: right-click → Transform → Fit to screen. Don&apos;t move or stretch it in the app.
+      </li>
+      <li>
+        {full
+          ? "Move and size it here: drag it on the preview and use the Size bar (switch the preview to Tall for the Tall link). Your app shows it the same way."
+          : "Tall link: move and size it on the Tall preview here. Wide link: it's smaller than your stream, so put it where you want it in your app, or pick Full screen under Canvas size to place it from here too."}
+      </li>
+      <li>Different size in your app? Pick it under Canvas size on the preview. It grows or shrinks to match, as long as the shape is the same.</li>
+      {sound && <li>Using a sound? Turn on the source&apos;s audio in your app (OBS: Control audio via OBS) so it plays on stream.</li>}
+    </ol>
   );
 }

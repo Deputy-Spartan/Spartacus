@@ -7,7 +7,7 @@ import { SaveStatus } from "../../../../../components/ui/SaveStatus";
 import { ChannelSelect } from "../../../../../components/ui/ChannelSelect";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream } from "../../../../../components/streaming/ShowOnStream";
-import { CanvasPicker, EditorSplit, MoveBar, MoveLayer, TALL_NOTE, type Move } from "../../../../../components/streaming/CounterParts";
+import { CanvasPicker, EditorSplit, MoveBar, MoveLayer, SetupSteps, TALL_NOTE, WIDE_NOTE, type Move } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api, type SocialsOverlaySettings, type SocialsPlatformId } from "../../../../../lib/api";
 import { ToggleSwitch } from "../../../../../components/ui/ToggleSwitch";
@@ -335,7 +335,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                 tall={tall}
                 sizes={tall ? TALL_SIZES : CANVAS_SIZES}
                 onPick={(w, h) => update({ move: { ...mv, ...(tall ? { tw: w, th: h } : { cw: w, ch: h }) } })}
-                note={tall ? TALL_NOTE : "Match your stream canvas (OBS Settings → Video → Base resolution) and use the same Width and Height on the browser source."}
+                note={tall ? TALL_NOTE : WIDE_NOTE}
               />
               {tall && <p className={`${hint} mt-2 text-center`}>Names stack one per line, up near the top so TikTok&apos;s comments don&apos;t cover them.</p>}
               {onStream.length === 0 && <p className="text-xs text-amber-200 mt-2">Tick Stream on a platform in Your names and type its name to see it.</p>}
@@ -382,7 +382,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                 <label className="block">
                   <span className="text-sm">Stays up for (seconds)</span>
                   <input type="number" className={`${field} mt-1`} min={0} max={600} value={s.hold} onChange={(e) => update({ hold: Math.max(0, Number(e.target.value) || 0) })} />
-                  <span className={hint}>{s.style === "gold" ? "How long each platform shows." : "0 = stays until you hide it in OBS."}</span>
+                  <span className={hint}>{s.style === "gold" ? "How long each platform shows." : "0 = stays until you hide it in your streaming app."}</span>
                 </label>
                 <label className="block">
                   <span className="text-sm">Comes back every (minutes)</span>
@@ -393,8 +393,8 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
             </NeonCard>
 
             <NeonCard>
-              <p className="font-medium">🎥 Add it to OBS</p>
-              <p className={`${hint} mb-3`}>One link for your normal stream, one for vertical (TikTok). Both keep working when you change anything on this page.</p>
+              <p className="font-medium">🎥 Add it to your streaming app</p>
+              <p className={`${hint} mb-3`}>Works in Meld, OBS, Streamlabs or any app with a Browser source. One link for your normal stream, one for vertical (TikTok). Both keep working when you change anything on this page.</p>
               <div className="space-y-3 mb-4">
                 {links.map((l) => (
                   <div key={l.id}>
@@ -410,12 +410,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                   </div>
                 ))}
               </div>
-              <ol className="list-decimal pl-5 space-y-1 text-sm text-slate-300">
-                <li>In OBS: Sources → + → Browser.</li>
-                <li>Untick Local file and paste the link into URL.</li>
-                <li>Set the width and height shown above the link.</li>
-                <li>Tick Shutdown source when not visible and Refresh browser when scene becomes active, so it pops in each time you show it.</li>
-              </ol>
+              <SetupSteps sound={false} />
               <p className={`${hint} mt-3`}>After you change something here, the overlay on stream updates within about 20 seconds.</p>
             </NeonCard>
           </EditorSplit>

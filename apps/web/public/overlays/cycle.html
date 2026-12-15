@@ -42,7 +42,9 @@ const preview = q.get("preview") === "1";
 if (preview) document.body.classList.add("preview");
 const all = document.getElementById("all");
 const meta = document.getElementById("meta");
-const fitU = () => all.style.setProperty("--u", `${Math.min(1, innerWidth / 1400, innerHeight / 500)}px`);
+// canvas = the canvas picked on the dashboard for this link (0 until it loads).
+let canvas = [0, 0];
+const fitU = () => all.style.setProperty("--u", `${SpartacusUnit(1400, 500, canvas[0], canvas[1])}px`);
 fitU();
 addEventListener("resize", fitU);
 
@@ -116,8 +118,9 @@ function next() {
 const vert = q.get("vert") === "1";
 function apply(r) {
   all.style.opacity = r.hidden && !preview ? "0" : "1";
-  if (vert) SpartacusSizeCheck(Number(r.tallW) || 1080, Number(r.tallH) || 1920);
-  else SpartacusSizeCheck(Number(r.canvasW) || 1400, Number(r.canvasH) || 500);
+  const want = vert ? [Number(r.tallW) || 1080, Number(r.tallH) || 1920] : [Number(r.canvasW) || 1400, Number(r.canvasH) || 500];
+  if (!preview && (want[0] !== canvas[0] || want[1] !== canvas[1])) { canvas = want; fitU(); }
+  SpartacusSizeCheck(want[0], want[1]);
   // ox, oy (tx, ty on Tall): where it was dragged on the dashboard, in % of
   // the canvas, and zw (zt on Tall) its size there (the dashboard preview
   // moves it itself while you drag). After this update has drawn it.

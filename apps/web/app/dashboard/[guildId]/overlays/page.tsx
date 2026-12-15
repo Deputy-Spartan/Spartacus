@@ -17,7 +17,7 @@ export default function OverlaysPage({ params }: { params: { guildId: string } }
       <div className="flex items-start justify-between gap-3 mb-5">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">🎨 Overlays</h1>
-          <p className="text-slate-400 text-sm mt-1">Everything you put on stream with OBS. Each one has its own OBS link. The switch on each card shows or hides it on stream.</p>
+          <p className="text-slate-400 text-sm mt-1">Everything you put on stream with Meld, OBS or any streaming app. Each one has its own browser source link. The switch on each card shows or hides it on stream.</p>
         </div>
         <PageGuideButton guildId={guildId} inline />
       </div>

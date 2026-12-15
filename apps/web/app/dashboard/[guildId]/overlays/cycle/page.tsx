@@ -5,7 +5,7 @@ import { CYCLE_DEFAULTS, CYCLE_EFFECTS, CYCLE_KINDS, CYCLE_NAMES, CYCLE_SECONDS,
 import { NeonCard } from "../../../../../components/ui/NeonCard";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream, pushVisibility, useOverlayVisibility } from "../../../../../components/streaming/ShowOnStream";
-import { CanvasPicker, Choices, EditorSplit, ObsCard, OBS_H, OBS_W, PreviewPane, TALL_NOTE, Toggle, button, hint, spotFor } from "../../../../../components/streaming/CounterParts";
+import { CanvasPicker, Choices, EditorSplit, ObsCard, OBS_H, OBS_W, PreviewPane, TALL_NOTE, WIDE_NOTE, Toggle, button, hint, spotFor } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api } from "../../../../../lib/api";
 
@@ -101,7 +101,7 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
                 tall={tall}
                 sizes={tall ? TALL_SIZES : CANVAS_SIZES}
                 onPick={(w, h) => update(tall ? { tallW: w, tallH: h } : { canvasW: w, canvasH: h })}
-                note={tall ? TALL_NOTE : "Use the same Width and Height in OBS. Full screen (your stream size) lines it up with the preview exactly."}
+                note={tall ? TALL_NOTE : WIDE_NOTE}
               />
             }
           />
@@ -110,7 +110,7 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
         <NeonCard>
           <p className="font-medium">🧩 Your overlays</p>
           <p className={`${hint} mb-2`}>
-            <b className="text-slate-300">Off</b> hides it. <b className="text-slate-300">Always</b> keeps it on stream in its own OBS source. <b className="text-slate-300">Cycle</b> puts it in the turn-taking spot, and its own OBS source hides so it never shows twice.
+            <b className="text-slate-300">Off</b> hides it. <b className="text-slate-300">Always</b> keeps it on stream in its own browser source. <b className="text-slate-300">Cycle</b> puts it in the turn-taking spot, and its own browser source hides so it never shows twice.
           </p>
           <div className="divide-y divide-white/5">
             {CYCLE_KINDS.map((id) => {
@@ -188,7 +188,7 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
           h={cycle.canvasH}
           tw={cycle.tallW}
           th={cycle.tallH}
-          note={<p className={`${hint} mt-3`}>Each overlay keeps its own look and size from its own page. Your other overlay sources can stay in OBS: the ones set to Cycle hide there by themselves.</p>}
+          note={<p className={`${hint} mt-3`}>Each overlay keeps its own look and size from its own page. Your other overlay sources can stay in your streaming app: the ones set to Cycle hide there by themselves.</p>}
         />
       </EditorSplit>
     </div>

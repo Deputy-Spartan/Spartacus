@@ -8,7 +8,7 @@ import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { PageGuideButton } from "../nav/PageGuideButton";
 import { ShowOnStream } from "./ShowOnStream";
 import { TALL_H, TALL_SIZES, TALL_W } from "@spartacus/shared";
-import { CanvasPicker, TALL_NOTE, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint, spotFor, type Spot } from "./CounterParts";
+import { CanvasPicker, TALL_NOTE, WIDE_NOTE, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint, spotFor, type Spot } from "./CounterParts";
 import { useAutoSave } from "../../lib/useAutoSave";
 import { api } from "../../lib/api";
 
@@ -171,7 +171,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                   h={H}
                   sizes={kind === "wheel" ? WHEEL_CANVASES : TOOL_CANVASES}
                   onPick={(canvasW, canvasH) => update({ canvasW, canvasH })}
-                  note="Match your OBS canvas (OBS Settings → Video → Base resolution) and use the same Width and Height on the browser source."
+                  note={WIDE_NOTE}
                 />
               )
             }

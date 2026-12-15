@@ -217,16 +217,23 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
     setShowForm(true);
   }
 
-  async function savePanel() {
+  // Save Changes, or Save & Repost (posts it again right now, at the bottom of
+  // the channel). Changing the channel moves it: the old message is deleted
+  // and it's posted in the new channel.
+  async function savePanel(andRepost = false) {
     if (!channelId || typeIds.length === 0) {
       setError("Select a channel and at least one application type before posting.");
       return;
     }
     setError(null);
     if (editingId) {
-      // The channel a panel is posted in can't change without deleting and
-      // recreating it (Discord has no "move this message" API).
-      await api.updateApplicationPanel(guildId, editingId, { name, description, layout, typeIds, savedEmbedId });
+      const id = editingId;
+      const row = await api.updateApplicationPanel(guildId, id, { name, channelId, description, layout, typeIds, savedEmbedId });
+      if (andRepost) {
+        resetForm();
+        await repost(row, true);
+        return;
+      }
     } else {
       await api.addApplicationPanel(guildId, { name, channelId, description, layout, typeIds, savedEmbedId });
     }
@@ -253,8 +260,8 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
   // Post / Repost: the old message is removed and a fresh one posted now.
   const [posting, setPosting] = useState<string | null>(null);
   const [postNote, setPostNote] = useState<Record<string, { ok: boolean; text: string }>>({});
-  async function repost(panel: ApplicationPanelRow) {
-    if (panel.messageId && !(await confirm(`Repost "${panel.name}"? The old message in ${channelLabel(panel.channelId)} is deleted and a fresh one is posted at the bottom of the channel.`))) return;
+  async function repost(panel: ApplicationPanelRow, asked = false) {
+    if (!asked && panel.messageId && !(await confirm(`Repost "${panel.name}"? The old message in ${channelLabel(panel.channelId)} is deleted and a fresh one is posted at the bottom of the channel.`))) return;
     setPosting(panel.id);
     try {
       const r = await api.repostApplicationPanel(guildId, panel.id);
@@ -325,12 +332,9 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
             Post In Channel
             {!editingId && <Required />}
           </label>
-          {editingId ? (
-            <p className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4 text-slate-400">
-              {channelLabel(channelId ?? "")} <span className="text-slate-600">(can&apos;t be changed — delete and recreate the panel to move it)</span>
-            </p>
-          ) : (
-            <ChannelSelect guildId={guildId} value={channelId} onChange={setChannelId} />
+          <ChannelSelect guildId={guildId} value={channelId} onChange={setChannelId} />
+          {editingId && (
+            <p className="text-xs text-slate-500 -mt-2 mb-4">Pick another channel to move it: the old message is deleted and it&apos;s posted there.</p>
           )}
 
           <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Layout</label>
@@ -367,9 +371,19 @@ function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () 
           </div>
 
           <div className="flex gap-2">
-            <button onClick={savePanel} disabled={!channelId || typeIds.length === 0} className="neon-button disabled:opacity-50">
+            <button onClick={() => savePanel()} disabled={!channelId || typeIds.length === 0} className="neon-button disabled:opacity-50">
               {editingId ? "Save Changes" : "Post Panel"}
             </button>
+            {editingId && (
+              <button
+                onClick={() => savePanel(true)}
+                disabled={!channelId || typeIds.length === 0}
+                title="Saves, deletes the old message and posts it fresh at the bottom of the channel"
+                className="px-4 py-2 text-sm rounded-lg border border-neon-blue/40 text-neon-blue hover:bg-neon-blue/10 disabled:opacity-50"
+              >
+                🔁 Save &amp; Repost
+              </button>
+            )}
             <button onClick={resetForm} className="px-4 py-2 text-sm text-slate-400 hover:text-slate-200">
               Cancel
             </button>

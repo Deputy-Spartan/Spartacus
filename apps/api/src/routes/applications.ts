@@ -40,8 +40,10 @@ async function refreshPanelButtons(panelId: string): Promise<void> {
 }
 
 router.patch("/guilds/:guildId/application-panels/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationPanel"), async (req, res) => {
-  const { name, description, layout, typeIds, paused, savedEmbedId, closedTypeIds } = req.body;
+  const { name, description, layout, typeIds, paused, savedEmbedId, closedTypeIds, channelId } = req.body;
   const data: Record<string, unknown> = {};
+  // Moving it to another channel: the old message goes and it's posted fresh there.
+  if (typeof channelId === "string" && /^\d{5,25}$/.test(channelId)) data.channelId = channelId;
   if (name !== undefined) data.name = name;
   if (description !== undefined) data.description = description;
   if (layout !== undefined) data.layout = layout;

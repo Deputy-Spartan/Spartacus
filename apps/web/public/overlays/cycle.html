@@ -112,12 +112,16 @@ function next() {
   } else show(cur + 1);
 }
 
+// vert=1: the Tall link, for a 1080x1920 (vertical / TikTok) canvas, with its own spot (tx, ty).
+const vert = q.get("vert") === "1";
 function apply(r) {
   all.style.opacity = r.hidden && !preview ? "0" : "1";
-  SpartacusSizeCheck(1400, 500);
-  // ox, oy: where it was dragged on the dashboard, in % of the canvas (the
-  // dashboard preview moves it itself while you drag).
-  if (!preview) document.body.style.transform = Number(r.ox) || Number(r.oy) ? `translate(${Number(r.ox) || 0}vw, ${Number(r.oy) || 0}vh)` : "";
+  if (vert) SpartacusSizeCheck(1080, 1920);
+  else SpartacusSizeCheck(1400, 500);
+  // ox, oy (tx, ty on Tall): where it was dragged on the dashboard, in % of
+  // the canvas (the dashboard preview moves it itself while you drag).
+  const x = Number(vert ? r.tx : r.ox) || 0, y = Number(vert ? r.ty : r.oy) || 0;
+  if (!preview) document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
   cfg = r;
   all.className = `fx-${r.fx}`;
   const items = (r.items || []).filter((it) => !it.state.hidden && VALUES[it.kind]);

@@ -620,6 +620,9 @@ export function cleanToolSettings(kind: ToolKind, raw: unknown): ToolRow["settin
   // Dragged on the preview (% of the canvas).
   out.ox = cleanOffset(r.ox);
   out.oy = cleanOffset(r.oy);
+  // ...and on the Tall (1080x1920) link.
+  out.tx = cleanOffset(r.tx);
+  out.ty = cleanOffset(r.ty);
   return out;
 }
 export function cleanToolRow(kind: ToolKind, raw: unknown): ToolRow {

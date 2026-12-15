@@ -481,7 +481,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         status={autoSave}
         frameRef={frame}
         onCanvas={(canvasW, canvasH) => update({ canvasW, canvasH })}
-        onMove={(ox, oy) => update({ ox, oy })}
+        onMove={(spot) => update(spot)}
         tryBar={
           <div className="flex flex-wrap gap-2 mt-3">
             <button className={button} onClick={() => demo()}>

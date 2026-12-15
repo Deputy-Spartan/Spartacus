@@ -25,9 +25,12 @@ const q = new URLSearchParams(location.search);
 const kind = q.get("kind") || "clip";
 const root = document.getElementById("root");
 if (q.get("preview") === "1") { document.body.classList.add("preview"); root.dataset.preview = "1"; }
-// Sizes are in --u: 1px on a 1920-wide canvas.
-// Any 16:9 size scales the same; other shapes fit inside.
-const fit = () => root.style.setProperty("--u", Math.min(innerWidth / 1920, innerHeight / 1080) + "px");
+// vert=1: the Tall link, for a 1080x1920 (vertical / TikTok) canvas, with its
+// own spot (tx, ty).
+const vert = q.get("vert") === "1";
+// Sizes are in --u: 1px on a 1920-wide canvas (1080-wide on Tall, so things
+// are the same size on both). Other shapes fit inside.
+const fit = () => root.style.setProperty("--u", (vert ? Math.min(innerWidth / 1080, innerHeight / 1920) : Math.min(innerWidth / 1920, innerHeight / 1080)) + "px");
 fit();
 addEventListener("resize", fit);
 const fx = ToolsFX.mount(root, kind);
@@ -62,8 +65,10 @@ addEventListener("message", (e) => {
       root.style.opacity = r.hidden ? "0" : "1";
       // ox, oy: where it was dragged on the dashboard, in % of the canvas
       // (the dashboard preview moves it itself while you drag).
-      const x = Number(r.settings && r.settings.ox) || 0, y = Number(r.settings && r.settings.oy) || 0;
-      SpartacusSizeCheck(Number(r.settings && r.settings.canvasW) || 1920, Number(r.settings && r.settings.canvasH) || 1080);
+      const st = r.settings || {};
+      const x = Number(vert ? st.tx : st.ox) || 0, y = Number(vert ? st.ty : st.oy) || 0;
+      if (vert) SpartacusSizeCheck(1080, 1920);
+      else SpartacusSizeCheck(Number(st.canvasW) || 1920, Number(st.canvasH) || 1080);
       if (q.get("preview") !== "1") document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
       fx.set(r.settings, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
     }).catch(() => null);

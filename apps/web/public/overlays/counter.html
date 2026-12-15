@@ -40,18 +40,22 @@ const VALUES = {
   money: ["amount"], kd: ["kills", "deaths", "streak"], game: ["game"], message: ["idx", "need", "say", "seq", "cycle", "cycleAt"], winloss: ["wins", "losses", "streak"], timer: ["timer"],
   goal: ["cur", "target"], challenge: ["count"], discord: ["members", "online"], ticker: ["type", "name", "recent"],
 };
-// ox, oy: where it was dragged on the dashboard, in % of the canvas. The
-// dashboard preview moves it itself while you drag.
+// vert=1: the Tall link, for a 1080x1920 (vertical / TikTok) canvas. It has
+// its own spot (tx, ty), so the wide and tall streams can each have theirs.
+const vert = q.get("vert") === "1";
+// ox, oy (tx, ty on Tall): where it was dragged on the dashboard, in % of the
+// canvas. The dashboard preview moves it itself while you drag.
 function moveTo(s) {
   if (q.get("preview") === "1") return;
-  const x = Number(s.ox) || 0, y = Number(s.oy) || 0;
+  const x = Number(vert ? s.tx : s.ox) || 0, y = Number(vert ? s.ty : s.oy) || 0;
   document.body.style.transform = x || y ? `translate(${x}vw, ${y}vh)` : "";
 }
 function split(r) {
   // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
   document.getElementById("root").style.opacity = r.hidden ? "0" : "1";
   moveTo(r);
-  SpartacusSizeCheck(Number(r.canvasW), Number(r.canvasH));
+  if (vert) SpartacusSizeCheck(1080, 1920);
+  else SpartacusSizeCheck(Number(r.canvasW), Number(r.canvasH));
   const look = { ...r, kind };
   delete look.hidden;
   const values = {};

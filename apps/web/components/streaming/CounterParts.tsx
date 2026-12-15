@@ -14,6 +14,8 @@ import {
   COUNTER_SPEEDS,
   COUNTER_SPOTS,
   COUNTER_VOLUMES,
+  TALL_H,
+  TALL_W,
   type AnimChoice,
   type CounterLook,
 } from "@spartacus/shared";
@@ -420,6 +422,36 @@ export function MoveBar({ frameRef, w, h, move }: { frameRef: React.MutableRefOb
   );
 }
 
+// Every overlay has a Wide link (your normal stream) and a Tall link (?vert=1,
+// a 1080x1920 vertical / TikTok canvas). Each keeps its own spot: ox, oy on
+// Wide and tx, ty on Tall, in % of the canvas.
+export type Spot = { ox?: number; oy?: number; tx?: number; ty?: number };
+export function spotFor(s: Spot, tall: boolean, onMove: (patch: Spot) => void): Move {
+  return tall
+    ? { x: Number(s.tx) || 0, y: Number(s.ty) || 0, onMove: (tx, ty) => onMove({ tx, ty }) }
+    : { x: Number(s.ox) || 0, y: Number(s.oy) || 0, onMove: (ox, oy) => onMove({ ox, oy }) };
+}
+
+// 📺 Wide / 📱 Tall above a preview.
+export function ScreenSwitch({ tall, onTall }: { tall: boolean; onTall: (tall: boolean) => void }) {
+  const opt = (v: boolean, label: string) => (
+    <button
+      type="button"
+      onClick={() => onTall(v)}
+      aria-pressed={tall === v}
+      className={`text-xs px-2.5 py-1.5 rounded-lg border transition-colors ${tall === v ? "border-neon-blue bg-neon-blue/15 text-white" : "border-white/10 text-slate-300 hover:border-white/30"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex gap-1.5" role="group" aria-label="Which stream">
+      {opt(false, "📺 Wide")}
+      {opt(true, "📱 Tall")}
+    </div>
+  );
+}
+
 // The preview card: the real overlay page in a frame, scaled to fit.
 export function PreviewPane({
   src,
@@ -433,7 +465,11 @@ export function PreviewPane({
   canvas,
   interactive = false,
   move,
+  tall,
+  onTall,
 }: {
+  tall?: boolean;
+  onTall?: (tall: boolean) => void;
   interactive?: boolean;
   move?: Move;
   src: string;
@@ -467,6 +503,12 @@ export function PreviewPane({
         </div>
         <SaveStatus status={status} />
       </div>
+      {onTall && (
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <ScreenSwitch tall={!!tall} onTall={onTall} />
+          <span className={hint}>{tall ? `Tall link · ${TALL_W} × ${TALL_H}` : `Wide link · ${w} × ${h}`}. Each keeps its own spot.</span>
+        </div>
+      )}
       <div ref={box} className="relative overflow-hidden rounded-lg border border-white/10 bg-black w-full mx-auto" style={{ aspectRatio: `${w} / ${h}`, maxHeight: "55vh", maxWidth: `calc(55vh * ${w / h})` }}>
         <iframe
           ref={frameRef}
@@ -476,7 +518,7 @@ export function PreviewPane({
           className={`absolute left-0 top-0 border-0 ${interactive ? "" : "pointer-events-none"}`}
           style={{ width: w, height: h, transform: `scale(${scale})`, transformOrigin: "0 0" }}
         />
-        {move && !interactive && <MoveLayer frameRef={frameRef} w={w} h={h} move={move} />}
+        {move && !interactive && <MoveLayer key={tall ? "tall" : "wide"} frameRef={frameRef} w={w} h={h} move={move} />}
       </div>
       {move && !interactive && <MoveBar frameRef={frameRef} w={w} h={h} move={move} />}
       {children}
@@ -539,7 +581,7 @@ export function CounterPreview({
 }: {
   kind: string;
   start: Record<string, string>;
-  settings: object & { canvasW?: number; canvasH?: number; ox?: number; oy?: number };
+  settings: object & { canvasW?: number; canvasH?: number } & Spot;
   values: object;
   status: AutoSaveStatus;
   frameRef: React.MutableRefObject<HTMLIFrameElement | null>;
@@ -547,14 +589,15 @@ export function CounterPreview({
   before?: ReactNode;
   after?: ReactNode;
   onCanvas?: (w: number, h: number) => void;
-  onMove?: (ox: number, oy: number) => void;
+  onMove?: (patch: Spot) => void;
   children?: ReactNode;
 }) {
   const [src] = useState(() => `/overlays/counter.html?${new URLSearchParams({ kind, preview: "1", ...start })}`);
+  const [tall, setTall] = useState(false);
   const send = () => frameRef.current?.contentWindow?.postMessage({ type: "counter", settings, values }, window.location.origin);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(send, [settings, values]);
-  const w = settings.canvasW ?? OBS_W, h = settings.canvasH ?? OBS_H;
+  const w = tall ? TALL_W : settings.canvasW ?? OBS_W, h = tall ? TALL_H : settings.canvasH ?? OBS_H;
 
   return (
     <EditorSplit
@@ -566,8 +609,21 @@ export function CounterPreview({
           frameRef={frameRef}
           onLoad={send}
           status={status}
-          move={onMove && { x: settings.ox ?? 0, y: settings.oy ?? 0, onMove }}
-          canvas={onCanvas && <CanvasPicker w={w} h={h} sizes={CANVAS_SIZES} onPick={onCanvas} note="Use the same Width and Height in OBS. Smaller than 1400 × 500 shrinks it to fit. Bigger gives the animations more room." />}
+          tall={tall}
+          onTall={setTall}
+          move={onMove && spotFor(settings, tall, onMove)}
+          canvas={
+            onCanvas &&
+            !tall && (
+              <CanvasPicker
+                w={w}
+                h={h}
+                sizes={CANVAS_SIZES}
+                onPick={onCanvas}
+                note="Use the same Width and Height in OBS. Full screen (your stream size) lines it up with the preview exactly. Smaller than 1400 × 500 shrinks it to fit."
+              />
+            )
+          }
         >
           {tryBar}
         </PreviewPane>
@@ -586,16 +642,19 @@ export function CounterPreview({
 
 export const demoIn = (frame: HTMLIFrameElement | null, key: string, diff: number) => frame?.contentWindow?.postMessage({ type: "counter-demo", key, diff }, window.location.origin);
 
-// The OBS link card.
-export function ObsCard({ path, note, w = OBS_W, h = OBS_H }: { path: string; note?: ReactNode; w?: number; h?: number }) {
+// A screen-sized source (the Wide link at 16:9, or the Tall link) fills the
+// OBS canvas, so where it sits in the preview is where it sits on stream.
+const fillsScreen = (w: number, h: number) => Math.abs(w / h - 16 / 9) < 0.02 && w >= 1280;
+
+function ObsLinkRow({ label, size, link }: { label: string; size: string; link: string }) {
   const [copied, setCopied] = useState(false);
-  const link = typeof window !== "undefined" ? `${window.location.origin}${path}` : "";
   return (
-    <NeonCard>
-      <p className="font-medium">🎥 Add it to OBS</p>
-      <p className={`${hint} mb-3`}>One link. It keeps working when you change anything here.</p>
-      <div className="flex flex-col sm:flex-row gap-2 mb-4">
-        <input className={`${field} font-mono text-xs`} value={link} readOnly onFocus={(e) => e.target.select()} aria-label="OBS link" />
+    <div className="mb-3">
+      <p className="text-sm">
+        {label} <span className="text-slate-400 tabular-nums">· Width and Height {size}</span>
+      </p>
+      <div className="flex flex-col sm:flex-row gap-2 mt-1">
+        <input className={`${field} font-mono text-xs`} value={link} readOnly onFocus={(e) => e.target.select()} aria-label={`${label} OBS link`} />
         <button
           className={`${button} shrink-0`}
           onClick={() =>
@@ -611,13 +670,34 @@ export function ObsCard({ path, note, w = OBS_W, h = OBS_H }: { path: string; no
           {copied ? "Copied ✓" : "Copy link"}
         </button>
       </div>
+    </div>
+  );
+}
+
+// The OBS link card: a Wide link for your normal stream, a Tall link for your
+// vertical (TikTok) canvas.
+export function ObsCard({ path, note, w = OBS_W, h = OBS_H }: { path: string; note?: ReactNode; w?: number; h?: number }) {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const full = fillsScreen(w, h);
+  return (
+    <NeonCard>
+      <p className="font-medium">🎥 Add it to OBS</p>
+      <p className={`${hint} mb-3`}>Both links keep working when you change anything here.</p>
+      <ObsLinkRow label="📺 Wide (normal stream)" size={`${w} × ${h}`} link={`${origin}${path}`} />
+      <ObsLinkRow label="📱 Tall (vertical / TikTok canvas)" size={`${TALL_W} × ${TALL_H}`} link={`${origin}${path}?vert=1`} />
       <ol className="list-decimal pl-5 space-y-1 text-sm text-slate-300">
-        <li>In OBS: Sources → + → Browser.</li>
-        <li>Untick Local file and paste the link into URL.</li>
+        <li>In OBS: Sources → + → Browser. Use the Wide link in your normal scenes and the Tall link in your vertical scenes.</li>
+        <li>Untick Local file, paste the link into URL, and type the Width and Height shown above it.</li>
         <li>
-          Set Width {w} and Height {h}.
+          Right-click the source → Transform → <strong>Fit to screen</strong>
+          {full ? "" : " (Tall link)"}. Don&apos;t move or stretch it in OBS.
         </li>
-        <li>Drag it where you want it. Bigger? Use the Size slider here, not OBS, so it stays sharp.</li>
+        <li>
+          {full
+            ? "Move it by dragging it on the preview here (switch the preview to Tall for the Tall link). OBS shows it in the same spot."
+            : "Tall link: move it by dragging it on the Tall preview here. Wide link: it's smaller than your stream, so drag it where you want it in OBS, or pick Full screen under Canvas size to place it from here too."}
+        </li>
+        <li>Bigger? Use the Size slider here, not OBS, so it stays sharp.</li>
         <li>Using a sound? Tick Control audio via OBS so it plays in your stream.</li>
       </ol>
       {note}

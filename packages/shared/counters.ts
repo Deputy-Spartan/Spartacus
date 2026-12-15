@@ -129,7 +129,13 @@ export interface CounterLook {
   canvasH?: number;
   ox?: number; // dragged on the preview: how far it moved, in % of the canvas width
   oy?: number; // ...and height (0, 0 = where it sits by itself)
+  tx?: number; // the same for the Tall (1080x1920) link
+  ty?: number;
 }
+
+// The Tall link (?vert=1) of every overlay: a vertical (TikTok) canvas.
+export const TALL_W = 1080;
+export const TALL_H = 1920;
 
 // How far an overlay was dragged from its own spot, in % of the canvas.
 export const cleanOffset = (v: unknown) => {
@@ -180,5 +186,7 @@ export function cleanCounterLook(
     ...cleanCanvas(r.canvasW, r.canvasH, d.canvasW ?? 1400, d.canvasH ?? 500),
     ox: cleanOffset(r.ox),
     oy: cleanOffset(r.oy),
+    tx: cleanOffset(r.tx),
+    ty: cleanOffset(r.ty),
   };
 }

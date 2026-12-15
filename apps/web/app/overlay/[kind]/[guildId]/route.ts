@@ -14,6 +14,8 @@ const TOOLS = ["alerts", "chat", "scenes", "stats", "giveaway", "leader", "next"
 
 export async function GET(req: Request, { params }: { params: { kind: string; guildId: string } }) {
   const q = new URLSearchParams({ kind: params.kind, g: params.guildId, api: API_URL });
+  // ?vert=1 is the Tall link, for a 1080x1920 (vertical / TikTok) canvas.
+  if (new URL(req.url).searchParams.get("vert") === "1") q.set("vert", "1");
   if (TOOLS.includes(params.kind)) return NextResponse.redirect(new URL(`/overlays/tool.html?${q}`, req.url), 307);
   if (!KINDS.includes(params.kind)) return new NextResponse("Not found", { status: 404 });
   return NextResponse.redirect(new URL(`/overlays/counter.html?${q}`, req.url), 307);

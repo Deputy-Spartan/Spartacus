@@ -7,7 +7,8 @@ import { NeonCard } from "../ui/NeonCard";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { PageGuideButton } from "../nav/PageGuideButton";
 import { ShowOnStream } from "./ShowOnStream";
-import { CanvasPicker, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint } from "./CounterParts";
+import { TALL_H, TALL_W } from "@spartacus/shared";
+import { CanvasPicker, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint, spotFor, type Spot } from "./CounterParts";
 import { useAutoSave } from "../../lib/useAutoSave";
 import { api } from "../../lib/api";
 
@@ -36,6 +37,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tall, setTall] = useState(false);
   const feed = useRef<Feed | null>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
 
@@ -125,6 +127,9 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
 
   const W = Number(settings.canvasW) || 1920;
   const H = Number(settings.canvasH) || 1080;
+  // The preview shows the Wide link or the Tall (1080x1920) link; each has its own spot.
+  const PW = tall ? TALL_W : W;
+  const PH = tall ? TALL_H : H;
 
   return (
     <div className="max-w-6xl">
@@ -144,17 +149,19 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
       <EditorSplit
         preview={
           <PreviewPane
-            src={`/overlays/tool.html?${new URLSearchParams({ kind, preview: "1" })}`}
-            w={W}
-            h={H}
+            src={`/overlays/tool.html?${new URLSearchParams({ kind, preview: "1", ...(tall ? { vert: "1" } : {}) })}`}
+            w={PW}
+            h={PH}
             frameRef={frame}
             onLoad={send}
             status={autoSave}
             interactive={kind === "afk"}
-            move={{ x: Number(settings.ox) || 0, y: Number(settings.oy) || 0, onMove: (ox, oy) => update({ ox, oy }) }}
+            tall={tall}
+            onTall={setTall}
+            move={spotFor(settings as Spot, tall, (spot) => update(spot))}
             note={kind === "afk" ? "Drag the popup to move it. The checkered part is see-through on stream." : "The checkered part is see-through on stream. Buttons play here too."}
             canvas={
-              <CanvasPicker
+              !tall && <CanvasPicker
                 w={W}
                 h={H}
                 sizes={kind === "wheel" ? WHEEL_CANVASES : TOOL_CANVASES}
@@ -300,6 +307,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                 canvasH: H,
                 ox: settings.ox,
                 oy: settings.oy,
+                tx: settings.tx,
+                ty: settings.ty,
                 // Your words, slices and AFK commands stay; only the look goes back.
                 ...Object.fromEntries(
                   [...info.words.map(([k]) => k), "list", "followUserId", "extra", "hubMedia", "hubText", "chatMsg", "resTop", ...Object.keys(settings).filter((k) => /^s\d+$/.test(k))]

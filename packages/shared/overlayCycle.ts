@@ -40,9 +40,11 @@ export interface OverlayCycle {
   jump: boolean; // show an overlay right away when its number changes
   ox: number; // dragged on the preview, in % of the canvas
   oy: number;
+  tx: number; // the same on the Tall (1080x1920) link
+  ty: number;
 }
 
-export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true, ox: 0, oy: 0 };
+export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true, ox: 0, oy: 0, tx: 0, ty: 0 };
 
 export function cleanCycle(raw: unknown): OverlayCycle {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -60,6 +62,8 @@ export function cleanCycle(raw: unknown): OverlayCycle {
     jump: b("jump"),
     ox: cleanOffset(r.ox),
     oy: cleanOffset(r.oy),
+    tx: cleanOffset(r.tx),
+    ty: cleanOffset(r.ty),
   };
 }
 

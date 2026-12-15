@@ -2464,6 +2464,9 @@ model ApplicationDraft {
   userId        String   @unique
   questionIndex Int      @default(0)
   answers       Json     @default("[]") // [{ label, answer }] accumulated so far
+  // When the current question was shown in DMs. Null while it hasn't been sent
+  // yet; a typed message from before this belongs to the previous question.
+  askedAt       DateTime?
   createdAt     DateTime @default(now())
 }
 

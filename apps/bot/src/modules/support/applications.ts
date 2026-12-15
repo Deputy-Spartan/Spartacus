@@ -104,8 +104,14 @@ function questionMessage(type: TypeRow, questions: AppQuestion[], index: number)
   return { embeds: [embed], components: rows.slice(0, 5) };
 }
 
+// Sends a question and stamps the draft with when it showed up, so typed
+// messages from before then aren't taken as its answer. If the DM fails the
+// stamp is still set, so the person isn't stuck.
 async function sendQuestion(user: User, type: TypeRow, questions: AppQuestion[], index: number) {
-  await user.send(questionMessage(type, questions, index)).catch(() => null);
+  const sent = await user.send(questionMessage(type, questions, index)).catch(() => null);
+  await prisma.applicationDraft
+    .updateMany({ where: { userId: user.id, typeId: type.id, questionIndex: index }, data: { askedAt: sent?.createdAt ?? new Date() } })
+    .catch(() => null);
 }
 
 // The opening DM, always on its own: the dashboard's embed for it if one was
@@ -191,8 +197,8 @@ export async function handleApplyButton(
   const startAt = flow.introMode === "button" ? WAITING_FOR_START : 0;
   await prisma.applicationDraft.upsert({
     where: { userId: interaction.user.id },
-    create: { guildId: panel.guildId, panelId, typeId: type.id, userId: interaction.user.id, questionIndex: startAt, answers: [] },
-    update: { guildId: panel.guildId, panelId, typeId: type.id, questionIndex: startAt, answers: [] },
+    create: { guildId: panel.guildId, panelId, typeId: type.id, userId: interaction.user.id, questionIndex: startAt, answers: [], askedAt: null },
+    update: { guildId: panel.guildId, panelId, typeId: type.id, questionIndex: startAt, answers: [], askedAt: null },
   });
   if (startAt === 0) await sendQuestion(interaction.user, type, questions, 0);
 
@@ -281,8 +287,8 @@ export async function sendApplicationToUser(
   const startAt = flowOf(type).introMode === "button" ? WAITING_FOR_START : 0;
   await prisma.applicationDraft.upsert({
     where: { userId: user.id },
-    create: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, userId: user.id, questionIndex: startAt, answers: [] },
-    update: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, questionIndex: startAt, answers: [] },
+    create: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, userId: user.id, questionIndex: startAt, answers: [], askedAt: null },
+    update: { guildId, panelId: DIRECT_PANEL_ID, typeId: type.id, questionIndex: startAt, answers: [], askedAt: null },
   });
   if (startAt === 0) await sendQuestion(user, type, questions, 0);
   return { ok: true, tag, preview: previewOf(sent) };
@@ -309,18 +315,56 @@ async function inviteFor(guild: Guild, panelId: string): Promise<string | null> 
 // double tap or a stale button can't answer twice). Returns what's next.
 async function claimAnswer(draftId: string, index: number, answers: Answer[], total: number): Promise<"next" | "done" | null> {
   if (index + 1 < total) {
-    const r = await prisma.applicationDraft.updateMany({ where: { id: draftId, questionIndex: index }, data: { questionIndex: index + 1, answers } });
+    // askedAt goes back to null until the next question is actually sent.
+    const r = await prisma.applicationDraft.updateMany({ where: { id: draftId, questionIndex: index }, data: { questionIndex: index + 1, answers, askedAt: null } });
     return r.count ? "next" : null;
   }
   const r = await prisma.applicationDraft.deleteMany({ where: { id: draftId, questionIndex: index } });
   return r.count ? "done" : null;
 }
 
+// Discord can deliver two DMs from one person at the same moment. Each
+// person's messages are handled one at a time, in order, so the second can't
+// race ahead and answer the next question before it's even been shown.
+const dmQueues = new Map<string, Promise<void>>();
+
 // Typed answers. Every non-bot DM is checked against an in-progress draft
 // (matched by userId only, since a DM channel carries no guildId).
 export async function execute(message: Message) {
   if (message.author.bot || message.guild) return; // only DMs
+  const userId = message.author.id;
+  const run = (dmQueues.get(userId) ?? Promise.resolve()).then(() => handleDm(message)).catch(() => null);
+  const queued = run.then(() => {
+    if (dmQueues.get(userId) === queued) dmQueues.delete(userId);
+  });
+  dmQueues.set(userId, queued);
+  await run;
+}
 
+// A message typed before the current question showed up (a second message for
+// the last answer, or typing ahead) is added to the previous typed answer. It
+// never answers a question the person hasn't seen yet.
+async function addToPreviousAnswer(message: Message, draft: { id: string; questionIndex: number; answers: unknown }, questions: AppQuestion[]) {
+  const text = message.content.trim();
+  const prevIndex = draft.questionIndex - 1;
+  const prev = questions[prevIndex];
+  const answers = answersOf(draft);
+  const last = answers[answers.length - 1];
+  if (!text || !prev || isChoiceKind(prev.kind) || !last || last.label !== prev.label || last.answer === "(skipped)") {
+    await message.reply("Hold on, that came in before the next question. Answer the question above, it's the one I'm waiting on.").catch(() => null);
+    return;
+  }
+  const joined = last.answer === "(no answer)" ? text : `${last.answer}\n${text}`;
+  const updated = [...answers.slice(0, -1), { label: last.label, answer: joined.slice(0, 1024) }];
+  const r = await prisma.applicationDraft.updateMany({ where: { id: draft.id, questionIndex: draft.questionIndex }, data: { answers: updated } });
+  if (r.count) {
+    await message
+      .reply(`➕ Added that to your answer for question ${prevIndex + 1}. Answer the question above when you're ready.`)
+      .catch(() => null);
+  }
+}
+
+async function handleDm(message: Message) {
   const draft = await prisma.applicationDraft.findUnique({ where: { userId: message.author.id } });
   if (!draft) return;
 
@@ -348,6 +392,12 @@ export async function execute(message: Message) {
   if (!current) {
     // The question list shrank mid-application; leave no dangling draft.
     await prisma.applicationDraft.delete({ where: { id: draft.id } }).catch(() => null);
+    return;
+  }
+
+  // Sent before this question was on screen: it isn't this question's answer.
+  if (!draft.askedAt || message.createdAt < draft.askedAt) {
+    await addToPreviousAnswer(message, draft, questions);
     return;
   }
 

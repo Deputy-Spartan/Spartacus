@@ -8,6 +8,7 @@
 // each new event once. The dashboard, Stream Deck, Kick events and stream chat
 // all change it through applyToolAction, so they always agree.
 import { cleanCanvas, cleanOffset, cleanTall, cleanZoom } from "./counters";
+import { cleanVt, toolSharedKeys } from "./screens";
 
 export const TOOL_KINDS = ["chat", "stats", "clip", "cmds", "qr", "squad", "poll", "wheel", "dice", "predict", "welcome", "cmdfx", "afk"] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
@@ -575,8 +576,22 @@ export interface ToolRow {
   seq: number;
 }
 
-// Settings are the defaults' keys only, each kept to its default's type.
+// What's the same on the Wide and Tall links for a tool: its words, lists and sound.
+export const toolShared = (kind: ToolKind) =>
+  toolSharedKeys(
+    TOOLS[kind].words.map(([k]) => k),
+    (TOOLS[kind].sections ?? []).flatMap((x) => x.fields).filter((f) => f.type === "text").map((f) => f.key),
+  );
+
+// The Wide settings, plus vt: what's different on the Tall link.
 export function cleanToolSettings(kind: ToolKind, raw: unknown): ToolRow["settings"] {
+  const wide = cleanToolWide(kind, raw);
+  // Kept as JSON text: tool settings are all plain values.
+  return { ...wide, vt: JSON.stringify(cleanVt((raw as { vt?: unknown } | null)?.vt, wide, (x) => cleanToolWide(kind, x), toolShared(kind))) };
+}
+
+// Settings are the defaults' keys only, each kept to its default's type.
+function cleanToolWide(kind: ToolKind, raw: unknown): ToolRow["settings"] {
   const d = TOOLS[kind].settings;
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const out: ToolRow["settings"] = {};

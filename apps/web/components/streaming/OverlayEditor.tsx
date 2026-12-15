@@ -15,6 +15,7 @@ import {
   WIN_STREAKS,
   formatClock,
   timerNow,
+  counterShared,
   type CounterLook,
   type OverlayKind,
   type OverlayState,
@@ -24,7 +25,7 @@ import { NeonCard } from "../ui/NeonCard";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { PageGuideButton } from "../nav/PageGuideButton";
 import { ShowOnStream } from "./ShowOnStream";
-import { AnimChoices, Choices, ColorChoices, CommonLook, CounterPreview, ObsCard, Toggle, button, demoIn, field, hint } from "./CounterParts";
+import { AnimChoices, Choices, ColorChoices, CommonLook, CounterPreview, ObsCard, ScreenTop, useScreen, Toggle, button, demoIn, field, hint } from "./CounterParts";
 import { useAutoSave } from "../../lib/useAutoSave";
 import { api } from "../../lib/api";
 
@@ -71,6 +72,8 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
   const [draft, setDraft] = useState<string | null>(null); // message list being typed
   const [, setTick] = useState(0);
   const frame = useRef<HTMLIFrameElement | null>(null);
+  // Wide and Tall each keep their own look; words, messages and sounds are the same on both.
+  const scr = useScreen(look, setLook, counterShared);
 
   useEffect(() => {
     api
@@ -124,13 +127,14 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
   if (failed) return <p className="text-rose-300">Couldn&apos;t load this overlay. Refresh the page to try again.</p>;
   if (!look) return <p className="text-slate-400">Loading…</p>;
 
-  const update = (patch: Partial<OverlayState>) => setLook({ ...look, ...patch } as OverlayState);
+  const view = scr.shown ?? look;
+  const update = (patch: Partial<OverlayState>) => scr.edit(patch);
   const demo = (key = DEMO[kind][0], diff = DEMO[kind][1]) => demoIn(frame.current, key, diff);
   const pick = (patch: Partial<CounterLook> | Partial<OverlayState>, key?: string) => {
     update(patch as Partial<OverlayState>);
     setTimeout(() => demo(key), 200);
   };
-  const str = (k: string) => String(look[k] ?? "");
+  const str = (k: string) => String(view[k] ?? "");
   const n = (k: string) => Number(vals[k]) || 0;
 
   async function act(a: Record<string, unknown>) {
@@ -152,11 +156,11 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
   };
 
   // What the preview shows: the look, plus the numbers (and the live Discord counts).
-  const previewValues: Vals = kind === "goal" ? { ...vals, target: look.target } : kind === "discord" ? { members: live.members, online: live.online } : vals;
-  const previewLook = kind === "discord" && !str("invite") ? { ...look, invite: live.invite || "discord.gg/yourcode" } : look;
+  const previewValues: Vals = kind === "goal" ? { ...vals, target: view.target } : kind === "discord" ? { members: live.members, online: live.online } : vals;
+  const previewLook = kind === "discord" && !str("invite") ? { ...view, invite: live.invite || "discord.gg/yourcode" } : view;
   const { ...defaults } = info.defaults;
   for (const k of OVERLAY_VALUE_KEYS[kind]) delete (defaults as Vals)[k];
-  const changed = Object.keys(defaults).some((k) => JSON.stringify(look[k]) !== JSON.stringify((defaults as Vals)[k]));
+  const changed = Object.keys(defaults).some((k) => JSON.stringify(view[k]) !== JSON.stringify((defaults as Vals)[k]));
 
   const pairStepper = (stat: string, name: string, color: string) => (
     <div className="rounded-lg border border-white/10 p-3 text-center">
@@ -208,7 +212,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
       </>
     );
   } else if (kind === "message") {
-    const list = (look.msgs as string[]) ?? [];
+    const list = (view.msgs as string[]) ?? [];
     const say = String(vals.say || "");
     const cycling = !!vals.cycle;
     const at = list.length ? (n("idx") + messageStep({ ...look, ...vals })) % list.length : 0;
@@ -218,7 +222,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         <p className="text-3xl font-extrabold text-[#f9c933] my-1 break-words">{messageText({ ...look, ...vals }) || "—"}</p>
         {cycling && (
           <p className={hint}>
-            🔁 Cycling every {String(look.every)} seconds{say ? ". Paused while your typed message shows." : "."}
+            🔁 Cycling every {String(view.every)} seconds{say ? ". Paused while your typed message shows." : "."}
           </p>
         )}
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3">
@@ -274,7 +278,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         <div className="mt-3">
           <Toggle on={cycling} name="Cycle through all messages" desc="Steps through every message in your list by itself." onChange={(on) => act({ op: "cycle", on })} />
         </div>
-        <Choices title="Next message every" cols={3} items={MESSAGE_EVERY} value={Number(look.every)} onPick={(every) => update({ every })} />
+        <Choices title="Next message every" cols={3} items={MESSAGE_EVERY} value={Number(view.every)} onPick={(every) => update({ every })} />
       </>
     );
   } else if (kind === "winloss") {
@@ -297,7 +301,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
   } else if (kind === "timer") {
     const tv = vals.timer as TimerValue;
     const st = { ...look, timer: tv } as OverlayState;
-    const up = look.timerMode === "up";
+    const up = view.timerMode === "up";
     controls = (
       <>
         <p className="text-5xl font-extrabold tabular-nums text-white my-2">{formatClock(timerNow(st), up)}</p>
@@ -325,10 +329,10 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
     controls = (
       <>
         <p className="text-4xl font-extrabold tabular-nums text-[#f9c933] my-2">
-          {n("cur").toLocaleString()} / {Number(look.target).toLocaleString()}
+          {n("cur").toLocaleString()} / {Number(view.target).toLocaleString()}
         </p>
         <div className="h-3 rounded-full bg-black/40 overflow-hidden">
-          <div className="h-full bg-[#f9c933]" style={{ width: `${Math.min(100, (n("cur") / Math.max(1, Number(look.target))) * 100)}%` }} />
+          <div className="h-full bg-[#f9c933]" style={{ width: `${Math.min(100, (n("cur") / Math.max(1, Number(view.target))) * 100)}%` }} />
         </div>
         <div className="grid grid-cols-4 gap-2 mt-3">
           <button className="neon-button" disabled={busy} onClick={() => act({ add: 1 })}>
@@ -346,10 +350,10 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         </div>
         <label className="block mt-3">
           <span className="text-sm">Goal</span>
-          <input className={`${field} mt-1`} inputMode="numeric" value={String(look.target)} onChange={(e) => update({ target: Math.max(1, Number(e.target.value.replace(/[^0-9]/g, "")) || 1) })} />
+          <input className={`${field} mt-1`} inputMode="numeric" value={String(view.target)} onChange={(e) => update({ target: Math.max(1, Number(e.target.value.replace(/[^0-9]/g, "")) || 1) })} />
         </label>
         <div className="mt-3">
-          <Toggle on={!!look.autoKick} name="Count Kick follows" desc="Each new Kick follower moves the bar by 1 (needs Kick set up in Stream Growth)." onChange={(autoKick) => update({ autoKick })} />
+          <Toggle on={!!view.autoKick} name="Count Kick follows" desc="Each new Kick follower moves the bar by 1 (needs Kick set up in Stream Growth)." onChange={(autoKick) => update({ autoKick })} />
         </div>
       </>
     );
@@ -413,7 +417,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
           </button>
         </form>
         <div className="mt-3">
-          <Toggle on={!!look.autoKick} name="Kick follows show by themselves" desc="New Kick followers appear here (needs Kick set up in Stream Growth)." onChange={(autoKick) => update({ autoKick })} />
+          <Toggle on={!!view.autoKick} name="Kick follows show by themselves" desc="New Kick followers appear here (needs Kick set up in Stream Growth)." onChange={(autoKick) => update({ autoKick })} />
         </div>
       </>
     );
@@ -473,7 +477,11 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         </div>
       </div>
 
+      <ScreenTop {...scr.top} />
+
       <CounterPreview
+        tall={scr.tall}
+        onTall={scr.setTall}
         kind={kind}
         start={{}}
         settings={previewLook}
@@ -515,7 +523,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
                 </p>
                 <textarea
                   className={`${field} min-h-[120px] leading-relaxed`}
-                  value={draft ?? ((look.msgs as string[]) ?? []).join("\n")}
+                  value={draft ?? ((view.msgs as string[]) ?? []).join("\n")}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => {
                     if (draft === null) return;
@@ -530,10 +538,10 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
                       key={p}
                       type="button"
                       className={`${button} !px-2 !py-1 text-xs`}
-                      disabled={((look.msgs as string[]) ?? []).length >= 10}
+                      disabled={((view.msgs as string[]) ?? []).length >= 10}
                       onClick={() => {
                         setDraft(null);
-                        update({ msgs: [...((look.msgs as string[]) ?? []), p].slice(0, 10) });
+                        update({ msgs: [...((view.msgs as string[]) ?? []), p].slice(0, 10) });
                       }}
                     >
                       + {p}
@@ -550,7 +558,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         }
         after={
           <>
-            <ObsCard path={`/overlay/${kind}/${guildId}`} w={look.canvasW} h={look.canvasH} tw={look.tallW} th={look.tallH} />
+            <ObsCard path={`/overlay/${kind}/${guildId}`} w={view.canvasW} h={view.canvasH} tw={view.tallW} th={view.tallH} />
             <NeonCard>
               <p className="font-medium">🎛️ Stream Deck</p>
               <p className={`${hint} mb-2`}>
@@ -571,14 +579,14 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
           {kind === "timer" && (
             <>
               <Choices title="Counts" cols={2} items={[["down", "Down (countdown)"], ["up", "Up (stopwatch)"]] as const} value={str("timerMode")} onPick={(timerMode) => update({ timerMode })} />
-              <Choices title="Countdown length (Restart uses it)" cols={4} items={TIMER_LENGTHS} value={Number(look.timerLen)} onPick={(timerLen) => update({ timerLen })} />
+              <Choices title="Countdown length (Restart uses it)" cols={4} items={TIMER_LENGTHS} value={Number(view.timerLen)} onPick={(timerLen) => update({ timerLen })} />
             </>
           )}
-          <AnimChoices items={info.anims} value={look.anim} onPick={(anim) => pick({ anim })} />
-          <Choices title="Layout" cols={info.layouts.length === 3 ? 3 : 2} items={info.layouts} value={look.layout} onPick={(layout) => pick({ layout })} />
+          <AnimChoices items={info.anims} value={view.anim} onPick={(anim) => pick({ anim })} />
+          <Choices title="Layout" cols={info.layouts.length === 3 ? 3 : 2} items={info.layouts} value={view.layout} onPick={(layout) => pick({ layout })} />
           {iconChoices && <Choices title="Icon" items={iconChoices} value={str("icon")} onPick={(icon) => pick({ icon })} />}
           <CommonLook
-            look={look}
+            look={view}
             pick={pick}
             sounds={info.sounds}
             colorTitle={({ winloss: "Wins number color", timer: "Time color", goal: "Bar and number color", game: "Name color", message: "Message color", ticker: "Name color", discord: "Invite color", challenge: "Number color" } as Record<OverlayKind, string>)[kind]}
@@ -588,13 +596,13 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
               <ColorChoices title="Losses number color" value={str("dcolor")} onPick={(dcolor) => pick({ dcolor }, "losses")} />
               <Choices title="+/− colors" cols={2} items={[["kd", "Wins green, losses red"], ["updown", "Up green, down red"]] as const} value={str("colors")} onPick={(colors) => pick({ colors }, "losses")} />
               <Choices title="+/− words" cols={2} items={[["num", "+1"], ["word", "+1 WIN"]] as const} value={str("dtext")} onPick={(dtext) => pick({ dtext })} />
-              {!!look.streakOn && <Choices title="Win streak every" items={WIN_STREAKS} value={Number(look.streakEvery)} onPick={(streakEvery) => update({ streakEvery })} />}
+              {!!view.streakOn && <Choices title="Win streak every" items={WIN_STREAKS} value={Number(view.streakEvery)} onPick={(streakEvery) => update({ streakEvery })} />}
             </>
           )}
 
           <div className="grid sm:grid-cols-2 gap-2 mt-4">
             {toggles.map(([k, name, desc]) => (
-              <Toggle key={k} on={!!look[k]} name={name} desc={desc} onChange={(on) => update({ [k]: on })} />
+              <Toggle key={k} on={!!view[k]} name={name} desc={desc} onChange={(on) => update({ [k]: on })} />
             ))}
           </div>
 
@@ -606,8 +614,8 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
               </label>
             ))}
             <label className="block">
-              <span className="text-sm">Size: {look.size}%</span>
-              <input type="range" className="w-full mt-3" min={30} max={250} step={5} value={look.size} onChange={(e) => update({ size: Number(e.target.value) })} />
+              <span className="text-sm">Size: {view.size}%</span>
+              <input type="range" className="w-full mt-3" min={30} max={250} step={5} value={view.size} onChange={(e) => update({ size: Number(e.target.value) })} />
             </label>
           </div>
           {changed && (

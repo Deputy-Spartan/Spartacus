@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CYCLE_DEFAULTS, CYCLE_EFFECTS, CYCLE_KINDS, CYCLE_NAMES, CYCLE_SECONDS, CANVAS_SIZES, TALL_H, TALL_SIZES, TALL_W, cycleMode, type CycleKind, type CycleMode, type OverlayCycle } from "@spartacus/shared";
+import { CYCLE_DEFAULTS, CYCLE_EFFECTS, CYCLE_KINDS, CYCLE_NAMES, CYCLE_SECONDS, CANVAS_SIZES, TALL_H, TALL_SIZES, TALL_W, cycleMode, cycleShared, type CycleKind, type CycleMode, type OverlayCycle } from "@spartacus/shared";
 import { NeonCard } from "../../../../../components/ui/NeonCard";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream, pushVisibility, useOverlayVisibility } from "../../../../../components/streaming/ShowOnStream";
-import { CanvasPicker, Choices, EditorSplit, ObsCard, OBS_H, OBS_W, PreviewPane, TALL_NOTE, WIDE_NOTE, Toggle, button, hint, spotFor } from "../../../../../components/streaming/CounterParts";
+import { CanvasPicker, Choices, EditorSplit, ObsCard, OBS_H, OBS_W, PreviewPane, ScreenTop, TALL_NOTE, WIDE_NOTE, Toggle, button, hint, spotFor, useScreen } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api } from "../../../../../lib/api";
 
@@ -28,7 +28,8 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
   const [err, setErr] = useState("");
   const frame = useRef<HTMLIFrameElement | null>(null);
   const { vis, shown } = useOverlayVisibility(guildId);
-  const [tall, setTall] = useState(false); // preview the Wide or the Tall link
+  // Wide and Tall each keep their own look (effect, dots, bar, spot, size); what's in it and the timing are the same.
+  const scr = useScreen(cycle, setCycle, cycleShared);
 
   useEffect(() => {
     api.getOverlayCycle(guildId).then(setCycle).catch(() => setFailed(true));
@@ -41,7 +42,9 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
   if (failed) return <p className="text-rose-300">Couldn&apos;t load the overlay cycle. Refresh the page to try again.</p>;
   if (!cycle) return <p className="text-slate-400">Loading…</p>;
 
-  const update = (patch: Partial<OverlayCycle>) => setCycle({ ...cycle, ...patch });
+  const tall = scr.tall;
+  const view = scr.shown ?? cycle;
+  const update = (patch: Partial<OverlayCycle>) => scr.edit(patch);
 
   async function setMode(id: CycleKind, mode: CycleMode) {
     setBusy(id);
@@ -64,10 +67,10 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
     update({ list });
   };
 
-  const src = `/overlays/cycle.html?${new URLSearchParams({ preview: "1", g: guildId, api: API_URL })}`;
+  const src = `/overlays/cycle.html?${new URLSearchParams({ preview: "1", g: guildId, api: API_URL, ...(tall ? { vert: "1" } : {}) })}`;
   // Where you dragged it and its size aren't settings to put back here (their own controls do that).
-  const { list: _l, ox: _x, oy: _y, tx: _tx, ty: _ty, zw: _zw, zt: _zt, canvasW: _cw, canvasH: _ch, tallW: _tw, tallH: _th, ...defaults } = CYCLE_DEFAULTS;
-  const changed = (Object.keys(defaults) as Array<keyof typeof defaults>).some((k) => cycle[k] !== defaults[k]);
+  const { list: _l, ox: _x, oy: _y, tx: _tx, ty: _ty, zw: _zw, zt: _zt, canvasW: _cw, canvasH: _ch, tallW: _tw, tallH: _th, vt: _vt, ...defaults } = CYCLE_DEFAULTS;
+  const changed = (Object.keys(defaults) as Array<keyof typeof defaults>).some((k) => view[k] !== defaults[k]);
 
   return (
     <div className="max-w-6xl">
@@ -82,6 +85,8 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
         </div>
       </div>
 
+      <ScreenTop {...scr.top} />
+
       <EditorSplit
         preview={
           <PreviewPane
@@ -91,7 +96,7 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
             frameRef={frame}
             status={status}
             tall={tall}
-            onTall={setTall}
+            onTall={scr.setTall}
             move={spotFor(cycle, tall, update)}
             note="Live: what's in the cycle right now. The checkered part is see-through on stream."
             canvas={
@@ -165,15 +170,15 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
         <NeonCard>
           <p className="font-medium">⚙️ How it cycles</p>
           <label className="block mt-3">
-            <span className="text-sm">Time on each: {cycle.sec} sec</span>
-            <input type="range" className="w-full mt-2" min={CYCLE_SECONDS.min} max={CYCLE_SECONDS.max} step={1} value={cycle.sec} onChange={(e) => update({ sec: Number(e.target.value) })} />
+            <span className="text-sm">Time on each: {view.sec} sec</span>
+            <input type="range" className="w-full mt-2" min={CYCLE_SECONDS.min} max={CYCLE_SECONDS.max} step={1} value={view.sec} onChange={(e) => update({ sec: Number(e.target.value) })} />
           </label>
-          <Choices title="Change effect" items={CYCLE_EFFECTS} value={cycle.fx} onPick={(fx) => update({ fx })} />
+          <Choices title="Change effect" items={CYCLE_EFFECTS} value={view.fx} onPick={(fx) => update({ fx })} />
           <div className="grid sm:grid-cols-2 gap-2 mt-4">
-            <Toggle on={cycle.dots} name="Dots" desc="A dot for each overlay under the box. The gold one is showing." onChange={(dots) => update({ dots })} />
-            <Toggle on={cycle.bar} name="Time bar" desc="A thin bar that fills up until the next one." onChange={(bar) => update({ bar })} />
-            <Toggle on={cycle.shuffle} name="Random order" desc="Mixes up the order each time round." onChange={(shuffle) => update({ shuffle })} />
-            <Toggle on={cycle.jump} name="Show changes right away" desc="When a number changes, like +1 kill, that overlay comes up straight away." onChange={(jump) => update({ jump })} />
+            <Toggle on={view.dots} name="Dots" desc="A dot for each overlay under the box. The gold one is showing." onChange={(dots) => update({ dots })} />
+            <Toggle on={view.bar} name="Time bar" desc="A thin bar that fills up until the next one." onChange={(bar) => update({ bar })} />
+            <Toggle on={view.shuffle} name="Random order" desc="Mixes up the order each time round." onChange={(shuffle) => update({ shuffle })} />
+            <Toggle on={view.jump} name="Show changes right away" desc="When a number changes, like +1 kill, that overlay comes up straight away." onChange={(jump) => update({ jump })} />
           </div>
           {changed && (
             <button className={`${button} mt-3`} onClick={() => update(defaults)}>

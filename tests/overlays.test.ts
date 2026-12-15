@@ -1,7 +1,7 @@
 // Streaming › Overlays rules that don't need Discord or the database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyOverlayAction, cleanCycle, cleanMoney, cleanOverlay, cleanToolSettings, messageStep, messageText, type OverlayState } from "../packages/shared";
+import { applyOverlayAction, cleanCycle, cleanMoney, cleanOverlay, cleanToolSettings, counterShared, cycleShared, messageStep, messageText, onScreen, patchOnScreen, toolShared, type OverlayState } from "../packages/shared";
 
 const msg = (patch: Record<string, unknown> = {}) => cleanOverlay("message", { msgs: ["NEED {n} TO JOIN", "DROP A FOLLOW", "TYPE !discord TO JOIN"], ...patch });
 const act = (st: OverlayState, a: Record<string, unknown>, now = 1_000_000) => {
@@ -120,4 +120,34 @@ test("overlay cycle: Off / Always / Cycle", () => {
   assert.deepEqual(c.list, ["kd", "money"]);
   c = withMode(c, "kd", "off");
   assert.deepEqual(c.list, ["money"]);
+});
+
+test("Wide and Tall: a look change on Tall stays on Tall, words change both", () => {
+  const wide = cleanMoney({ look: "glass", label: "TOTAL", size: 100 });
+  const t = patchOnScreen(wide, { look: "neon", size: 160, label: "BANK", zt: 140 }, true, counterShared);
+  assert.equal(t.look, "glass"); // Wide keeps its look
+  assert.equal(t.size, 100);
+  assert.equal(t.label, "BANK"); // words are shared
+  assert.equal(t.zt, 140); // already per screen
+  assert.deepEqual(t.vt, { look: "neon", size: 160 });
+  const tall = onScreen(t, true);
+  assert.equal(tall.look, "neon");
+  assert.equal(tall.size, 160);
+  assert.equal(onScreen(t, false).look, "glass");
+  // Saved and read back, the Tall look survives; junk in it is cleaned or dropped.
+  const back = cleanMoney({ ...t, vt: { ...(t.vt as object), size: 9999, amount: 5, nope: 1 } });
+  assert.equal(back.vt?.look, "neon");
+  assert.ok(Number(back.vt?.size) <= 250);
+  assert.ok(!("amount" in (back.vt ?? {})) && !("nope" in (back.vt ?? {})));
+});
+
+test("Wide and Tall: overlays, tools and the cycle each keep a Tall look", () => {
+  const ov = cleanOverlay("game", { vt: { look: "neon", game: "nope" } });
+  assert.deepEqual(ov.vt, { look: "neon" });
+  const tool = cleanToolSettings("afk", patchOnScreen(cleanToolSettings("afk", {}), { pos: "tr" }, true, toolShared("afk")));
+  assert.equal(typeof tool.vt, "string"); // tools keep it as text
+  assert.equal(onScreen(tool, true).pos === "tr" || !("pos" in tool), true);
+  const cy = cleanCycle(patchOnScreen(cleanCycle(null), { fx: "fade", sec: 20 }, true, cycleShared));
+  assert.equal(cy.sec, 20); // timing is shared
+  assert.equal(cy.vt.fx ?? cy.fx, onScreen(cy, true).fx);
 });

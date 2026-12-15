@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MONEY_ANIMS, MONEY_DEFAULTS, MONEY_LAYOUTS, MONEY_SOUNDS, formatMoney, type CounterLook } from "@spartacus/shared";
+import { MONEY_ANIMS, MONEY_DEFAULTS, MONEY_LAYOUTS, MONEY_SOUNDS, formatMoney, counterShared, type CounterLook } from "@spartacus/shared";
 import { NeonCard } from "../../../../../components/ui/NeonCard";
 import { useConfirm } from "../../../../../components/ui/ConfirmDialog";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream } from "../../../../../components/streaming/ShowOnStream";
-import { AnimChoices, Choices, CommonLook, CounterPreview, ObsCard, Toggle, button, demoIn, field, hint } from "../../../../../components/streaming/CounterParts";
+import { AnimChoices, Choices, CommonLook, CounterPreview, ObsCard, ScreenTop, useScreen, Toggle, button, demoIn, field, hint } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api, type MoneyCounterSettings } from "../../../../../lib/api";
 
@@ -26,6 +26,8 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const frame = useRef<HTMLIFrameElement | null>(null);
+  // Wide and Tall each keep their own look; words and sounds are the same on both.
+  const scr = useScreen(look, setLook, counterShared);
   // Taps not sent yet, and the send in progress. Quick taps are added up and
   // sent together, so the buttons never lock and no tap is lost.
   const pending = useRef(0);
@@ -63,7 +65,8 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
   if (failed) return <p className="text-rose-300">Couldn&apos;t load the money counter. Refresh the page to try again.</p>;
   if (!look) return <p className="text-slate-400">Loading…</p>;
 
-  const update = (patch: Partial<Look>) => setLook({ ...look, ...patch });
+  const view = scr.shown ?? look;
+  const update = (patch: Partial<Look>) => scr.edit(patch);
   const demo = (diff: number) => demoIn(frame.current, "amount", diff);
   // Picking an option plays it once so you can see it.
   const pick = (patch: Partial<CounterLook> | Partial<Look>) => {
@@ -117,7 +120,7 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
     await change({ set: 0 });
   }
   const { amount: _a, ...defaults } = MONEY_DEFAULTS;
-  const changed = (Object.keys(defaults) as Array<keyof Look>).some((k) => look[k] !== defaults[k]);
+  const changed = (Object.keys(defaults) as Array<keyof Look>).some((k) => view[k] !== defaults[k]);
 
   return (
     <div className="max-w-6xl">
@@ -132,7 +135,11 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
         </div>
       </div>
 
+      <ScreenTop {...scr.top} />
+
       <CounterPreview
+        tall={scr.tall}
+        onTall={scr.setTall}
         kind="money"
         start={{ amount: String(start) }}
         settings={look}
@@ -160,7 +167,7 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
               Reset to 0
             </button>
           </div>
-          <p className="text-4xl sm:text-5xl font-extrabold text-[#f9c933] my-3 break-all tabular-nums">{formatMoney(amount, look.prefix, look.suffix)}</p>
+          <p className="text-4xl sm:text-5xl font-extrabold text-[#f9c933] my-3 break-all tabular-nums">{formatMoney(amount, view.prefix, view.suffix)}</p>
           <label className="block">
             <span className="text-sm">Amount</span>
             <input className={`${field} mt-1 text-base`} inputMode="numeric" value={entry} maxLength={16} onChange={(e) => setEntry(e.target.value)} placeholder="100000" />
@@ -182,7 +189,7 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
         }
         after={
           <>
-            <ObsCard path={`/overlay/money/${guildId}`} w={look.canvasW} h={look.canvasH} tw={look.tallW} th={look.tallH} />
+            <ObsCard path={`/overlay/money/${guildId}`} w={view.canvasW} h={view.canvasH} tw={view.tallW} th={view.tallH} />
             <NeonCard>
               <p className="font-medium">🎛️ Stream Deck</p>
               <p className={`${hint} mb-3`}>
@@ -203,13 +210,13 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
           </>
         }
       >
-          <AnimChoices items={MONEY_ANIMS} value={look.anim} onPick={(anim) => pick({ anim })} />
-          <Choices title="Layout" cols={2} items={MONEY_LAYOUTS} value={look.layout} onPick={(layout) => pick({ layout })} />
-          <CommonLook look={look} pick={pick} sounds={MONEY_SOUNDS} />
+          <AnimChoices items={MONEY_ANIMS} value={view.anim} onPick={(anim) => pick({ anim })} />
+          <Choices title="Layout" cols={2} items={MONEY_LAYOUTS} value={view.layout} onPick={(layout) => pick({ layout })} />
+          <CommonLook look={view} pick={pick} sounds={MONEY_SOUNDS} />
 
           <div className="grid sm:grid-cols-2 gap-2 mt-4">
             <Toggle
-              on={look.bigwin}
+              on={view.bigwin}
               name="Big win celebration"
               desc="Adding 1,000,000 or more also gets the gold glow and sparkles."
               onChange={(bigwin) => {
@@ -217,25 +224,25 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
                 if (bigwin) setTimeout(() => demo(1000000), 200);
               }}
             />
-            <Toggle on={look.short} name="Short numbers" desc="Shows $7.3M instead of $7,300,000." onChange={(short) => update({ short })} />
+            <Toggle on={view.short} name="Short numbers" desc="Shows $7.3M instead of $7,300,000." onChange={(short) => update({ short })} />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3 mt-4">
             <label className="block">
               <span className="text-sm">Words on top</span>
-              <input className={`${field} mt-1`} value={look.label} maxLength={40} placeholder="Leave empty for none" onChange={(e) => update({ label: e.target.value })} />
+              <input className={`${field} mt-1`} value={view.label} maxLength={40} placeholder="Leave empty for none" onChange={(e) => update({ label: e.target.value })} />
             </label>
             <label className="block">
-              <span className="text-sm">Size: {look.size}%</span>
-              <input type="range" className="w-full mt-3" min={30} max={250} step={5} value={look.size} onChange={(e) => update({ size: Number(e.target.value) })} />
+              <span className="text-sm">Size: {view.size}%</span>
+              <input type="range" className="w-full mt-3" min={30} max={250} step={5} value={view.size} onChange={(e) => update({ size: Number(e.target.value) })} />
             </label>
             <label className="block">
               <span className="text-sm">Before the number</span>
-              <input className={`${field} mt-1`} value={look.prefix} maxLength={6} placeholder="e.g. $" onChange={(e) => update({ prefix: e.target.value })} />
+              <input className={`${field} mt-1`} value={view.prefix} maxLength={6} placeholder="e.g. $" onChange={(e) => update({ prefix: e.target.value })} />
             </label>
             <label className="block">
               <span className="text-sm">After the number</span>
-              <input className={`${field} mt-1`} value={look.suffix} maxLength={12} placeholder="e.g.  coins" onChange={(e) => update({ suffix: e.target.value })} />
+              <input className={`${field} mt-1`} value={view.suffix} maxLength={12} placeholder="e.g.  coins" onChange={(e) => update({ suffix: e.target.value })} />
             </label>
           </div>
           {changed && (

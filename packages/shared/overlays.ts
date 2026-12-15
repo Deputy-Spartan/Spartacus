@@ -4,6 +4,7 @@
 // The API, the bot (Stream Deck keys, Kick follows) and the dashboard all
 // change them through applyOverlayAction, so they always agree.
 import { COUNTER_COLORS, COUNTER_DSIZES, type AnimChoice, type CounterLook, cleanColor, cleanCounterLook, cleanText } from "./counters";
+import { cleanVt, counterShared } from "./screens";
 
 export const OVERLAY_KINDS = ["game", "message", "winloss", "timer", "goal", "challenge", "discord", "ticker"] as const;
 export type OverlayKind = (typeof OVERLAY_KINDS)[number];
@@ -267,7 +268,12 @@ const bool = (x: unknown, d: boolean) => (typeof x === "boolean" ? x : d);
 const oneOfN = (x: unknown, list: ReadonlyArray<readonly [number, string]>, d: number) => (list.some(([n]) => n === Number(x)) ? Number(x) : d);
 const names = (x: unknown, n: number, max: number) => (Array.isArray(x) ? x.filter((s) => typeof s === "string").map((s: string) => s.slice(0, max)).slice(0, n) : []);
 
+// The Wide settings, plus vt: what's different on the Tall link.
 export function cleanOverlay(kind: OverlayKind, raw: unknown): OverlayState {
+  const wide = cleanOverlayWide(kind, raw);
+  return { ...wide, vt: cleanVt((raw as { vt?: unknown } | null)?.vt, wide, (x) => cleanOverlayWide(kind, x), counterShared) };
+}
+function cleanOverlayWide(kind: OverlayKind, raw: unknown): OverlayState {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const info = OVERLAYS[kind];
   const d = info.defaults;

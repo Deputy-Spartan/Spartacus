@@ -3,6 +3,7 @@
 // the bot and the overlay all read this. The look settings are shared with
 // the K/D Counter (counters.ts).
 import { MONEY_ANIMS, MONEY_SOUNDS, cleanCounterLook, cleanText, type CounterLook } from "./counters";
+import { cleanVt, counterShared } from "./screens";
 
 export const MONEY_STATE_KEY = "money"; // its row in StreamDeckState
 export const MONEY_MAX = 999_999_999_999;
@@ -46,7 +47,12 @@ export const MONEY_DEFAULTS: MoneyCounter = {
 
 export const clampMoney = (n: number) => Math.max(-MONEY_MAX, Math.min(MONEY_MAX, Math.round(Number.isFinite(n) ? n : 0)));
 
+// The Wide settings, plus vt: what's different on the Tall link.
 export function cleanMoney(v: unknown): MoneyCounter {
+  const wide = cleanMoneyWide(v);
+  return { ...wide, vt: cleanVt((v as { vt?: unknown } | null)?.vt, wide as unknown as Record<string, unknown>, (x) => cleanMoneyWide(x) as unknown as Record<string, unknown>, counterShared) };
+}
+function cleanMoneyWide(v: unknown): MoneyCounter {
   const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   return {
     ...cleanCounterLook(r, MONEY_DEFAULTS, { anims: MONEY_ANIMS, sounds: MONEY_SOUNDS, layouts: MONEY_LAYOUTS }),

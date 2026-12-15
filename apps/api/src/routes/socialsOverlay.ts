@@ -61,6 +61,10 @@ function cleanMove(v: unknown) {
     x: cleanOffset(m.x), y: cleanOffset(m.y), tx: cleanOffset(m.tx), ty: cleanOffset(m.ty),
     zt: Number.isFinite(zt) && zt > 0 ? Math.max(30, Math.min(200, zt)) : 0,
     cw: wide.canvasW, ch: wide.canvasH, tw: tall.tallW, th: tall.tallH,
+    // The Tall link's own style, spot on screen and time up ("" / -1 = same as Wide).
+    vs: STYLES.includes(String(m.vs)) ? String(m.vs) : "",
+    vp: POSITIONS.includes(String(m.vp)) ? String(m.vp) : "",
+    vh: m.vh === undefined || m.vh === null || m.vh === "" || Number(m.vh) < 0 ? -1 : clampInt(m.vh, 0, 600, -1),
   };
 }
 

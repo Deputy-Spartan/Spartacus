@@ -4,6 +4,7 @@
 // StreamDeckState row holds which ones cycle, in order, and how.
 import { OVERLAYS, OVERLAY_KINDS } from "./overlays";
 import { cleanCanvas, cleanOffset, cleanTall, cleanZoom } from "./counters";
+import { cleanVt, cycleShared } from "./screens";
 
 export const OVERLAY_CYCLE_KEY = "overlay-cycle";
 
@@ -48,14 +49,20 @@ export interface OverlayCycle {
   canvasH: number;
   tallW: number; // ...and the Tall link's
   tallH: number;
+  vt: Record<string, unknown>; // what's different on the Tall link (screens.ts)
 }
 
 export const CYCLE_DEFAULTS: OverlayCycle = {
   list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true,
-  ox: 0, oy: 0, tx: 0, ty: 0, zw: 100, zt: 100, canvasW: 1400, canvasH: 500, tallW: 1080, tallH: 1920,
+  ox: 0, oy: 0, tx: 0, ty: 0, zw: 100, zt: 100, canvasW: 1400, canvasH: 500, tallW: 1080, tallH: 1920, vt: {},
 };
 
+// The Wide settings, plus vt: what's different on the Tall link.
 export function cleanCycle(raw: unknown): OverlayCycle {
+  const wide = cleanCycleWide(raw);
+  return { ...wide, vt: cleanVt((raw as { vt?: unknown } | null)?.vt, wide as unknown as Record<string, unknown>, (x) => cleanCycleWide(x) as unknown as Record<string, unknown>, cycleShared) };
+}
+function cleanCycleWide(raw: unknown): OverlayCycle {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const d = CYCLE_DEFAULTS;
   const b = (k: "dots" | "bar" | "shuffle" | "jump") => (typeof r[k] === "boolean" ? (r[k] as boolean) : d[k]);
@@ -77,6 +84,7 @@ export function cleanCycle(raw: unknown): OverlayCycle {
     zt: cleanZoom(r.zt),
     ...cleanCanvas(r.canvasW, r.canvasH, d.canvasW, d.canvasH),
     ...cleanTall(r.tallW, r.tallH),
+    vt: {},
   };
 }
 

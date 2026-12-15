@@ -20,6 +20,15 @@ window.SpartacusSizeCheck = (() => {
   };
 })();
 
+// Settings as they show on this screen: the Tall link (vert) uses its own
+// look from vt (an object, or JSON text for tools) on top of the Wide one.
+window.SpartacusOnScreen = (s, vert) => {
+  if (!vert || !s) return s;
+  let vt = s.vt;
+  if (typeof vt === "string") { try { vt = JSON.parse(vt); } catch { vt = null; } }
+  return vt && typeof vt === "object" ? { ...s, ...vt } : s;
+};
+
 // The size unit for an overlay made for a baseW x baseH box, on the canvas
 // picked on the dashboard (cw x ch), scaled to the real browser source. So a
 // source at 720 x 1280 looks just like one at 1080 x 1920.

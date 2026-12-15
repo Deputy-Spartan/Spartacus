@@ -14,7 +14,7 @@ type Settings = {
   size: number;
   hold: number;
   every: number;
-  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number };
+  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number; vs?: string; vp?: string; vh?: number };
   updatedAt: string | null;
 };
 
@@ -27,12 +27,13 @@ export async function GET(req: Request, { params }: { params: { guildId: string 
     const res = await fetch(`${API_URL}/public/socials-overlay/${encodeURIComponent(params.guildId)}`, { cache: "no-store" });
     if (res.ok) {
       const s = (await res.json()) as Settings;
-      file = s.style === "gold" ? "gold" : "sticker";
+      // The tall link has its own style, spot on screen, time up and size once you set them.
+      const vert = q.get("vert") === "1";
+      const m = vert ? s.move : undefined;
+      file = (m?.vs || s.style) === "gold" ? "gold" : "sticker";
       q.set("show", s.platforms.map((p) => p.id).join(","));
       for (const p of s.platforms) q.set(p.id, p.name);
-      q.set("pos", s.pos);
-      // The tall link has its own size once you set one.
-      const vert = q.get("vert") === "1";
+      q.set("pos", m?.vp || s.pos);
       q.set("size", String((vert && s.move?.zt) || s.size));
       // The canvas you picked for this link (the overlay checks OBS matches it).
       const cw = vert ? s.move?.tw : s.move?.cw, ch = vert ? s.move?.th : s.move?.ch;
@@ -40,7 +41,7 @@ export async function GET(req: Request, { params }: { params: { guildId: string 
         q.set("cw", String(cw));
         q.set("ch", String(ch));
       }
-      q.set("hold", String(s.hold));
+      q.set("hold", String(m?.vh !== undefined && m.vh >= 0 ? m.vh : s.hold));
       q.set("every", String(s.every));
       // Where you dragged it on the dashboard (the wide and tall links each have their own).
       const ox = Number(vert ? s.move?.tx : s.move?.x) || 0, oy = Number(vert ? s.move?.ty : s.move?.y) || 0;

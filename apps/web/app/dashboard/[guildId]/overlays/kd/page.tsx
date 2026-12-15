@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { KD_ANIMS, KD_COLOR_MODES, KD_DEFAULTS, KD_DTEXTS, KD_LAYOUTS, KD_SOUNDS, KD_STREAKS, kdRatio, type CounterLook } from "@spartacus/shared";
+import { KD_ANIMS, KD_COLOR_MODES, KD_DEFAULTS, KD_DTEXTS, KD_LAYOUTS, KD_SOUNDS, KD_STREAKS, kdRatio, counterShared, type CounterLook } from "@spartacus/shared";
 import { NeonCard } from "../../../../../components/ui/NeonCard";
 import { useConfirm } from "../../../../../components/ui/ConfirmDialog";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream } from "../../../../../components/streaming/ShowOnStream";
-import { AnimChoices, Choices, ColorChoices, CommonLook, CounterPreview, ObsCard, Toggle, button, demoIn, field, hint } from "../../../../../components/streaming/CounterParts";
+import { AnimChoices, Choices, ColorChoices, CommonLook, CounterPreview, ObsCard, ScreenTop, useScreen, Toggle, button, demoIn, field, hint } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api, type KdCounterSettings } from "../../../../../lib/api";
 
@@ -26,6 +26,8 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const frame = useRef<HTMLIFrameElement | null>(null);
+  // Wide and Tall each keep their own look; words and sounds are the same on both.
+  const scr = useScreen(look, setLook, counterShared);
 
   useEffect(() => {
     api
@@ -57,7 +59,8 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
   if (failed) return <p className="text-rose-300">Couldn&apos;t load the K/D counter. Refresh the page to try again.</p>;
   if (!look) return <p className="text-slate-400">Loading…</p>;
 
-  const update = (patch: Partial<Look>) => setLook({ ...look, ...patch });
+  const view = scr.shown ?? look;
+  const update = (patch: Partial<Look>) => scr.edit(patch);
   const demo = (key: "kills" | "deaths", diff: number) => demoIn(frame.current, key, diff);
   const pick = (patch: Partial<CounterLook> | Partial<Look>, key: "kills" | "deaths" = "kills") => {
     update(patch as Partial<Look>);
@@ -81,7 +84,7 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
     await change({ stat: "both", set: 0 });
   }
   const { kills: _k, deaths: _d, streak: _s, ...defaults } = KD_DEFAULTS;
-  const changed = (Object.keys(defaults) as Array<keyof Look>).some((k) => look[k] !== defaults[k]);
+  const changed = (Object.keys(defaults) as Array<keyof Look>).some((k) => view[k] !== defaults[k]);
 
   const Stepper = ({ stat, name, color }: { stat: "kills" | "deaths"; name: string; color: string }) => (
     <div className="rounded-lg border border-white/10 p-3 text-center">
@@ -113,7 +116,11 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
         </div>
       </div>
 
+      <ScreenTop {...scr.top} />
+
       <CounterPreview
+        tall={scr.tall}
+        onTall={scr.setTall}
         kind="kd"
         start={{ kills: String(start.kills), deaths: String(start.deaths) }}
         settings={look}
@@ -137,7 +144,7 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
         }
         after={
           <>
-            <ObsCard path={`/overlay/kd/${guildId}`} w={look.canvasW} h={look.canvasH} tw={look.tallW} th={look.tallH} />
+            <ObsCard path={`/overlay/kd/${guildId}`} w={view.canvasW} h={view.canvasH} tw={view.tallW} th={view.tallH} />
             <NeonCard>
               <p className="font-medium">🎛️ Stream Deck</p>
               <p className={`${hint} mb-3`}>
@@ -178,17 +185,17 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
         </NeonCard>
         }
       >
-          <AnimChoices items={KD_ANIMS} value={look.anim} onPick={(anim) => pick({ anim })} />
-          <Choices title="Layout" items={KD_LAYOUTS} value={look.layout} onPick={(layout) => pick({ layout })} />
-          <CommonLook look={look} pick={pick} sounds={KD_SOUNDS} colorTitle="Kills number color" />
-          <ColorChoices title="Deaths number color" value={look.dcolor} onPick={(dcolor) => pick({ dcolor }, "deaths")} />
-          <Choices title="+/− colors" cols={2} items={KD_COLOR_MODES} value={look.colors} onPick={(colors) => pick({ colors }, "deaths")} />
-          <Choices title="+/− words" cols={2} items={KD_DTEXTS} value={look.dtext} onPick={(dtext) => pick({ dtext })} />
+          <AnimChoices items={KD_ANIMS} value={view.anim} onPick={(anim) => pick({ anim })} />
+          <Choices title="Layout" items={KD_LAYOUTS} value={view.layout} onPick={(layout) => pick({ layout })} />
+          <CommonLook look={view} pick={pick} sounds={KD_SOUNDS} colorTitle="Kills number color" />
+          <ColorChoices title="Deaths number color" value={view.dcolor} onPick={(dcolor) => pick({ dcolor }, "deaths")} />
+          <Choices title="+/− colors" cols={2} items={KD_COLOR_MODES} value={view.colors} onPick={(colors) => pick({ colors }, "deaths")} />
+          <Choices title="+/− words" cols={2} items={KD_DTEXTS} value={view.dtext} onPick={(dtext) => pick({ dtext })} />
 
           <div className="grid sm:grid-cols-2 gap-2 mt-4">
-            <Toggle on={look.ratio} name="Show K/D" desc="A third box with kills ÷ deaths." onChange={(ratio) => update({ ratio })} />
+            <Toggle on={view.ratio} name="Show K/D" desc="A third box with kills ÷ deaths." onChange={(ratio) => update({ ratio })} />
             <Toggle
-              on={look.streakOn}
+              on={view.streakOn}
               name="Kill streak"
               desc="A big KILL STREAK banner with the gold glow. A death starts it over."
               onChange={(streakOn) => {
@@ -197,11 +204,11 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
               }}
             />
           </div>
-          {look.streakOn && (
+          {view.streakOn && (
             <Choices
               title="Kill streak every"
               items={KD_STREAKS}
-              value={look.streakEvery}
+              value={view.streakEvery}
               onPick={(streakEvery) => {
                 update({ streakEvery });
                 setTimeout(() => frame.current?.contentWindow?.postMessage({ type: "counter-streak" }, window.location.origin), 200);
@@ -212,21 +219,21 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
           <div className="grid sm:grid-cols-2 gap-3 mt-4">
             <label className="block">
               <span className="text-sm">Kills word</span>
-              <input className={`${field} mt-1`} value={look.killsLabel} maxLength={24} placeholder="Leave empty for none" onChange={(e) => update({ killsLabel: e.target.value })} />
+              <input className={`${field} mt-1`} value={view.killsLabel} maxLength={24} placeholder="Leave empty for none" onChange={(e) => update({ killsLabel: e.target.value })} />
             </label>
             <label className="block">
               <span className="text-sm">Deaths word</span>
-              <input className={`${field} mt-1`} value={look.deathsLabel} maxLength={24} placeholder="Leave empty for none" onChange={(e) => update({ deathsLabel: e.target.value })} />
+              <input className={`${field} mt-1`} value={view.deathsLabel} maxLength={24} placeholder="Leave empty for none" onChange={(e) => update({ deathsLabel: e.target.value })} />
             </label>
-            {look.ratio && (
+            {view.ratio && (
               <label className="block">
                 <span className="text-sm">K/D word</span>
-                <input className={`${field} mt-1`} value={look.ratioLabel} maxLength={24} placeholder="Leave empty for none" onChange={(e) => update({ ratioLabel: e.target.value })} />
+                <input className={`${field} mt-1`} value={view.ratioLabel} maxLength={24} placeholder="Leave empty for none" onChange={(e) => update({ ratioLabel: e.target.value })} />
               </label>
             )}
             <label className="block">
-              <span className="text-sm">Size: {look.size}%</span>
-              <input type="range" className="w-full mt-3" min={30} max={250} step={5} value={look.size} onChange={(e) => update({ size: Number(e.target.value) })} />
+              <span className="text-sm">Size: {view.size}%</span>
+              <input type="range" className="w-full mt-3" min={30} max={250} step={5} value={view.size} onChange={(e) => update({ size: Number(e.target.value) })} />
             </label>
           </div>
           {changed && (

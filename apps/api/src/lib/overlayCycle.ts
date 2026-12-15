@@ -1,4 +1,4 @@
-import { prisma } from "@spartacus/db";
+import { Prisma, prisma } from "@spartacus/db";
 import { OVERLAY_CYCLE_KEY, cleanCycle, inCycle, type OverlayCycle } from "@spartacus/shared";
 import { loadVisibility } from "./overlayVisibility";
 
@@ -11,10 +11,12 @@ export async function loadCycle(guildId: string): Promise<OverlayCycle> {
 }
 export async function saveCycle(guildId: string, c: OverlayCycle) {
   const value = { ...cleanCycle(c) };
+  // vt (the Tall look) is plain JSON values, already cleaned.
+  const json = value as unknown as Prisma.InputJsonObject;
   await prisma.streamDeckState.upsert({
     where: { guildId_key: { guildId, key: OVERLAY_CYCLE_KEY } },
-    create: { guildId, key: OVERLAY_CYCLE_KEY, value },
-    update: { value },
+    create: { guildId, key: OVERLAY_CYCLE_KEY, value: json },
+    update: { value: json },
   });
   return value;
 }

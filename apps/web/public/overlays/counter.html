@@ -51,7 +51,8 @@ const vert = q.get("vert") === "1";
 function moveTo(s) {
   SpartacusPlace(vert ? s.tx : s.ox, vert ? s.ty : s.oy, vert ? s.zt : s.zw);
 }
-function split(r) {
+function split(raw) {
+  const r = SpartacusOnScreen(raw, vert);
   // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
   document.getElementById("root").style.opacity = r.hidden ? "0" : "1";
   const want = vert ? [Number(r.tallW) || 1080, Number(r.tallH) || 1920] : [Number(r.canvasW) || 1400, Number(r.canvasH) || 500];

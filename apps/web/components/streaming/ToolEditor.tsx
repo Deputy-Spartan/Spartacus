@@ -7,8 +7,8 @@ import { NeonCard } from "../ui/NeonCard";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { PageGuideButton } from "../nav/PageGuideButton";
 import { ShowOnStream } from "./ShowOnStream";
-import { TALL_H, TALL_SIZES, TALL_W } from "@spartacus/shared";
-import { CanvasPicker, TALL_NOTE, WIDE_NOTE, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint, spotFor, type Spot } from "./CounterParts";
+import { TALL_H, TALL_SIZES, TALL_W, toolShared } from "@spartacus/shared";
+import { CanvasPicker, TALL_NOTE, WIDE_NOTE, EditorSplit, HexColor, ObsCard, PreviewPane, ScreenTop, Swatch, Toggle, button, field, hint, spotFor, useScreen, type Spot } from "./CounterParts";
 import { useAutoSave } from "../../lib/useAutoSave";
 import { api } from "../../lib/api";
 
@@ -37,9 +37,10 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tall, setTall] = useState(false);
   const feed = useRef<Feed | null>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
+  // Wide and Tall each keep their own look; words, lists and sounds are the same on both.
+  const scr = useScreen(settings, setSettings, toolShared(kind));
 
   useEffect(() => {
     api
@@ -100,9 +101,11 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
   if (failed) return <p className="text-rose-300">Couldn&apos;t load this tool. Refresh the page to try again.</p>;
   if (!settings || !row) return <p className="text-slate-400">Loading…</p>;
 
+  const view = scr.shown ?? settings;
+  const tall = scr.tall;
   // Picking a corner for the AFK popup undoes a dragged spot.
   const update = (patch: Partial<Settings>) =>
-    setSettings({ ...settings, ...(kind === "afk" && "pos" in patch ? { px: -1, py: -1 } : {}), ...patch } as Settings);
+    scr.edit({ ...(kind === "afk" && "pos" in patch ? { px: -1, py: -1 } : {}), ...patch } as Settings);
   async function act(label: string, a: Record<string, unknown>) {
     setBusy(label);
     setMsg(null);
@@ -125,10 +128,10 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
   };
   const deckCmds = TOOL_COMMANDS.filter((c) => c[2] === kind);
 
-  const W = Number(settings.canvasW) || 1920;
-  const H = Number(settings.canvasH) || 1080;
-  const TW = Number(settings.tallW) || TALL_W;
-  const TH = Number(settings.tallH) || TALL_H;
+  const W = Number(view.canvasW) || 1920;
+  const H = Number(view.canvasH) || 1080;
+  const TW = Number(view.tallW) || TALL_W;
+  const TH = Number(view.tallH) || TALL_H;
   // The preview shows the Wide link or the Tall link; each has its own spot, size and canvas.
   const PW = tall ? TW : W;
   const PH = tall ? TH : H;
@@ -148,6 +151,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
         </div>
       </div>
 
+      <ScreenTop {...scr.top} />
+
       <EditorSplit
         preview={
           <PreviewPane
@@ -159,8 +164,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
             status={autoSave}
             interactive={kind === "afk"}
             tall={tall}
-            onTall={setTall}
-            move={spotFor(settings as Spot, tall, (spot) => update(spot))}
+            onTall={scr.setTall}
+            move={spotFor(view as Spot, tall, (spot) => update(spot))}
             note={kind === "afk" ? "Drag the popup to move it. The checkered part is see-through on stream." : "The checkered part is see-through on stream. Buttons play here too."}
             canvas={
               tall ? (
@@ -191,9 +196,9 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
               </div>
             )}
             {msg && <p className={`text-sm mt-2 ${msg.ok ? "text-emerald-300" : "text-rose-300"}`}>{msg.text}</p>}
-            {kind === "qr" && Number(settings.when) > 0 && (
+            {kind === "qr" && Number(view.when) > 0 && (
               <p className={`${hint} mt-2`}>
-                The preview always shows it. On stream it pops up every {String(settings.when)} minutes for 20 seconds, and 👀 Show now brings it up any time.
+                The preview always shows it. On stream it pops up every {String(view.when)} minutes for 20 seconds, and 👀 Show now brings it up any time.
               </p>
             )}
             {kind === "squad" && <p className={`${hint} mt-2`}>It shows the voice channel you&apos;re in. Join one in Discord to see it in the preview.</p>}
@@ -218,9 +223,9 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
           </NeonCard>
         )}
 
-        {kind === "afk" && <AfkCommands guildId={guildId} settings={settings} update={update} busy={busy} act={act} />}
-        {kind === "wheel" && <WheelSlices settings={settings} update={update} out={(row.state.out as number[] | undefined) ?? []} />}
-        {kind === "wheel" && ["image", "video"].includes(String(settings.hubType)) && <WheelCenter guildId={guildId} settings={settings} update={update} />}
+        {kind === "afk" && <AfkCommands guildId={guildId} settings={view} update={update} busy={busy} act={act} />}
+        {kind === "wheel" && <WheelSlices settings={view} update={update} out={(row.state.out as number[] | undefined) ?? []} />}
+        {kind === "wheel" && ["image", "video"].includes(String(view.hubType)) && <WheelCenter guildId={guildId} settings={view} update={update} />}
 
         <NeonCard>
           <p className="font-medium">🎨 Look and words</p>
@@ -235,11 +240,11 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                     key={k}
                     type="button"
                     role="switch"
-                    aria-checked={!!settings[k]}
-                    onClick={() => update({ [k]: !settings[k] })}
-                    className={`text-sm text-left rounded-lg border px-2.5 py-2 transition-colors ${settings[k] ? "border-neon-blue bg-neon-blue/10 text-white font-semibold" : "border-white/10 text-slate-400 hover:border-white/25"}`}
+                    aria-checked={!!view[k]}
+                    onClick={() => update({ [k]: !view[k] })}
+                    className={`text-sm text-left rounded-lg border px-2.5 py-2 transition-colors ${view[k] ? "border-neon-blue bg-neon-blue/10 text-white font-semibold" : "border-white/10 text-slate-400 hover:border-white/25"}`}
                   >
-                    {settings[k] ? "✓ " : ""}
+                    {view[k] ? "✓ " : ""}
                     {name}
                   </button>
                 ))}
@@ -252,7 +257,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
               <p className="text-sm mb-1.5">{g.title}</p>
               <div className={`grid gap-2 ${g.kind === "big" ? "grid-cols-2 sm:grid-cols-3" : g.kind === "four" ? "grid-cols-4" : "grid-cols-3"}`}>
                 {g.items.map(([id, name, desc]) => {
-                  const on = String(settings[key]) === String(id);
+                  const on = String(view[key]) === String(id);
                   return (
                     <button
                       key={String(id)}
@@ -277,20 +282,20 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                 })}
               </div>
               {(g.swatch || key === "color") && (
-                <div className={`mt-2 flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${g.items.some(([id]) => String(id) === String(settings[key])) ? "border-white/10" : "border-neon-blue bg-neon-blue/10"}`}>
+                <div className={`mt-2 flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${g.items.some(([id]) => String(id) === String(view[key])) ? "border-white/10" : "border-neon-blue bg-neon-blue/10"}`}>
                   <span className="text-sm text-slate-300 flex-1">Your own color</span>
-                  <HexColor label={`${g.title}: your own color`} value={String(settings[key])} onChange={(c) => update({ [key]: c })} />
+                  <HexColor label={`${g.title}: your own color`} value={String(view[key])} onChange={(c) => update({ [key]: c })} />
                 </div>
               )}
-              {key === "preset" && info.sections && <ToolSections sections={info.sections} settings={settings} update={update} />}
+              {key === "preset" && info.sections && <ToolSections sections={info.sections} settings={view} update={update} />}
             </div>
           ))}
-          {info.sections && !info.presets && <ToolSections sections={info.sections} settings={settings} update={update} />}
+          {info.sections && !info.presets && <ToolSections sections={info.sections} settings={view} update={update} />}
 
           {info.toggles.length > 0 && kind !== "stats" && (
             <div className="grid sm:grid-cols-2 gap-2 mt-4">
               {info.toggles.map(([k, name, desc]) => (
-                <Toggle key={k} on={!!settings[k]} name={name} desc={desc} onChange={(on) => update({ [k]: on })} />
+                <Toggle key={k} on={!!view[k]} name={name} desc={desc} onChange={(on) => update({ [k]: on })} />
               ))}
             </div>
           )}
@@ -299,34 +304,19 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
               {info.words.map(([k, name]) => (
                 <label key={k} className="block">
                   <span className="text-sm">{name}</span>
-                  <input className={`${field} mt-1`} value={String(settings[k] ?? "")} maxLength={k === "link" ? 300 : 120} placeholder="Leave empty for none" onChange={(e) => update({ [k]: e.target.value })} />
+                  <input className={`${field} mt-1`} value={String(view[k] ?? "")} maxLength={k === "link" ? 300 : 120} placeholder="Leave empty for none" onChange={(e) => update({ [k]: e.target.value })} />
                 </label>
               ))}
             </div>
           )}
           <button
             className={`${button} mt-4`}
-            onClick={() =>
-              setSettings({
-                ...info.settings,
-                canvasW: W,
-                canvasH: H,
-                ox: settings.ox,
-                oy: settings.oy,
-                tx: settings.tx,
-                ty: settings.ty,
-                zw: settings.zw,
-                zt: settings.zt,
-                tallW: TW,
-                tallH: TH,
-                // Your words, slices and AFK commands stay; only the look goes back.
-                ...Object.fromEntries(
-                  [...info.words.map(([k]) => k), "list", "followUserId", "extra", "hubMedia", "hubText", "chatMsg", "resTop", ...Object.keys(settings).filter((k) => /^s\d+$/.test(k))]
-                    .filter((k) => k in settings)
-                    .map((k) => [k, settings[k]]),
-                ),
-              })
-            }
+            onClick={() => {
+              // Only this screen's look goes back; your words, slices, commands, spot and canvas stay.
+              const shared = toolShared(kind);
+              const keep = new Set(["ox", "oy", "tx", "ty", "zw", "zt", "canvasW", "canvasH", "tallW", "tallH"]);
+              scr.edit(Object.fromEntries(Object.entries(info.settings).filter(([k]) => !shared(k) && !keep.has(k))) as Partial<Settings>);
+            }}
           >
             Back to the default look
           </button>
@@ -344,7 +334,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
 
         <ObsCard path={`/overlay/${kind}/${guildId}`} w={W} h={H} tw={TW} th={TH} note={<p className={`${hint} mt-3`}>This one is your full stream size, so it lines up with your stream. The see-through parts don&apos;t cover anything.</p>} />
 
-        {kind === "wheel" && <WheelLumia guildId={guildId} settings={settings} update={update} />}
+        {kind === "wheel" && <WheelLumia guildId={guildId} settings={view} update={update} />}
 
         {deckCmds.length > 0 && (
           <NeonCard>

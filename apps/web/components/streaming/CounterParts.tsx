@@ -19,6 +19,9 @@ import {
   TALL_W,
   ZOOM_MAX,
   ZOOM_MIN,
+  onScreen,
+  patchOnScreen,
+  tallChanges,
   type AnimChoice,
   type CounterLook,
 } from "@spartacus/shared";
@@ -543,6 +546,54 @@ export function ScreenSwitch({ tall, onTall }: { tall: boolean; onTall: (tall: b
   );
 }
 
+// Which screen a page is set up for, and its settings as they show there.
+// `edit` makes a change on that screen only (shared keys still change both).
+export function useScreen<T extends object>(look: T | null, setLook: (l: T) => void, shared: (key: string) => boolean) {
+  const [tall, setTall] = useState(false);
+  const shown = look ? onScreen(look, tall) : null;
+  const edit = (patch: Partial<T>) => look && setLook(patchOnScreen(look, patch, tall, shared));
+  const changes = look ? tallChanges(look).length : 0;
+  // Make Tall match Wide: drop Tall's own settings (vt was text for tools).
+  const same = () => look && setLook({ ...look, vt: typeof (look as { vt?: unknown }).vt === "string" ? "{}" : {} });
+  return { tall, setTall, shown, edit, changes, same, top: { tall, onTall: setTall, changes, onSame: same } };
+}
+
+// The big Wide / Tall switch at the top of every overlay page. Everything
+// below it (look, layout, size, spot, canvas) is for that screen only; words,
+// messages and sounds are the same on both. `changes` is how many settings
+// Tall has of its own; `onSame` makes Tall match Wide again.
+export function ScreenTop({ tall, onTall, changes = 0, onSame }: { tall: boolean; onTall: (tall: boolean) => void; changes?: number; onSame?: () => void }) {
+  const opt = (v: boolean, label: string, sub: string) => (
+    <button
+      type="button"
+      onClick={() => onTall(v)}
+      aria-pressed={tall === v}
+      className={`flex-1 sm:flex-none text-left rounded-lg border px-3 py-2 transition-colors ${tall === v ? "border-neon-blue bg-neon-blue/15 text-white" : "border-white/10 text-slate-300 hover:border-white/30"}`}
+    >
+      <span className="block text-sm font-semibold">{label}</span>
+      <span className="block text-[11px] text-slate-400">{sub}</span>
+    </button>
+  );
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-2.5 mb-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-2 w-full sm:w-auto" role="group" aria-label="Which screen you're setting up">
+          {opt(false, "📺 Wide", "Your normal stream")}
+          {opt(true, "📱 Tall", "Vertical / TikTok")}
+        </div>
+        <p className={`${hint} flex-1 min-w-[200px]`}>
+          You&apos;re setting up the <strong className="text-slate-300">{tall ? "Tall" : "Wide"}</strong> screen. Look, layout, size, spot and canvas are separate for each. Words, messages and sounds are the same on both.
+        </p>
+        {tall && onSame && changes > 0 && (
+          <button type="button" className={button} onClick={onSame}>
+            Make Tall match Wide
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // The preview card: the real overlay page in a frame, scaled to fit.
 export function PreviewPane({
   src,
@@ -690,8 +741,12 @@ export function CounterPreview({
   after,
   onCanvas,
   onMove,
+  tall,
+  onTall,
   children,
 }: {
+  tall: boolean;
+  onTall: (tall: boolean) => void;
   kind: string;
   start: Record<string, string>;
   settings: object & { canvasW?: number; canvasH?: number } & Spot;
@@ -706,10 +761,10 @@ export function CounterPreview({
   children?: ReactNode;
 }) {
   const [src] = useState(() => `/overlays/counter.html?${new URLSearchParams({ kind, preview: "1", ...start })}`);
-  const [tall, setTall] = useState(false);
-  const send = () => frameRef.current?.contentWindow?.postMessage({ type: "counter", settings, values }, window.location.origin);
+  // The preview shows the settings of the screen picked at the top.
+  const send = () => frameRef.current?.contentWindow?.postMessage({ type: "counter", settings: onScreen(settings, tall), values }, window.location.origin);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(send, [settings, values]);
+  useEffect(send, [settings, values, tall]);
   const w = tall ? settings.tallW ?? TALL_W : settings.canvasW ?? OBS_W, h = tall ? settings.tallH ?? TALL_H : settings.canvasH ?? OBS_H;
   const pick = tall ? onMove && ((tallW: number, tallH: number) => onMove({ tallW, tallH })) : onCanvas;
 
@@ -724,7 +779,7 @@ export function CounterPreview({
           onLoad={send}
           status={status}
           tall={tall}
-          onTall={setTall}
+          onTall={onTall}
           move={onMove && spotFor(settings, tall, onMove)}
           canvas={
             pick && (

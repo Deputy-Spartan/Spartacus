@@ -7,7 +7,7 @@ import { SaveStatus } from "../../../../../components/ui/SaveStatus";
 import { ChannelSelect } from "../../../../../components/ui/ChannelSelect";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream } from "../../../../../components/streaming/ShowOnStream";
-import { CanvasPicker, EditorSplit, MoveBar, MoveLayer, SetupSteps, TALL_NOTE, WIDE_NOTE, type Move } from "../../../../../components/streaming/CounterParts";
+import { CanvasPicker, EditorSplit, MoveBar, MoveLayer, ScreenTop, SetupSteps, TALL_NOTE, WIDE_NOTE, type Move } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api, type SocialsOverlaySettings, type SocialsPlatformId } from "../../../../../lib/api";
 import { ToggleSwitch } from "../../../../../components/ui/ToggleSwitch";
@@ -47,15 +47,23 @@ const tallSize = (s: SocialsOverlaySettings) => s.move?.zt || s.size;
 // The canvas of the Wide or Tall link (what the OBS / Meld browser source is set to).
 const canvasOf = (s: SocialsOverlaySettings, tall: boolean): [number, number] =>
   tall ? [s.move?.tw || 1080, s.move?.th || 1920] : [s.move?.cw || 1920, s.move?.ch || 1080];
+// The look on the Wide or Tall link: Tall has its own style, spot on screen and
+// time up (vs, vp, vh in move), or the same as Wide until you change one there.
+const lookOf = (s: SocialsOverlaySettings, tall: boolean) => {
+  const m = s.move;
+  if (!tall || !m) return { style: s.style, pos: s.pos, hold: s.hold };
+  return { style: m.vs || s.style, pos: m.vp || s.pos, hold: m.vh !== undefined && m.vh >= 0 ? m.vh : s.hold };
+};
 function previewUrl(s: SocialsOverlaySettings, tall: boolean) {
+  const lk = lookOf(s, tall);
   const shown = s.platforms.filter((p) => p.on && p.name.trim());
-  const q = new URLSearchParams({ preview: "1", show: shown.map((p) => p.id).join(","), pos: s.pos, size: String(tall ? tallSize(s) : s.size), hold: String(s.hold), every: "0" });
+  const q = new URLSearchParams({ preview: "1", show: shown.map((p) => p.id).join(","), pos: lk.pos, size: String(tall ? tallSize(s) : s.size), hold: String(lk.hold), every: "0" });
   if (tall) q.set("vert", "1");
   const [cw, ch] = canvasOf(s, tall);
   q.set("cw", String(cw));
   q.set("ch", String(ch));
   for (const p of shown) q.set(p.id, p.name.trim());
-  return `/overlays/${s.style === "gold" ? "gold" : "sticker"}.html?${q}`;
+  return `/overlays/${lk.style === "gold" ? "gold" : "sticker"}.html?${q}`;
 }
 
 type Tab = "names" | "stream" | "discord";
@@ -161,6 +169,13 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
     ? { x: mv.tx, y: mv.ty, onMove: (tx, ty) => update({ move: { ...mv, tx, ty } }), size: { value: tallSize(s), min: 30, max: 200, onSize: (zt) => update({ move: { ...mv, zt } }) } }
     : { x: mv.x, y: mv.y, onMove: (x, y) => update({ move: { ...mv, x, y } }), size: { value: s.size, min: 30, max: 200, onSize: (size) => update({ size }) } };
   const [CW, CH] = canvasOf(s, tall);
+  // Style, spot on screen and time up: for the screen picked at the top.
+  const lk = lookOf(s, tall);
+  const setLk = (p: Partial<ReturnType<typeof lookOf>>) =>
+    tall
+      ? update({ move: { ...mv, ...(p.style !== undefined ? { vs: p.style } : {}), ...(p.pos !== undefined ? { vp: p.pos } : {}), ...(p.hold !== undefined ? { vh: p.hold } : {}) } })
+      : update(p as Partial<SocialsOverlaySettings>);
+  const tallOwn = [mv.vs, mv.vp, mv.vh !== undefined && mv.vh >= 0 ? 1 : 0, mv.zt].filter(Boolean).length;
   const onStream = s.platforms.filter((p) => p.on && p.name.trim());
   const inPost = s.platforms.filter((p) => p.post && p.name.trim());
   const title = s.postTitle?.trim() || SOCIALS_POST_DEFAULTS.title;
@@ -293,6 +308,8 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
         )}
 
         {tab === "stream" && (
+          <>
+          <ScreenTop tall={tall} onTall={setTall} changes={tallOwn} onSame={() => update({ move: { ...mv, vs: "", vp: "", vh: -1, zt: 0 } })} />
           <EditorSplit
             preview={
             <NeonCard className="!p-3 sm:!p-4">
@@ -355,12 +372,12 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                   <button
                     key={id}
                     type="button"
-                    onClick={() => update({ style: id })}
-                    aria-pressed={s.style === id}
-                    className={`text-left rounded-lg border p-3 transition-colors ${s.style === id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"}`}
+                    onClick={() => setLk({ style: id })}
+                    aria-pressed={lk.style === id}
+                    className={`text-left rounded-lg border p-3 transition-colors ${lk.style === id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"}`}
                   >
                     <p className="font-semibold text-sm">
-                      {name} {s.style === id && <span className="text-neon-blue">✓</span>}
+                      {name} {lk.style === id && <span className="text-neon-blue">✓</span>}
                     </p>
                     <p className={hint}>{desc}</p>
                   </button>
@@ -369,7 +386,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-sm">Where on screen</span>
-                  <select className={`${field} mt-1`} value={s.pos} onChange={(e) => update({ pos: e.target.value as SocialsOverlaySettings["pos"] })}>
+                  <select className={`${field} mt-1`} value={lk.pos} onChange={(e) => setLk({ pos: e.target.value as SocialsOverlaySettings["pos"] })}>
                     <option value="left">Bottom left</option>
                     <option value="center">Bottom middle</option>
                     <option value="right">Bottom right</option>
@@ -377,12 +394,12 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                 </label>
                 <div className="block">
                   <span className="text-sm">Size</span>
-                  <p className={`${hint} mt-1.5`}>Under the preview: {s.size}% on Wide, {tallSize(s)}% on Tall. Each screen keeps its own.</p>
+                  <p className={`${hint} mt-1.5`}>Under the preview: {tall ? tallSize(s) : s.size}% on {tall ? "Tall" : "Wide"}. Each screen keeps its own.</p>
                 </div>
                 <label className="block">
                   <span className="text-sm">Stays up for (seconds)</span>
-                  <input type="number" className={`${field} mt-1`} min={0} max={600} value={s.hold} onChange={(e) => update({ hold: Math.max(0, Number(e.target.value) || 0) })} />
-                  <span className={hint}>{s.style === "gold" ? "How long each platform shows." : "0 = stays until you hide it in your streaming app."}</span>
+                  <input type="number" className={`${field} mt-1`} min={0} max={600} value={lk.hold} onChange={(e) => setLk({ hold: Math.max(0, Number(e.target.value) || 0) })} />
+                  <span className={hint}>{lk.style === "gold" ? "How long each platform shows." : "0 = stays until you hide it in your streaming app."}</span>
                 </label>
                 <label className="block">
                   <span className="text-sm">Comes back every (minutes)</span>
@@ -414,6 +431,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
               <p className={`${hint} mt-3`}>After you change something here, the overlay on stream updates within about 20 seconds.</p>
             </NeonCard>
           </EditorSplit>
+          </>
         )}
 
         {tab === "discord" && (

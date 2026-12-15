@@ -65,10 +65,11 @@ addEventListener("message", (e) => {
       root.style.opacity = r.hidden ? "0" : "1";
       // ox, oy: where it was dragged on the dashboard, in % of the canvas
       // (the dashboard preview moves it itself while you drag).
-      const st = r.settings || {};
+      // The Tall link uses its own look (vt) on top of the Wide one.
+      const st = SpartacusOnScreen(r.settings || {}, vert);
       if (vert) SpartacusSizeCheck(Number(st.tallW) || 1080, Number(st.tallH) || 1920);
       else SpartacusSizeCheck(Number(st.canvasW) || 1920, Number(st.canvasH) || 1080);
-      fx.set(r.settings, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
+      fx.set(st, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
       // zw (zt on Tall): its size on that screen.
       SpartacusPlace(vert ? st.tx : st.ox, vert ? st.ty : st.oy, vert ? st.zt : st.zw);
     }).catch(() => null);

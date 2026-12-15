@@ -133,8 +133,9 @@ export interface CounterLook {
   ty?: number;
   zw?: number; // its size on the Wide link, % (100 = normal)
   zt?: number; // ...and on the Tall link
-  tallW?: number; // the Tall link's canvas (your vertical canvas in OBS / Meld)
+  tallW?: number; // the Tall link's canvas (your vertical screen in Meld / OBS)
   tallH?: number;
+  vt?: Record<string, unknown>; // what's different on the Tall link (screens.ts)
 }
 
 // Vertical canvas sizes for the Tall link: [width, height, name].

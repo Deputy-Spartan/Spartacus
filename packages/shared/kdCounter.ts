@@ -2,6 +2,7 @@
 // Stream Deck keys or the dashboard. Same looks and animations as the Money
 // Counter (counters.ts), plus kill streaks.
 import { COUNTER_COLORS, KD_ANIMS, KD_SOUNDS, cleanColor, cleanCounterLook, cleanText, type CounterLook } from "./counters";
+import { cleanVt, counterShared } from "./screens";
 
 export const KD_STATE_KEY = "kd"; // its row in StreamDeckState
 export const KD_MAX = 99_999;
@@ -71,7 +72,12 @@ export const KD_DEFAULTS: KdCounter = {
 
 export const clampKd = (n: number) => Math.max(0, Math.min(KD_MAX, Math.round(Number.isFinite(n) ? n : 0)));
 
+// The Wide settings, plus vt: what's different on the Tall link.
 export function cleanKd(v: unknown): KdCounter {
+  const wide = cleanKdWide(v);
+  return { ...wide, vt: cleanVt((v as { vt?: unknown } | null)?.vt, wide as unknown as Record<string, unknown>, (x) => cleanKdWide(x) as unknown as Record<string, unknown>, counterShared) };
+}
+function cleanKdWide(v: unknown): KdCounter {
   const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const every = Number(r.streakEvery);
   return {

@@ -116,11 +116,13 @@ function next() {
 
 // vert=1: the Tall link, for a 1080x1920 (vertical / TikTok) canvas, with its own spot (tx, ty).
 const vert = q.get("vert") === "1";
-function apply(r) {
+function apply(raw) {
+  // The Tall link uses its own look (vt) on top of the Wide one.
+  const r = SpartacusOnScreen(raw, vert);
   all.style.opacity = r.hidden && !preview ? "0" : "1";
-  const want = vert ? [Number(r.tallW) || 1080, Number(r.tallH) || 1920] : [Number(r.canvasW) || 1400, Number(r.canvasH) || 500];
-  if (!preview && (want[0] !== canvas[0] || want[1] !== canvas[1])) { canvas = want; fitU(); }
-  SpartacusSizeCheck(want[0], want[1]);
+  const cv = vert ? [Number(r.tallW) || 1080, Number(r.tallH) || 1920] : [Number(r.canvasW) || 1400, Number(r.canvasH) || 500];
+  if (!preview && (cv[0] !== canvas[0] || cv[1] !== canvas[1])) { canvas = cv; fitU(); }
+  SpartacusSizeCheck(cv[0], cv[1]);
   // ox, oy (tx, ty on Tall): where it was dragged on the dashboard, in % of
   // the canvas, and zw (zt on Tall) its size there (the dashboard preview
   // moves it itself while you drag). After this update has drawn it.
@@ -143,7 +145,7 @@ function apply(r) {
     const key = changeKey(it.kind, it.state);
     if (!fresh && r.jump && key && L.key !== null && key !== L.key && it.kind !== showing) jumpTo = order.indexOf(it.kind);
     L.key = key;
-    L.fx.set(...split(it.kind, it.state));
+    L.fx.set(...split(it.kind, SpartacusOnScreen(it.state, vert)));
     if (fresh) L.fx.start();
   }
   document.getElementById("empty").classList.toggle("show", !order.length);

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CYCLE_DEFAULTS, CYCLE_EFFECTS, CYCLE_KINDS, CYCLE_NAMES, CYCLE_SECONDS, TALL_H, TALL_W, cycleMode, type CycleKind, type CycleMode, type OverlayCycle } from "@spartacus/shared";
+import { CYCLE_DEFAULTS, CYCLE_EFFECTS, CYCLE_KINDS, CYCLE_NAMES, CYCLE_SECONDS, CANVAS_SIZES, TALL_H, TALL_SIZES, TALL_W, cycleMode, type CycleKind, type CycleMode, type OverlayCycle } from "@spartacus/shared";
 import { NeonCard } from "../../../../../components/ui/NeonCard";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream, pushVisibility, useOverlayVisibility } from "../../../../../components/streaming/ShowOnStream";
-import { Choices, EditorSplit, ObsCard, OBS_H, OBS_W, PreviewPane, Toggle, button, hint, spotFor } from "../../../../../components/streaming/CounterParts";
+import { CanvasPicker, Choices, EditorSplit, ObsCard, OBS_H, OBS_W, PreviewPane, TALL_NOTE, Toggle, button, hint, spotFor } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api } from "../../../../../lib/api";
 
@@ -66,7 +66,7 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
 
   const src = `/overlays/cycle.html?${new URLSearchParams({ preview: "1", g: guildId, api: API_URL })}`;
   // Where you dragged it and its size aren't settings to put back here (their own controls do that).
-  const { list: _l, ox: _x, oy: _y, tx: _tx, ty: _ty, zw: _zw, zt: _zt, ...defaults } = CYCLE_DEFAULTS;
+  const { list: _l, ox: _x, oy: _y, tx: _tx, ty: _ty, zw: _zw, zt: _zt, canvasW: _cw, canvasH: _ch, tallW: _tw, tallH: _th, ...defaults } = CYCLE_DEFAULTS;
   const changed = (Object.keys(defaults) as Array<keyof typeof defaults>).some((k) => cycle[k] !== defaults[k]);
 
   return (
@@ -82,7 +82,31 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
         </div>
       </div>
 
-      <EditorSplit preview={<PreviewPane src={src} w={tall ? TALL_W : OBS_W} h={tall ? TALL_H : OBS_H} frameRef={frame} status={status} tall={tall} onTall={setTall} move={spotFor(cycle, tall, update)} note="Live: what's in the cycle right now. The checkered part is see-through on stream." />}>
+      <EditorSplit
+        preview={
+          <PreviewPane
+            src={src}
+            w={tall ? cycle.tallW || TALL_W : cycle.canvasW || OBS_W}
+            h={tall ? cycle.tallH || TALL_H : cycle.canvasH || OBS_H}
+            frameRef={frame}
+            status={status}
+            tall={tall}
+            onTall={setTall}
+            move={spotFor(cycle, tall, update)}
+            note="Live: what's in the cycle right now. The checkered part is see-through on stream."
+            canvas={
+              <CanvasPicker
+                w={tall ? cycle.tallW || TALL_W : cycle.canvasW || OBS_W}
+                h={tall ? cycle.tallH || TALL_H : cycle.canvasH || OBS_H}
+                tall={tall}
+                sizes={tall ? TALL_SIZES : CANVAS_SIZES}
+                onPick={(w, h) => update(tall ? { tallW: w, tallH: h } : { canvasW: w, canvasH: h })}
+                note={tall ? TALL_NOTE : "Use the same Width and Height in OBS. Full screen (your stream size) lines it up with the preview exactly."}
+              />
+            }
+          />
+        }
+      >
         <NeonCard>
           <p className="font-medium">🧩 Your overlays</p>
           <p className={`${hint} mb-2`}>
@@ -160,6 +184,10 @@ export default function OverlayCyclePage({ params }: { params: { guildId: string
 
         <ObsCard
           path={`/overlay/cycle/${guildId}`}
+          w={cycle.canvasW}
+          h={cycle.canvasH}
+          tw={cycle.tallW}
+          th={cycle.tallH}
           note={<p className={`${hint} mt-3`}>Each overlay keeps its own look and size from its own page. Your other overlay sources can stay in OBS: the ones set to Cycle hide there by themselves.</p>}
         />
       </EditorSplit>

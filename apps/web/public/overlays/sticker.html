@@ -67,11 +67,14 @@ const show = (q.get("show") || "twitch,kick,youtube,tiktok,x,discord").split(","
 const hold = Math.max(0, Number(q.get("hold")) || 0) * 1000;
 const every = Math.max(0, Number(q.get("every")) || 0) * 60000;
 const pos = ["left", "center", "right"].includes(q.get("pos")) ? q.get("pos") : "left";
-const size = Math.min(200, Math.max(30, Number(q.get("size")) || 100)) / 100;
 if (q.get("preview") === "1") document.body.classList.add("preview");
 const vert = q.get("vert") === "1";
 if (vert) document.body.classList.add("vert");
-setTimeout(() => SpartacusSizeCheck(vert ? 1080 : 1920, vert ? 1920 : 1080), 1500);
+// The canvas you picked on the dashboard (cw x ch). It's made for 1920x1080
+// (1080x1920 on Tall), so on any other canvas it grows or shrinks to match.
+const cw = Number(q.get("cw")) || (vert ? 1080 : 1920), ch = Number(q.get("ch")) || (vert ? 1920 : 1080);
+const size = (Math.min(200, Math.max(30, Number(q.get("size")) || 100)) / 100) * Math.min(innerWidth / (vert ? 1080 : 1920), innerHeight / (vert ? 1920 : 1080));
+setTimeout(() => SpartacusSizeCheck(cw, ch), 1500);
 // ox, oy: where it was dragged on the dashboard, in % of the canvas.
 if (Number(q.get("ox")) || Number(q.get("oy"))) document.body.style.transform = `translate(${Number(q.get("ox")) || 0}vw, ${Number(q.get("oy")) || 0}vh)`;
 

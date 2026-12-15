@@ -52,7 +52,7 @@ function moveTo(s) {
 function split(r) {
   // Hidden on stream (dashboard or Stream Deck): fade out, keep everything.
   document.getElementById("root").style.opacity = r.hidden ? "0" : "1";
-  if (vert) SpartacusSizeCheck(1080, 1920);
+  if (vert) SpartacusSizeCheck(Number(r.tallW) || 1080, Number(r.tallH) || 1920);
   else SpartacusSizeCheck(Number(r.canvasW), Number(r.canvasH));
   const look = { ...r, kind };
   delete look.hidden;

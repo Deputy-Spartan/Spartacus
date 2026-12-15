@@ -15,6 +15,7 @@ import {
   COUNTER_SPOTS,
   COUNTER_VOLUMES,
   TALL_H,
+  TALL_SIZES,
   TALL_W,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -512,7 +513,8 @@ export function SizeBar({ size, label = "📏 Size" }: { size: SizeControl; labe
 // a 1080x1920 vertical / TikTok canvas). Each keeps its own spot: ox, oy on
 // Wide and tx, ty on Tall, in % of the canvas.
 // zw and zt are its size on each, in % (100 = normal).
-export type Spot = { ox?: number; oy?: number; tx?: number; ty?: number; zw?: number; zt?: number };
+// tallW x tallH is the Tall link's canvas.
+export type Spot = { ox?: number; oy?: number; tx?: number; ty?: number; zw?: number; zt?: number; tallW?: number; tallH?: number };
 export function spotFor(s: Spot, tall: boolean, onMove: (patch: Spot) => void): Move {
   const z = Number(tall ? s.zt : s.zw) || 100;
   const size: SizeControl = { value: z, min: ZOOM_MIN, max: ZOOM_MAX, onSize: (v) => onMove(tall ? { zt: v } : { zw: v }) };
@@ -595,7 +597,9 @@ export function PreviewPane({
       {onTall && (
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <ScreenSwitch tall={!!tall} onTall={onTall} />
-          <span className={hint}>{tall ? `Tall link · ${TALL_W} × ${TALL_H}` : `Wide link · ${w} × ${h}`}. Each keeps its own spot.</span>
+          <span className={hint}>
+            {tall ? "Tall" : "Wide"} link · {w} × {h}. Each keeps its own spot, size and canvas.
+          </span>
         </div>
       )}
       <div ref={box} className="relative overflow-hidden rounded-lg border border-white/10 bg-black w-full mx-auto" style={{ aspectRatio: `${w} / ${h}`, maxHeight: "55vh", maxWidth: `calc(55vh * ${w / h})` }}>
@@ -617,15 +621,32 @@ export function PreviewPane({
   );
 }
 
+// What to say under the Tall canvas picker.
+export const TALL_NOTE = "Pick your vertical canvas (OBS: the vertical canvas size; Meld: the vertical layout size), and use the same Width and Height on the browser source.";
+
 // The OBS browser source size: a few ready sizes, or type your own.
-export function CanvasPicker({ w, h, sizes, onPick, note }: { w: number; h: number; sizes: ReadonlyArray<readonly [number, number, string]>; onPick: (w: number, h: number) => void; note: string }) {
+export function CanvasPicker({
+  w,
+  h,
+  sizes,
+  onPick,
+  note,
+  tall = false,
+}: {
+  w: number;
+  h: number;
+  sizes: ReadonlyArray<readonly [number, number, string]>;
+  onPick: (w: number, h: number) => void;
+  note: string;
+  tall?: boolean;
+}) {
   const commit = (nw: number, nh: number) => {
-    if (Number.isFinite(nw) && Number.isFinite(nh) && nw >= 200 && nh >= 100 && nw <= 3840 && nh <= 2160 && (nw !== w || nh !== h)) onPick(Math.round(nw), Math.round(nh));
+    if (Number.isFinite(nw) && Number.isFinite(nh) && nw >= 200 && nh >= 100 && nw <= 3840 && nh <= 3840 && (nw !== w || nh !== h)) onPick(Math.round(nw), Math.round(nh));
   };
   return (
     <details className="mt-3 rounded-lg border border-white/10 px-2.5 py-2">
       <summary className="text-sm cursor-pointer select-none">
-        🖼️ Canvas size <span className="text-slate-400 tabular-nums">{w} × {h}</span>
+        🖼️ {tall ? "Tall" : "Wide"} canvas size <span className="text-slate-400 tabular-nums">{w} × {h}</span>
       </summary>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
         {sizes.map(([sw, sh, name]) => (
@@ -687,7 +708,8 @@ export function CounterPreview({
   const send = () => frameRef.current?.contentWindow?.postMessage({ type: "counter", settings, values }, window.location.origin);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(send, [settings, values]);
-  const w = tall ? TALL_W : settings.canvasW ?? OBS_W, h = tall ? TALL_H : settings.canvasH ?? OBS_H;
+  const w = tall ? settings.tallW ?? TALL_W : settings.canvasW ?? OBS_W, h = tall ? settings.tallH ?? TALL_H : settings.canvasH ?? OBS_H;
+  const pick = tall ? onMove && ((tallW: number, tallH: number) => onMove({ tallW, tallH })) : onCanvas;
 
   return (
     <EditorSplit
@@ -703,14 +725,14 @@ export function CounterPreview({
           onTall={setTall}
           move={onMove && spotFor(settings, tall, onMove)}
           canvas={
-            onCanvas &&
-            !tall && (
+            pick && (
               <CanvasPicker
                 w={w}
                 h={h}
-                sizes={CANVAS_SIZES}
-                onPick={onCanvas}
-                note="Use the same Width and Height in OBS. Full screen (your stream size) lines it up with the preview exactly. Smaller than 1400 × 500 shrinks it to fit."
+                tall={tall}
+                sizes={tall ? TALL_SIZES : CANVAS_SIZES}
+                onPick={pick}
+                note={tall ? TALL_NOTE : "Use the same Width and Height in OBS. Full screen (your stream size) lines it up with the preview exactly. Smaller than 1400 × 500 shrinks it to fit."}
               />
             )
           }
@@ -766,7 +788,7 @@ function ObsLinkRow({ label, size, link }: { label: string; size: string; link: 
 
 // The OBS link card: a Wide link for your normal stream, a Tall link for your
 // vertical (TikTok) canvas.
-export function ObsCard({ path, note, w = OBS_W, h = OBS_H }: { path: string; note?: ReactNode; w?: number; h?: number }) {
+export function ObsCard({ path, note, w = OBS_W, h = OBS_H, tw = TALL_W, th = TALL_H }: { path: string; note?: ReactNode; w?: number; h?: number; tw?: number; th?: number }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const full = fillsScreen(w, h);
   return (
@@ -774,7 +796,7 @@ export function ObsCard({ path, note, w = OBS_W, h = OBS_H }: { path: string; no
       <p className="font-medium">🎥 Add it to OBS</p>
       <p className={`${hint} mb-3`}>Both links keep working when you change anything here.</p>
       <ObsLinkRow label="📺 Wide (normal stream)" size={`${w} × ${h}`} link={`${origin}${path}`} />
-      <ObsLinkRow label="📱 Tall (vertical / TikTok canvas)" size={`${TALL_W} × ${TALL_H}`} link={`${origin}${path}?vert=1`} />
+      <ObsLinkRow label="📱 Tall (vertical / TikTok canvas)" size={`${tw} × ${th}`} link={`${origin}${path}?vert=1`} />
       <ol className="list-decimal pl-5 space-y-1 text-sm text-slate-300">
         <li>In OBS: Sources → + → Browser. Use the Wide link in your normal scenes and the Tall link in your vertical scenes.</li>
         <li>Untick Local file, paste the link into URL, and type the Width and Height shown above it.</li>

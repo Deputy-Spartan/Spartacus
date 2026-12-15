@@ -3,7 +3,7 @@
 // or Cycle (shown by the cycle source, so its own source hides). One
 // StreamDeckState row holds which ones cycle, in order, and how.
 import { OVERLAYS, OVERLAY_KINDS } from "./overlays";
-import { cleanOffset, cleanZoom } from "./counters";
+import { cleanCanvas, cleanOffset, cleanTall, cleanZoom } from "./counters";
 
 export const OVERLAY_CYCLE_KEY = "overlay-cycle";
 
@@ -44,9 +44,16 @@ export interface OverlayCycle {
   ty: number;
   zw: number; // its size on the Wide link, % (100 = normal)
   zt: number; // ...and on the Tall link
+  canvasW: number; // the Wide link's canvas (OBS browser source size)
+  canvasH: number;
+  tallW: number; // ...and the Tall link's
+  tallH: number;
 }
 
-export const CYCLE_DEFAULTS: OverlayCycle = { list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true, ox: 0, oy: 0, tx: 0, ty: 0, zw: 100, zt: 100 };
+export const CYCLE_DEFAULTS: OverlayCycle = {
+  list: [], sec: 10, fx: "fade", dots: true, bar: true, shuffle: false, jump: true,
+  ox: 0, oy: 0, tx: 0, ty: 0, zw: 100, zt: 100, canvasW: 1400, canvasH: 500, tallW: 1080, tallH: 1920,
+};
 
 export function cleanCycle(raw: unknown): OverlayCycle {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -68,6 +75,8 @@ export function cleanCycle(raw: unknown): OverlayCycle {
     ty: cleanOffset(r.ty),
     zw: cleanZoom(r.zw),
     zt: cleanZoom(r.zt),
+    ...cleanCanvas(r.canvasW, r.canvasH, d.canvasW, d.canvasH),
+    ...cleanTall(r.tallW, r.tallH),
   };
 }
 

@@ -66,7 +66,7 @@ addEventListener("message", (e) => {
       // ox, oy: where it was dragged on the dashboard, in % of the canvas
       // (the dashboard preview moves it itself while you drag).
       const st = r.settings || {};
-      if (vert) SpartacusSizeCheck(1080, 1920);
+      if (vert) SpartacusSizeCheck(Number(st.tallW) || 1080, Number(st.tallH) || 1920);
       else SpartacusSizeCheck(Number(st.canvasW) || 1920, Number(st.canvasH) || 1080);
       fx.set(r.settings, fixClock(r.state, r.now), fixLive(r.live, r.now), r.events);
       // zw (zt on Tall): its size on that screen.

@@ -116,8 +116,8 @@ function next() {
 const vert = q.get("vert") === "1";
 function apply(r) {
   all.style.opacity = r.hidden && !preview ? "0" : "1";
-  if (vert) SpartacusSizeCheck(1080, 1920);
-  else SpartacusSizeCheck(1400, 500);
+  if (vert) SpartacusSizeCheck(Number(r.tallW) || 1080, Number(r.tallH) || 1920);
+  else SpartacusSizeCheck(Number(r.canvasW) || 1400, Number(r.canvasH) || 500);
   // ox, oy (tx, ty on Tall): where it was dragged on the dashboard, in % of
   // the canvas, and zw (zt on Tall) its size there (the dashboard preview
   // moves it itself while you drag). After this update has drawn it.

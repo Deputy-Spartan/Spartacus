@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
-import { SOCIAL_PLATFORM_IDS, cleanOffset } from "@spartacus/shared";
+import { SOCIAL_PLATFORM_IDS, cleanCanvas, cleanOffset, cleanTall } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
@@ -55,7 +55,13 @@ function cleanMove(v: unknown) {
   const m = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   // zt: its size on the tall link, 30-200 % (0 = the same as the wide size).
   const zt = Math.round(Number(m.zt));
-  return { x: cleanOffset(m.x), y: cleanOffset(m.y), tx: cleanOffset(m.tx), ty: cleanOffset(m.ty), zt: Number.isFinite(zt) && zt > 0 ? Math.max(30, Math.min(200, zt)) : 0 };
+  // The canvas of each link: cw x ch (wide), tw x th (tall).
+  const wide = cleanCanvas(m.cw, m.ch, 1920, 1080), tall = cleanTall(m.tw, m.th);
+  return {
+    x: cleanOffset(m.x), y: cleanOffset(m.y), tx: cleanOffset(m.tx), ty: cleanOffset(m.ty),
+    zt: Number.isFinite(zt) && zt > 0 ? Math.max(30, Math.min(200, zt)) : 0,
+    cw: wide.canvasW, ch: wide.canvasH, tw: tall.tallW, th: tall.tallH,
+  };
 }
 
 async function load(guildId: string) {

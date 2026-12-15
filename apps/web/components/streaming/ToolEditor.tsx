@@ -7,8 +7,8 @@ import { NeonCard } from "../ui/NeonCard";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { PageGuideButton } from "../nav/PageGuideButton";
 import { ShowOnStream } from "./ShowOnStream";
-import { TALL_H, TALL_W } from "@spartacus/shared";
-import { CanvasPicker, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint, spotFor, type Spot } from "./CounterParts";
+import { TALL_H, TALL_SIZES, TALL_W } from "@spartacus/shared";
+import { CanvasPicker, TALL_NOTE, EditorSplit, HexColor, ObsCard, PreviewPane, Swatch, Toggle, button, field, hint, spotFor, type Spot } from "./CounterParts";
 import { useAutoSave } from "../../lib/useAutoSave";
 import { api } from "../../lib/api";
 
@@ -127,9 +127,11 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
 
   const W = Number(settings.canvasW) || 1920;
   const H = Number(settings.canvasH) || 1080;
-  // The preview shows the Wide link or the Tall (1080x1920) link; each has its own spot.
-  const PW = tall ? TALL_W : W;
-  const PH = tall ? TALL_H : H;
+  const TW = Number(settings.tallW) || TALL_W;
+  const TH = Number(settings.tallH) || TALL_H;
+  // The preview shows the Wide link or the Tall link; each has its own spot, size and canvas.
+  const PW = tall ? TW : W;
+  const PH = tall ? TH : H;
 
   return (
     <div className="max-w-6xl">
@@ -161,13 +163,17 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
             move={spotFor(settings as Spot, tall, (spot) => update(spot))}
             note={kind === "afk" ? "Drag the popup to move it. The checkered part is see-through on stream." : "The checkered part is see-through on stream. Buttons play here too."}
             canvas={
-              !tall && <CanvasPicker
-                w={W}
-                h={H}
-                sizes={kind === "wheel" ? WHEEL_CANVASES : TOOL_CANVASES}
-                onPick={(canvasW, canvasH) => update({ canvasW, canvasH })}
-                note="Match your OBS canvas (OBS Settings → Video → Base resolution) and use the same Width and Height on the browser source."
-              />
+              tall ? (
+                <CanvasPicker w={TW} h={TH} tall sizes={TALL_SIZES} onPick={(tallW, tallH) => update({ tallW, tallH })} note={TALL_NOTE} />
+              ) : (
+                <CanvasPicker
+                  w={W}
+                  h={H}
+                  sizes={kind === "wheel" ? WHEEL_CANVASES : TOOL_CANVASES}
+                  onPick={(canvasW, canvasH) => update({ canvasW, canvasH })}
+                  note="Match your OBS canvas (OBS Settings → Video → Base resolution) and use the same Width and Height on the browser source."
+                />
+              )
             }
           />
         }
@@ -311,6 +317,8 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
                 ty: settings.ty,
                 zw: settings.zw,
                 zt: settings.zt,
+                tallW: TW,
+                tallH: TH,
                 // Your words, slices and AFK commands stay; only the look goes back.
                 ...Object.fromEntries(
                   [...info.words.map(([k]) => k), "list", "followUserId", "extra", "hubMedia", "hubText", "chatMsg", "resTop", ...Object.keys(settings).filter((k) => /^s\d+$/.test(k))]
@@ -334,7 +342,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
           </NeonCard>
         )}
 
-        <ObsCard path={`/overlay/${kind}/${guildId}`} w={W} h={H} note={<p className={`${hint} mt-3`}>This one is your full stream size, so it lines up with your stream. The see-through parts don&apos;t cover anything.</p>} />
+        <ObsCard path={`/overlay/${kind}/${guildId}`} w={W} h={H} tw={TW} th={TH} note={<p className={`${hint} mt-3`}>This one is your full stream size, so it lines up with your stream. The see-through parts don&apos;t cover anything.</p>} />
 
         {kind === "wheel" && <WheelLumia guildId={guildId} settings={settings} update={update} />}
 

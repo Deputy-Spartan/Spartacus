@@ -137,7 +137,7 @@ export default function KdCounterPage({ params }: { params: { guildId: string } 
         }
         after={
           <>
-            <ObsCard path={`/overlay/kd/${guildId}`} w={look.canvasW} h={look.canvasH} />
+            <ObsCard path={`/overlay/kd/${guildId}`} w={look.canvasW} h={look.canvasH} tw={look.tallW} th={look.tallH} />
             <NeonCard>
               <p className="font-medium">🎛️ Stream Deck</p>
               <p className={`${hint} mb-3`}>

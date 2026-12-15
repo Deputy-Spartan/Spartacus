@@ -86,6 +86,17 @@ test("each screen keeps its own size, 30-250 %, 100 when unset", () => {
   assert.equal(cleanMoney({ zt: 55 }).zt, 55);
 });
 
+test("the Tall link has its own canvas, 1080x1920 when unset", () => {
+  assert.deepEqual([cleanOverlay("game", {}).tallW, cleanOverlay("game", {}).tallH], [1080, 1920]);
+  const o = cleanOverlay("message", { tallW: 720, tallH: 1280 });
+  assert.deepEqual([o.tallW, o.tallH], [720, 1280]);
+  const t = cleanToolSettings("wheel", { tallW: 99999, tallH: "x" });
+  assert.deepEqual([t.tallW, t.tallH], [3840, 1920]);
+  const c = cleanCycle({ canvasW: 1920, canvasH: 1080, tallW: 1440, tallH: 2560 });
+  assert.deepEqual([c.canvasW, c.canvasH, c.tallW, c.tallH], [1920, 1080, 1440, 2560]);
+  assert.deepEqual([cleanCycle({}).canvasW, cleanCycle({}).canvasH], [1400, 500]);
+});
+
 // ---- Overlay cycle ----
 import { cleanCycle, cycleMode, withMode, CYCLE_DEFAULTS } from "../packages/shared";
 

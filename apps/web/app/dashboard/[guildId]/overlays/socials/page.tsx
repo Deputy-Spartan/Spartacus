@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SOCIAL_PLATFORMS, SOCIALS_POST_DEFAULTS, socialUrl } from "@spartacus/shared";
+import { CANVAS_SIZES, SOCIAL_PLATFORMS, SOCIALS_POST_DEFAULTS, TALL_SIZES, socialUrl } from "@spartacus/shared";
 import { NeonCard } from "../../../../../components/ui/NeonCard";
 import { SaveStatus } from "../../../../../components/ui/SaveStatus";
 import { ChannelSelect } from "../../../../../components/ui/ChannelSelect";
 import { PageGuideButton } from "../../../../../components/nav/PageGuideButton";
 import { ShowOnStream } from "../../../../../components/streaming/ShowOnStream";
-import { EditorSplit, MoveBar, MoveLayer, type Move } from "../../../../../components/streaming/CounterParts";
+import { CanvasPicker, EditorSplit, MoveBar, MoveLayer, TALL_NOTE, type Move } from "../../../../../components/streaming/CounterParts";
 import { useAutoSave } from "../../../../../lib/useAutoSave";
 import { api, type SocialsOverlaySettings, type SocialsPlatformId } from "../../../../../lib/api";
 import { ToggleSwitch } from "../../../../../components/ui/ToggleSwitch";
@@ -44,10 +44,16 @@ function Tile({ id, size = 36, radius = 10 }: { id: SocialsPlatformId; size?: nu
 // tall = the 1080x1920 (TikTok) version, with the names stacked.
 // Its size on the Tall link: its own, or the same as Wide until you set one.
 const tallSize = (s: SocialsOverlaySettings) => s.move?.zt || s.size;
+// The canvas of the Wide or Tall link (what the OBS / Meld browser source is set to).
+const canvasOf = (s: SocialsOverlaySettings, tall: boolean): [number, number] =>
+  tall ? [s.move?.tw || 1080, s.move?.th || 1920] : [s.move?.cw || 1920, s.move?.ch || 1080];
 function previewUrl(s: SocialsOverlaySettings, tall: boolean) {
   const shown = s.platforms.filter((p) => p.on && p.name.trim());
   const q = new URLSearchParams({ preview: "1", show: shown.map((p) => p.id).join(","), pos: s.pos, size: String(tall ? tallSize(s) : s.size), hold: String(s.hold), every: "0" });
   if (tall) q.set("vert", "1");
+  const [cw, ch] = canvasOf(s, tall);
+  q.set("cw", String(cw));
+  q.set("ch", String(ch));
   for (const p of shown) q.set(p.id, p.name.trim());
   return `/overlays/${s.style === "gold" ? "gold" : "sticker"}.html?${q}`;
 }
@@ -90,12 +96,12 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fit = () => setScale(el.clientWidth / (tall ? 1080 : 1920));
+    const fit = () => setScale(el.clientWidth / (s ? canvasOf(s, tall)[0] : tall ? 1080 : 1920));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [s === null, tab, tall]);
+  }, [s === null, tab, tall, s && canvasOf(s, tall).join("x")]);
 
   // The preview catches up half a second after you stop typing, instead of
   // restarting on every letter.
@@ -154,14 +160,15 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
   const spot: Move = tall
     ? { x: mv.tx, y: mv.ty, onMove: (tx, ty) => update({ move: { ...mv, tx, ty } }), size: { value: tallSize(s), min: 30, max: 200, onSize: (zt) => update({ move: { ...mv, zt } }) } }
     : { x: mv.x, y: mv.y, onMove: (x, y) => update({ move: { ...mv, x, y } }), size: { value: s.size, min: 30, max: 200, onSize: (size) => update({ size }) } };
+  const [CW, CH] = canvasOf(s, tall);
   const onStream = s.platforms.filter((p) => p.on && p.name.trim());
   const inPost = s.platforms.filter((p) => p.post && p.name.trim());
   const title = s.postTitle?.trim() || SOCIALS_POST_DEFAULTS.title;
   const text = s.postText ?? SOCIALS_POST_DEFAULTS.text;
   const obsLink = typeof window !== "undefined" ? `${window.location.origin}/overlay/socials/${guildId}` : "";
   const links = [
-    { id: "wide" as const, label: "📺 Wide (normal stream)", size: "Width 1920, Height 1080.", url: obsLink },
-    { id: "tall" as const, label: "📱 Tall (TikTok / vertical)", size: "Width 1080, Height 1920. Add it to your vertical scenes.", url: `${obsLink}?vert=1` },
+    { id: "wide" as const, label: "📺 Wide (normal stream)", size: `Width ${canvasOf(s, false)[0]}, Height ${canvasOf(s, false)[1]}.`, url: obsLink },
+    { id: "tall" as const, label: "📱 Tall (TikTok / vertical)", size: `Width ${canvasOf(s, true)[0]}, Height ${canvasOf(s, true)[1]}. Add it to your vertical scenes.`, url: `${obsLink}?vert=1` },
   ];
 
   const copy = (which: "wide" | "tall", url: string) => {
@@ -310,18 +317,26 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
                   </button>
                 </div>
               </div>
-              <div ref={box} className={`relative overflow-hidden rounded-lg border border-white/10 bg-black ${tall ? "w-full max-w-[150px] sm:max-w-[220px] lg:max-w-[280px] mx-auto aspect-[9/16]" : "w-full aspect-video"}`}>
+              <div ref={box} className={`relative overflow-hidden rounded-lg border border-white/10 bg-black ${tall ? "w-full max-w-[150px] sm:max-w-[220px] lg:max-w-[280px] mx-auto" : "w-full"}`} style={{ aspectRatio: `${CW} / ${CH}` }}>
                 <iframe
                   ref={frame}
                   key={`${playKey}:${src}`}
                   src={src || undefined}
                   title="Socials overlay preview"
                   className="absolute left-0 top-0 border-0 pointer-events-none"
-                  style={{ width: tall ? 1080 : 1920, height: tall ? 1920 : 1080, transform: `scale(${scale})`, transformOrigin: "0 0" }}
+                  style={{ width: CW, height: CH, transform: `scale(${scale})`, transformOrigin: "0 0" }}
                 />
-                <MoveLayer key={tall ? "tall" : "wide"} frameRef={frame} w={tall ? 1080 : 1920} h={tall ? 1920 : 1080} move={spot} />
+                <MoveLayer key={tall ? "tall" : "wide"} frameRef={frame} w={CW} h={CH} move={spot} />
               </div>
-              <MoveBar frameRef={frame} w={tall ? 1080 : 1920} h={tall ? 1920 : 1080} move={spot} />
+              <MoveBar frameRef={frame} w={CW} h={CH} move={spot} />
+              <CanvasPicker
+                w={CW}
+                h={CH}
+                tall={tall}
+                sizes={tall ? TALL_SIZES : CANVAS_SIZES}
+                onPick={(w, h) => update({ move: { ...mv, ...(tall ? { tw: w, th: h } : { cw: w, ch: h }) } })}
+                note={tall ? TALL_NOTE : "Match your stream canvas (OBS Settings → Video → Base resolution) and use the same Width and Height on the browser source."}
+              />
               {tall && <p className={`${hint} mt-2 text-center`}>Names stack one per line, up near the top so TikTok&apos;s comments don&apos;t cover them.</p>}
               {onStream.length === 0 && <p className="text-xs text-amber-200 mt-2">Tick Stream on a platform in Your names and type its name to see it.</p>}
             </NeonCard>

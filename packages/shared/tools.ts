@@ -7,7 +7,7 @@
 // The OBS page (apps/web/public/overlays/tool.html) draws `state` and plays
 // each new event once. The dashboard, Stream Deck, Kick events and stream chat
 // all change it through applyToolAction, so they always agree.
-import { cleanCanvas, cleanOffset, cleanZoom } from "./counters";
+import { cleanCanvas, cleanOffset, cleanTall, cleanZoom } from "./counters";
 
 export const TOOL_KINDS = ["chat", "stats", "clip", "cmds", "qr", "squad", "poll", "wheel", "dice", "predict", "welcome", "cmdfx", "afk"] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
@@ -626,6 +626,8 @@ export function cleanToolSettings(kind: ToolKind, raw: unknown): ToolRow["settin
   // Its size on each screen (%).
   out.zw = cleanZoom(r.zw);
   out.zt = cleanZoom(r.zt);
+  // The Tall link's canvas.
+  Object.assign(out, cleanTall(r.tallW, r.tallH));
   return out;
 }
 export function cleanToolRow(kind: ToolKind, raw: unknown): ToolRow {

@@ -133,7 +133,22 @@ export interface CounterLook {
   ty?: number;
   zw?: number; // its size on the Wide link, % (100 = normal)
   zt?: number; // ...and on the Tall link
+  tallW?: number; // the Tall link's canvas (your vertical canvas in OBS / Meld)
+  tallH?: number;
 }
+
+// Vertical canvas sizes for the Tall link: [width, height, name].
+export const TALL_SIZES = [
+  [1080, 1920, "Full HD"],
+  [720, 1280, "720p"],
+  [1440, 2560, "1440p"],
+  [2160, 3840, "4K"],
+] as const;
+// Any size you type works (each side 200-3840); 1080 x 1920 when unset.
+export const cleanTall = (w: unknown, h: unknown) => {
+  const n = (x: unknown, d: number) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Math.max(200, Math.min(3840, Math.round(Number(x)))) : d);
+  return { tallW: n(w, 1080), tallH: n(h, 1920) };
+};
 
 // The size of an overlay on one screen (Wide or Tall), in %: 100 = normal.
 export const ZOOM_MIN = 30;
@@ -163,7 +178,7 @@ export const CANVAS_SIZES = [
 ] as const;
 export const cleanCanvas = (w: unknown, h: unknown, dw: number, dh: number) => {
   const n = (x: unknown, lo: number, hi: number, d: number) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Math.max(lo, Math.min(hi, Math.round(Number(x)))) : d);
-  return { canvasW: n(w, 200, 3840, dw), canvasH: n(h, 100, 2160, dh) };
+  return { canvasW: n(w, 200, 3840, dw), canvasH: n(h, 100, 3840, dh) };
 };
 
 const oneOf = <T extends string | number>(v: unknown, list: ReadonlyArray<readonly [T, ...unknown[]]>, d: T): T =>
@@ -200,5 +215,6 @@ export function cleanCounterLook(
     ty: cleanOffset(r.ty),
     zw: cleanZoom(r.zw),
     zt: cleanZoom(r.zt),
+    ...cleanTall(r.tallW, r.tallH),
   };
 }

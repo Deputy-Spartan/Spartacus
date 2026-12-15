@@ -550,7 +550,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
         }
         after={
           <>
-            <ObsCard path={`/overlay/${kind}/${guildId}`} w={look.canvasW} h={look.canvasH} />
+            <ObsCard path={`/overlay/${kind}/${guildId}`} w={look.canvasW} h={look.canvasH} tw={look.tallW} th={look.tallH} />
             <NeonCard>
               <p className="font-medium">🎛️ Stream Deck</p>
               <p className={`${hint} mb-2`}>

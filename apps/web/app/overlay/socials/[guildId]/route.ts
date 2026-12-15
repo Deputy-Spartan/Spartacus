@@ -14,7 +14,7 @@ type Settings = {
   size: number;
   hold: number;
   every: number;
-  move?: { x: number; y: number; tx: number; ty: number; zt?: number };
+  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number };
   updatedAt: string | null;
 };
 
@@ -34,6 +34,12 @@ export async function GET(req: Request, { params }: { params: { guildId: string 
       // The tall link has its own size once you set one.
       const vert = q.get("vert") === "1";
       q.set("size", String((vert && s.move?.zt) || s.size));
+      // The canvas you picked for this link (the overlay checks OBS matches it).
+      const cw = vert ? s.move?.tw : s.move?.cw, ch = vert ? s.move?.th : s.move?.ch;
+      if (cw && ch) {
+        q.set("cw", String(cw));
+        q.set("ch", String(ch));
+      }
       q.set("hold", String(s.hold));
       q.set("every", String(s.every));
       // Where you dragged it on the dashboard (the wide and tall links each have their own).

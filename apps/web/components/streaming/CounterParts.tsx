@@ -582,7 +582,7 @@ export function ScreenTop({ tall, onTall, changes = 0, onSame }: { tall: boolean
           {opt(true, "📱 Tall", "Vertical / TikTok")}
         </div>
         <p className={`${hint} flex-1 min-w-[200px]`}>
-          You&apos;re setting up the <strong className="text-slate-300">{tall ? "Tall" : "Wide"}</strong> screen. Look, layout, size, spot and canvas are separate for each. Words, messages and sounds are the same on both.
+          You&apos;re setting up the <strong className="text-slate-300">{tall ? "Tall" : "Wide"}</strong> screen. Everything below is separate for each screen: look, words, messages, sounds, size, spot and canvas. Only the live numbers (and what runs a tool, like the wheel&apos;s slices and chat commands) are the same on both.
         </p>
         {tall && onSame && changes > 0 && (
           <button type="button" className={button} onClick={onSame}>

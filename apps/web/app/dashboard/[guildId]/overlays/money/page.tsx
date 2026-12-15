@@ -26,7 +26,7 @@ export default function MoneyCounterPage({ params }: { params: { guildId: string
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const frame = useRef<HTMLIFrameElement | null>(null);
-  // Wide and Tall each keep their own look; words and sounds are the same on both.
+  // Wide and Tall each keep their own look, words and sounds; the live numbers are the same on both.
   const scr = useScreen(look, setLook, counterShared);
   // Taps not sent yet, and the send in progress. Quick taps are added up and
   // sent together, so the buttons never lock and no tap is lost.

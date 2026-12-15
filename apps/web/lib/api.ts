@@ -2031,7 +2031,7 @@ export interface SocialsOverlaySettings {
   // zt = its size on the tall link (0 = same as size).
   // cw x ch = the wide link's canvas, tw x th = the tall link's.
   // vs, vp, vh: the Tall link's own style, spot on screen and time up ("" / -1 = same as Wide).
-  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number; vs?: string; vp?: string; vh?: number };
+  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number; vs?: string; vp?: string; vh?: number; von?: string[] | null };
   postChannelId: string | null;
   postStyle: "embed" | "plain";
   postTitle: string | null;

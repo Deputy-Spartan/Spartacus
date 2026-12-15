@@ -122,14 +122,15 @@ test("overlay cycle: Off / Always / Cycle", () => {
   assert.deepEqual(c.list, ["money"]);
 });
 
-test("Wide and Tall: a look change on Tall stays on Tall, words change both", () => {
+test("Wide and Tall: look and words changed on Tall stay on Tall, live numbers are shared", () => {
   const wide = cleanMoney({ look: "glass", label: "TOTAL", size: 100 });
-  const t = patchOnScreen(wide, { look: "neon", size: 160, label: "BANK", zt: 140 }, true, counterShared);
+  const t = patchOnScreen(wide, { look: "neon", size: 160, label: "BANK", zt: 140, amount: 50 }, true, counterShared);
   assert.equal(t.look, "glass"); // Wide keeps its look
   assert.equal(t.size, 100);
-  assert.equal(t.label, "BANK"); // words are shared
+  assert.equal(t.label, "TOTAL"); // Wide keeps its words
+  assert.equal(t.amount, 50); // the number is shared
   assert.equal(t.zt, 140); // already per screen
-  assert.deepEqual(t.vt, { look: "neon", size: 160 });
+  assert.deepEqual(t.vt, { look: "neon", size: 160, label: "BANK" });
   const tall = onScreen(t, true);
   assert.equal(tall.look, "neon");
   assert.equal(tall.size, 160);
@@ -150,4 +151,13 @@ test("Wide and Tall: overlays, tools and the cycle each keep a Tall look", () =>
   const cy = cleanCycle(patchOnScreen(cleanCycle(null), { fx: "fade", sec: 20 }, true, cycleShared));
   assert.equal(cy.sec, 20); // timing is shared
   assert.equal(cy.vt.fx ?? cy.fx, onScreen(cy, true).fx);
+});
+test("Wide and Tall: the message box can have its own list on Tall", () => {
+  const st = msg({ vt: { msgs: ["TALL ONE", "TALL TWO", "TALL THREE", "TALL FOUR"] } });
+  assert.equal(st.vt?.msgs && (st.vt.msgs as string[]).length, 4);
+  // "go" to message 4 only works against the Tall list
+  assert.ok("error" in applyOverlayAction("message", st, { op: "go", to: 3 }));
+  const r = act(st, { op: "go", to: 3, vert: true });
+  assert.equal(r.idx, 3);
+  assert.equal(messageText(onScreen(r, true)), "TALL FOUR");
 });

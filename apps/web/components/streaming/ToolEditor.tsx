@@ -39,7 +39,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const feed = useRef<Feed | null>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
-  // Wide and Tall each keep their own look; words, lists and sounds are the same on both.
+  // Wide and Tall each keep their own look, words and sounds; what runs the tool (commands, wheel slices) is the same on both.
   const scr = useScreen(settings, setSettings, toolShared(kind));
 
   useEffect(() => {
@@ -314,7 +314,7 @@ export function ToolEditor({ guildId, kind }: { guildId: string; kind: ToolKind 
             onClick={() => {
               // Only this screen's look goes back; your words, slices, commands, spot and canvas stay.
               const shared = toolShared(kind);
-              const keep = new Set(["ox", "oy", "tx", "ty", "zw", "zt", "canvasW", "canvasH", "tallW", "tallH"]);
+              const keep = new Set(["ox", "oy", "tx", "ty", "zw", "zt", "canvasW", "canvasH", "tallW", "tallH", "hubMedia", "hubText", ...info.words.map(([w]) => w), ...(info.sections ?? []).flatMap((x) => x.fields).filter((f) => f.type === "text").map((f) => f.key)]);
               scr.edit(Object.fromEntries(Object.entries(info.settings).filter(([k]) => !shared(k) && !keep.has(k))) as Partial<Settings>);
             }}
           >

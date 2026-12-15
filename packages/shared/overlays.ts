@@ -4,7 +4,7 @@
 // The API, the bot (Stream Deck keys, Kick follows) and the dashboard all
 // change them through applyOverlayAction, so they always agree.
 import { COUNTER_COLORS, COUNTER_DSIZES, type AnimChoice, type CounterLook, cleanColor, cleanCounterLook, cleanText } from "./counters";
-import { cleanVt, counterShared } from "./screens";
+import { cleanVt, counterShared, onScreen } from "./screens";
 
 export const OVERLAY_KINDS = ["game", "message", "winloss", "timer", "goal", "challenge", "discord", "ticker"] as const;
 export type OverlayKind = (typeof OVERLAY_KINDS)[number];
@@ -399,10 +399,11 @@ export function applyOverlayAction(kind: OverlayKind, cur: OverlayState, a: Over
     case "discord":
       return { error: "The Discord box updates by itself." };
     case "message": {
-      const list = (st.msgs as string[]) ?? [];
+      // Which list: the Tall one when the button was pressed while setting up Tall.
+      const list = ((a.vert ? onScreen(st, true) : st).msgs as string[]) ?? [];
       const len = Math.max(1, list.length);
       // Lock in where cycling has got to, so every change starts from what's on stream.
-      st.idx = ((Number(st.idx) || 0) + messageStep(st, now)) % len;
+      st.idx = ((Number(st.idx) || 0) + messageStep(a.vert ? onScreen(st, true) : st, now)) % len;
       st.cycleAt = now;
       const toNumberLine = () => {
         const i = list.findIndex((m) => m.includes("{n}"));

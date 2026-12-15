@@ -56,24 +56,20 @@ export function cleanVt(rawVt: unknown, wide: Record<string, unknown>, clean: (r
 }
 
 // Counters and boxes (money, K/D, game, message, win/loss, timer, goal,
-// challenge, Discord box, latest follower): what's shared on both screens.
+// challenge, Discord box, latest follower): only the live numbers and what
+// runs them are shared. Words, message lists and sounds are per screen too.
 const COUNTER_SHARED = new Set([
-  // the numbers and what they show
   "amount", "kills", "deaths", "streak", "wins", "losses", "cur", "count", "timer", "game", "recentGames", "type", "name", "recent",
-  "idx", "need", "say", "seq", "cycle", "cycleAt", "msgs", "every", "timerMode", "timerLen", "target", "autoKick", "upBad",
-  // words
-  "icon", "sub", "tag", "fullText", "doneText", "goalDone", "invite", "label", "prefix", "suffix",
-  // sound
-  "sound", "volume",
+  // the message box: which message is up (each screen wraps it to its own list), the one-off message and the cycle clock
+  "idx", "need", "say", "seq", "cycle", "cycleAt", "every",
+  "timerMode", "timerLen", "target", "autoKick", "upBad",
 ]);
-export const counterShared = (key: string) => COUNTER_SHARED.has(key) || /Label$/.test(key);
+export const counterShared = (key: string) => COUNTER_SHARED.has(key);
 
-// Tools: their words, lists and sounds are shared.
-const TOOL_SHARED = new Set(["list", "followUserId", "extra", "hubMedia", "hubText", "chatMsg", "resTop", "spinCmd", "backCmd", "sound", "volume"]);
-export const toolSharedKeys = (words: string[], textFields: string[]) => {
-  const set = new Set([...TOOL_SHARED, ...words, ...textFields]);
-  return (key: string) => set.has(key) || /^s\d+$/.test(key);
-};
+// Tools: what makes them work is shared (AFK commands, the wheel's slices and
+// odds, chat commands, whose voice channel). Words, pictures and sounds are per screen.
+const TOOL_SHARED = new Set(["list", "followUserId", "extra", "spinCmd", "backCmd", "chatMsg"]);
+export const toolSharedKeys = (_words: string[], _textFields: string[]) => (key: string) => TOOL_SHARED.has(key) || /^s\d+$/.test(key);
 
 // The overlay cycle: what's in it and the timing are shared; the look (effect, dots, bar) is per screen.
 const CYCLE_SHARED = new Set(["list", "sec", "shuffle", "jump"]);

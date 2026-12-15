@@ -72,7 +72,7 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
   const [draft, setDraft] = useState<string | null>(null); // message list being typed
   const [, setTick] = useState(0);
   const frame = useRef<HTMLIFrameElement | null>(null);
-  // Wide and Tall each keep their own look; words, messages and sounds are the same on both.
+  // Wide and Tall each keep their own look, words, messages and sounds; the live numbers are the same on both.
   const scr = useScreen(look, setLook, counterShared);
 
   useEffect(() => {
@@ -141,7 +141,8 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
     setBusy(true);
     setErr("");
     try {
-      const st = await api.overlayAction(guildId, kind, a);
+      // On Tall, the message buttons go by the Tall message list.
+      const st = await api.overlayAction(guildId, kind, scr.tall ? { ...a, vert: true } : a);
       setVals(splitState(kind, st)[1]);
       return true;
     } catch (e) {
@@ -215,11 +216,11 @@ export function OverlayEditor({ guildId, kind }: { guildId: string; kind: Overla
     const list = (view.msgs as string[]) ?? [];
     const say = String(vals.say || "");
     const cycling = !!vals.cycle;
-    const at = list.length ? (n("idx") + messageStep({ ...look, ...vals })) % list.length : 0;
+    const at = list.length ? (n("idx") + messageStep({ ...view, ...vals })) % list.length : 0;
     controls = (
       <>
         <p className="text-sm text-slate-400">On stream now</p>
-        <p className="text-3xl font-extrabold text-[#f9c933] my-1 break-words">{messageText({ ...look, ...vals }) || "—"}</p>
+        <p className="text-3xl font-extrabold text-[#f9c933] my-1 break-words">{messageText({ ...view, ...vals }) || "—"}</p>
         {cycling && (
           <p className={hint}>
             🔁 Cycling every {String(view.every)} seconds{say ? ". Paused while your typed message shows." : "."}

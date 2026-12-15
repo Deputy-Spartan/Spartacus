@@ -64,6 +64,8 @@ function cleanMove(v: unknown) {
     // The Tall link's own style, spot on screen and time up ("" / -1 = same as Wide).
     vs: STYLES.includes(String(m.vs)) ? String(m.vs) : "",
     vp: POSITIONS.includes(String(m.vp)) ? String(m.vp) : "",
+    // von: the names shown on Tall (null = the same as Wide).
+    von: Array.isArray(m.von) ? [...new Set((m.von as unknown[]).map(String).filter((id) => (SOCIAL_PLATFORM_IDS as readonly string[]).includes(id)))] : null,
     vh: m.vh === undefined || m.vh === null || m.vh === "" || Number(m.vh) < 0 ? -1 : clampInt(m.vh, 0, 600, -1),
   };
 }
@@ -139,7 +141,8 @@ router.get("/public/socials-overlay/:guildId", async (req, res) => {
   if (!/^\d{5,25}$/.test(req.params.guildId)) return res.status(404).json({ error: "Not found" });
   const s = await load(req.params.guildId);
   res.set("Cache-Control", "no-store").json({
-    platforms: s.platforms.filter((p) => p.on && p.name).map((p) => ({ id: p.id, name: p.name })),
+    // Names shown on Wide (on) or on Tall (in move.von).
+    platforms: s.platforms.filter((p) => (p.on || s.move.von?.includes(p.id)) && p.name).map((p) => ({ id: p.id, name: p.name, on: p.on })),
     style: s.style,
     pos: s.pos,
     size: s.size,

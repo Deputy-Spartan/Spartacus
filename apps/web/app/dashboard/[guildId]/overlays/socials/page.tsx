@@ -51,12 +51,13 @@ const canvasOf = (s: SocialsOverlaySettings, tall: boolean): [number, number] =>
 // time up (vs, vp, vh in move), or the same as Wide until you change one there.
 const lookOf = (s: SocialsOverlaySettings, tall: boolean) => {
   const m = s.move;
-  if (!tall || !m) return { style: s.style, pos: s.pos, hold: s.hold };
-  return { style: m.vs || s.style, pos: m.vp || s.pos, hold: m.vh !== undefined && m.vh >= 0 ? m.vh : s.hold };
+  const wideShow = s.platforms.filter((p) => p.on).map((p) => p.id);
+  if (!tall || !m) return { style: s.style, pos: s.pos, hold: s.hold, show: wideShow };
+  return { style: m.vs || s.style, pos: m.vp || s.pos, hold: m.vh !== undefined && m.vh >= 0 ? m.vh : s.hold, show: m.von ?? wideShow };
 };
 function previewUrl(s: SocialsOverlaySettings, tall: boolean) {
   const lk = lookOf(s, tall);
-  const shown = s.platforms.filter((p) => p.on && p.name.trim());
+  const shown = s.platforms.filter((p) => lk.show.includes(p.id) && p.name.trim());
   const q = new URLSearchParams({ preview: "1", show: shown.map((p) => p.id).join(","), pos: lk.pos, size: String(tall ? tallSize(s) : s.size), hold: String(lk.hold), every: "0" });
   if (tall) q.set("vert", "1");
   const [cw, ch] = canvasOf(s, tall);
@@ -144,19 +145,23 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
           <p className="text-xs text-amber-200">Type your names in Your names first.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {named.map(({ p, i }) => (
+            {named.map(({ p, i }) => {
+              // On stream: this screen's list (Tall keeps its own). Post: the Discord post.
+              const on = key === "on" ? lookOf(s, tall).show.includes(p.id) : p.post;
+              return (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setPlatform(i, { [key]: !p[key] })}
-                aria-pressed={p[key]}
-                className={`flex items-center gap-2 text-sm pl-1.5 pr-3 py-1.5 rounded-full border transition-colors ${p[key] ? "border-neon-blue bg-neon-blue/15 text-white" : "border-white/10 text-slate-500 opacity-60 hover:opacity-100"}`}
+                onClick={() => (key === "on" ? toggleShow(i) : setPlatform(i, { post: !p.post }))}
+                aria-pressed={on}
+                className={`flex items-center gap-2 text-sm pl-1.5 pr-3 py-1.5 rounded-full border transition-colors ${on ? "border-neon-blue bg-neon-blue/15 text-white" : "border-white/10 text-slate-500 opacity-60 hover:opacity-100"}`}
               >
                 <Tile id={p.id} size={22} radius={6} />
                 {SOCIAL_PLATFORMS[p.id].label}
-                <span className="text-xs">{p[key] ? "✓" : "off"}</span>
+                <span className="text-xs">{on ? "✓" : "off"}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </NeonCard>
@@ -175,8 +180,14 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
     tall
       ? update({ move: { ...mv, ...(p.style !== undefined ? { vs: p.style } : {}), ...(p.pos !== undefined ? { vp: p.pos } : {}), ...(p.hold !== undefined ? { vh: p.hold } : {}) } })
       : update(p as Partial<SocialsOverlaySettings>);
-  const tallOwn = [mv.vs, mv.vp, mv.vh !== undefined && mv.vh >= 0 ? 1 : 0, mv.zt].filter(Boolean).length;
-  const onStream = s.platforms.filter((p) => p.on && p.name.trim());
+  // Which names show on stream: Wide uses each name's Stream switch, Tall keeps its own list.
+  const toggleShow = (i: number) => {
+    const id = s.platforms[i].id;
+    if (!tall) return setPlatform(i, { on: !s.platforms[i].on });
+    update({ move: { ...mv, von: lk.show.includes(id) ? lk.show.filter((x) => x !== id) : [...lk.show, id] } });
+  };
+  const tallOwn = [mv.vs, mv.vp, mv.vh !== undefined && mv.vh >= 0 ? 1 : 0, mv.zt, mv.von ? 1 : 0].filter(Boolean).length;
+  const onStream = s.platforms.filter((p) => lookOf(s, tall).show.includes(p.id) && p.name.trim());
   const inPost = s.platforms.filter((p) => p.post && p.name.trim());
   const title = s.postTitle?.trim() || SOCIALS_POST_DEFAULTS.title;
   const text = s.postText ?? SOCIALS_POST_DEFAULTS.text;
@@ -309,7 +320,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
 
         {tab === "stream" && (
           <>
-          <ScreenTop tall={tall} onTall={setTall} changes={tallOwn} onSame={() => update({ move: { ...mv, vs: "", vp: "", vh: -1, zt: 0 } })} />
+          <ScreenTop tall={tall} onTall={setTall} changes={tallOwn} onSame={() => update({ move: { ...mv, vs: "", vp: "", vh: -1, zt: 0, von: null } })} />
           <EditorSplit
             preview={
             <NeonCard className="!p-3 sm:!p-4">
@@ -359,7 +370,7 @@ export default function SocialsPage({ params }: { params: { guildId: string } })
             </NeonCard>
             }
           >
-            {picker("on", "📺 What shows on stream", "Tap to turn one on or off. This doesn't change the Discord post.")}
+            {picker("on", tall ? "📱 What shows on Tall" : "📺 What shows on Wide", "Tap to turn one on or off. Each screen has its own list. This doesn't change the Discord post.")}
             <NeonCard>
               <p className="font-medium mb-3">🎨 Look</p>
               <div className="grid grid-cols-2 gap-3 mb-4">

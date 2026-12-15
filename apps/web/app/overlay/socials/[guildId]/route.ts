@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 type Settings = {
-  platforms: Array<{ id: string; name: string }>;
+  platforms: Array<{ id: string; name: string; on?: boolean }>;
   style: string;
   pos: string;
   size: number;
   hold: number;
   every: number;
-  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number; vs?: string; vp?: string; vh?: number };
+  move?: { x: number; y: number; tx: number; ty: number; zt?: number; cw?: number; ch?: number; tw?: number; th?: number; vs?: string; vp?: string; vh?: number; von?: string[] | null };
   updatedAt: string | null;
 };
 
@@ -31,7 +31,9 @@ export async function GET(req: Request, { params }: { params: { guildId: string 
       const vert = q.get("vert") === "1";
       const m = vert ? s.move : undefined;
       file = (m?.vs || s.style) === "gold" ? "gold" : "sticker";
-      q.set("show", s.platforms.map((p) => p.id).join(","));
+      // Which names show: the Tall link keeps its own list once you set one.
+      const list = s.platforms.filter((p) => (m?.von ? m.von.includes(p.id) : p.on !== false));
+      q.set("show", list.map((p) => p.id).join(","));
       for (const p of s.platforms) q.set(p.id, p.name);
       q.set("pos", m?.vp || s.pos);
       q.set("size", String((vert && s.move?.zt) || s.size));

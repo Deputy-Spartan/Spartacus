@@ -142,11 +142,29 @@ export interface BulkFilter {
   filterRoleId?: string | null;
   joinedWithinDays?: number | null;
   includeBots?: boolean;
+  userIds?: string[] | null; // just these members (ticked on the dashboard), instead of the filters above
+  minutes?: number | null; // give it for this long (a timed role); kept here so the job list can show it
 }
+
+export const BULK_PICK_MAX = 1000;
 
 // Every member the bulk change would actually touch.
 export async function bulkTargets(guild: Guild, roleId: string, action: "GIVE" | "TAKE", filter: BulkFilter): Promise<GuildMember[]> {
   const out: GuildMember[] = [];
+  // Ticked members: only them. A timed give also resets the timer for anyone who already has it on a timer.
+  if (filter.userIds?.length) {
+    const timedIds = filter.minutes && action === "GIVE" ? new Set((await prisma.timedRole.findMany({ where: { guildId: guild.id, roleId }, select: { userId: true } })).map((r) => r.userId)) : new Set<string>();
+    const ids = [...new Set(filter.userIds)].slice(0, BULK_PICK_MAX);
+    for (let i = 0; i < ids.length; i += 100) {
+      const batch = await guild.members.fetch({ user: ids.slice(i, i + 100) }).catch(() => null);
+      for (const m of batch?.values() ?? []) {
+        const hasRole = m.roles.cache.has(roleId);
+        if (action === "GIVE" ? hasRole && !timedIds.has(m.id) : !hasRole) continue;
+        out.push(m);
+      }
+    }
+    return out;
+  }
   const since = filter.joinedWithinDays ? Date.now() - filter.joinedWithinDays * 86_400_000 : null;
   let after: string | undefined;
   for (let page = 0; page < 200; page++) {
@@ -183,24 +201,42 @@ export async function startBulk(guild: Guild, roleId: string, action: "GIVE" | "
   const job = await prisma.bulkRoleJob.create({
     data: { guildId: guild.id, roleId, action, filter: filter as object, total: targets.length, changedIds: [], byUserId: actor.id, byName: actor.name },
   });
-  void runBulk(guild, job.id, role, action, targets, actor, "BULK");
+  void runBulk(guild, job.id, role, action, targets, actor, "BULK", action === "GIVE" ? filter.minutes ?? null : null);
   return { ok: true, jobId: job.id };
 }
 
-async function runBulk(guild: Guild, jobId: string, role: Role, action: "GIVE" | "TAKE", targets: GuildMember[], actor: Actor, source: Source) {
+async function runBulk(guild: Guild, jobId: string, role: Role, action: "GIVE" | "TAKE", targets: GuildMember[], actor: Actor, source: Source, minutes: number | null = null) {
+  const expiresAt = minutes ? new Date(Date.now() + minutes * 60_000) : null;
   running.add(jobId);
   const changed: string[] = [];
   let failed = 0;
   const by = { id: actor.id, name: actor.name };
   for (let i = 0; i < targets.length; i++) {
     const m = targets[i];
-    const ok = await (action === "GIVE" ? m.roles.add(role, `Role Manager bulk by ${actor.name}`) : m.roles.remove(role, `Role Manager bulk by ${actor.name}`)).then(
-      () => true,
-      () => false,
-    );
+    const has = m.roles.cache.has(role.id);
+    const ok =
+      action === "GIVE" && has
+        ? true // already has it: only its timer changes
+        : await (action === "GIVE" ? m.roles.add(role, `Role Manager bulk by ${actor.name}`) : m.roles.remove(role, `Role Manager bulk by ${actor.name}`)).then(
+            () => true,
+            () => false,
+          );
     if (ok) {
       changed.push(m.id);
-      await log(guild, m, role, action, source, by, source === "UNDO" ? "Undo of a bulk change" : "Bulk change");
+      // Timed: it comes off by itself later. Taken (or given for good): no timer left.
+      if (expiresAt) {
+        await prisma.timedRole
+          .upsert({
+            where: { guildId_userId_roleId: { guildId: guild.id, userId: m.id, roleId: role.id } },
+            create: { guildId: guild.id, userId: m.id, roleId: role.id, expiresAt, byUserId: actor.id },
+            update: { expiresAt, byUserId: actor.id },
+          })
+          .catch(() => null);
+      } else {
+        await prisma.timedRole.deleteMany({ where: { guildId: guild.id, userId: m.id, roleId: role.id } }).catch(() => null);
+      }
+      const what = source === "UNDO" ? "Undo of a bulk change" : minutes ? `Bulk change, for ${formatDuration(minutes)}` : "Bulk change";
+      await log(guild, m, role, action, source, by, what);
     } else failed++;
     if (i % 10 === 9 || i === targets.length - 1) {
       await prisma.bulkRoleJob.update({ where: { id: jobId }, data: source === "UNDO" ? {} : { done: changed.length, failed } }).catch(() => null);
@@ -211,7 +247,7 @@ async function runBulk(guild: Guild, jobId: string, role: Role, action: "GIVE" |
   } else {
     await prisma.bulkRoleJob.update({ where: { id: jobId }, data: { status: "DONE", done: changed.length, failed, changedIds: changed, finishedAt: new Date() } }).catch(() => null);
     const verb = action === "GIVE" ? "gave" : "took";
-    await postLog(guild, `👥 <@${actor.id}> ${verb} <@&${role.id}> ${action === "GIVE" ? "to" : "from"} **${changed.length}** member${changed.length === 1 ? "" : "s"}${failed ? ` (${failed} failed)` : ""}.`, 0x5865f2);
+    await postLog(guild, `👥 <@${actor.id}> ${verb} <@&${role.id}> ${action === "GIVE" ? "to" : "from"} **${changed.length}** member${changed.length === 1 ? "" : "s"}${minutes ? ` for **${formatDuration(minutes)}**` : ""}${failed ? ` (${failed} failed)` : ""}.`, 0x5865f2);
   }
   running.delete(jobId);
 }
@@ -237,6 +273,33 @@ export async function undoBulk(guild: Guild, jobId: string, actor: Actor): Promi
 }
 
 // ---- Timed roles ----
+
+// Someone left: their timers go too (the roles left with them).
+export async function clearTimedOnLeave(guildId: string, userId: string) {
+  await prisma.timedRole.deleteMany({ where: { guildId, userId } }).catch(() => null);
+}
+
+// Many timed roles at once from the dashboard: end them now, or add time.
+export async function changeTimedMany(guild: Guild, ids: string[], op: "END" | "EXTEND", minutes: number, actor: Actor): Promise<{ ok: boolean; message: string }> {
+  const rows = await prisma.timedRole.findMany({ where: { guildId: guild.id, id: { in: ids.slice(0, BULK_PICK_MAX) } } });
+  if (!rows.length) return { ok: false, message: "Nothing picked." };
+  if (op === "EXTEND") {
+    if (!(minutes > 0)) return { ok: false, message: "Pick how much time to add." };
+    for (const r of rows) await prisma.timedRole.update({ where: { id: r.id }, data: { expiresAt: new Date(r.expiresAt.getTime() + minutes * 60_000) } }).catch(() => null);
+    return { ok: true, message: `Added ${formatDuration(minutes)} to ${rows.length} timed role${rows.length === 1 ? "" : "s"}.` };
+  }
+  let done = 0, failed = 0;
+  for (const r of rows) {
+    const res = await changeRole(guild, r.userId, r.roleId, "TAKE", actor, "DASHBOARD");
+    if (res.ok) done++;
+    else {
+      failed++;
+      // Gone from the server (or the role is gone): drop the timer anyway.
+      await prisma.timedRole.deleteMany({ where: { id: r.id } }).catch(() => null);
+    }
+  }
+  return { ok: true, message: `Ended ${done} timed role${done === 1 ? "" : "s"}${failed ? ` (${failed} couldn't be taken, their timers were cleared)` : ""}.` };
+}
 
 export function startRoleManagerJobs(client: Client) {
   // Bulk changes cut off by a restart can't resume, so mark them stopped.

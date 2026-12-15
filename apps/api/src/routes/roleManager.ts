@@ -76,6 +76,23 @@ router.put(base, requireAuth, requireGuildPermission, async (req: AuthedRequest,
 router.get(`${base}/members`, requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
   const ctx = await context(req, res);
   if (!ctx) return;
+  // ?all=1: everyone in the server (the dashboard lists them all and checks again every so often, so people who leave drop off).
+  if (req.query.all === "1") {
+    const out: ReturnType<typeof memberJson>[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const batch = await ctx.guild.members.list({ limit: 1000, after, cache: false }).catch(() => null);
+      if (!batch) break;
+      for (const m of batch.values()) out.push(memberJson(m, ctx.guild.id));
+      if (batch.size < 1000) break;
+      after = batch.lastKey();
+    }
+    const timed = await prisma.timedRole.findMany({ where: { guildId: ctx.guild.id }, select: { userId: true, roleId: true, expiresAt: true } });
+    const byUser = new Map<string, Array<{ roleId: string; expiresAt: string }>>();
+    for (const r of timed) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), { roleId: r.roleId, expiresAt: r.expiresAt.toISOString() }]);
+    out.sort((a, b) => a.displayName.localeCompare(b.displayName));
+    return res.json(out.map((m) => ({ ...m, timed: byUser.get(m.id) ?? [] })));
+  }
   const q = String(req.query.q ?? "").trim().slice(0, 100);
   if (!q) return res.json([]);
   if (/^\d{15,25}$/.test(q)) {
@@ -113,6 +130,10 @@ function readFilter(body: Record<string, unknown>) {
     filterRoleId: typeof f.filterRoleId === "string" ? f.filterRoleId : null,
     joinedWithinDays: Number(f.joinedWithinDays) > 0 ? Math.min(3650, Math.round(Number(f.joinedWithinDays))) : null,
     includeBots: f.includeBots === true,
+    // Ticked members on the dashboard, instead of the filters above.
+    userIds: Array.isArray(f.userIds) ? f.userIds.filter((x): x is string => typeof x === "string" && /^\d{15,25}$/.test(x)).slice(0, 1000) : null,
+    // Give it for this long (a timed role), up to a year.
+    minutes: Number(f.minutes) > 0 ? Math.min(525_600, Math.round(Number(f.minutes))) : null,
   } as const;
 }
 
@@ -156,12 +177,28 @@ router.get(`${base}/timed`, requireAuth, requireGuildPermission, async (req: Aut
   if (!ctx) return;
   const rows = await prisma.timedRole.findMany({ where: { guildId: ctx.guild.id }, orderBy: { expiresAt: "asc" }, take: 200 });
   const names = new Map<string, string>();
+  const gone = new Set<string>();
   for (const r of rows) {
-    if (names.has(r.userId)) continue;
-    const m = await ctx.guild.members.fetch(r.userId).catch(() => null);
-    names.set(r.userId, m?.displayName ?? r.userId);
+    if (names.has(r.userId) || gone.has(r.userId)) continue;
+    // 10007 = Unknown Member: they left. Any other error: keep them (Discord hiccup).
+    const m = await ctx.guild.members.fetch(r.userId).catch((e: { code?: number }) => (e?.code === 10007 ? "gone" : null));
+    if (m === "gone") gone.add(r.userId);
+    else names.set(r.userId, m?.displayName ?? r.userId);
   }
-  res.json(rows.map((r) => ({ id: r.id, userId: r.userId, displayName: names.get(r.userId), roleId: r.roleId, expiresAt: r.expiresAt.toISOString() })));
+  // Left the server: their timers are cleared, and they're not listed.
+  if (gone.size) await prisma.timedRole.deleteMany({ where: { guildId: ctx.guild.id, userId: { in: [...gone] } } }).catch(() => null);
+  res.json(rows.filter((r) => names.has(r.userId)).map((r) => ({ id: r.id, userId: r.userId, displayName: names.get(r.userId), roleId: r.roleId, expiresAt: r.expiresAt.toISOString() })));
+});
+
+// Many timed roles at once: end them now, or add time.
+router.post(`${base}/timed/bulk`, requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const ctx = await context(req, res);
+  if (!ctx) return;
+  const { ids, op, minutes } = req.body ?? {};
+  if (!Array.isArray(ids) || (op !== "END" && op !== "EXTEND")) return res.status(400).json({ error: "Pick some timed roles first." });
+  const result = await ctx.bot.changeTimedMany(ctx.guild, ids.filter((x): x is string => typeof x === "string"), op, Math.min(525_600, Math.round(Number(minutes) || 0)), ctx.actor);
+  if (!result.ok) return res.status(400).json({ error: result.message });
+  res.json(result);
 });
 
 // Ends a timed role now, taking the role.

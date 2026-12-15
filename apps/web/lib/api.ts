@@ -2274,8 +2274,11 @@ export interface BulkRoleFilter {
   filterRoleId?: string | null;
   joinedWithinDays?: number | null;
   includeBots?: boolean;
+  userIds?: string[] | null; // just these members (ticked), instead of the filters above
+  minutes?: number | null; // give it for this long (a timed role)
 }
 export interface BulkRoleJobRow {
+  filter?: BulkRoleFilter;
   id: string;
   roleId: string;
   action: "GIVE" | "TAKE";
@@ -2683,6 +2686,9 @@ export const api = {
   getBulkRoleJobs: (guildId: string) => request<BulkRoleJobRow[]>(`/guilds/${guildId}/role-manager/bulk`),
   undoBulkRole: (guildId: string, jobId: string) => request<{ ok: boolean; message: string }>(`/guilds/${guildId}/role-manager/bulk/${jobId}/undo`, { method: "POST" }),
   getTimedRoles: (guildId: string) => request<TimedRoleRow[]>(`/guilds/${guildId}/role-manager/timed`),
+  getAllRoleMembers: (guildId: string) => request<RoleManagerMember[]>(`/guilds/${guildId}/role-manager/members?all=1`),
+  changeTimedMany: (guildId: string, ids: string[], op: "END" | "EXTEND", minutes = 0) =>
+    request<{ ok: boolean; message: string }>(`/guilds/${guildId}/role-manager/timed/bulk`, { method: "POST", body: JSON.stringify({ ids, op, minutes }) }),
   endTimedRole: (guildId: string, id: string) => request<{ ok: boolean; message: string }>(`/guilds/${guildId}/role-manager/timed/${id}`, { method: "DELETE" }),
   getRoleHistory: (guildId: string) => request<RoleChangeRow[]>(`/guilds/${guildId}/role-manager/history`),
 

@@ -45,7 +45,7 @@ import { startRulesGatePosterJob } from "./jobs/rulesGatePoster";
 import { startRulesGateReminderJob } from "./jobs/rulesGateReminder";
 import { startVerificationPosterJob } from "./jobs/verificationPoster";
 import { startVerificationReminderJob } from "./jobs/verificationReminder";
-import { startRoleManagerJobs } from "./modules/utility/roleManager";
+import { clearTimedOnLeave, startRoleManagerJobs } from "./modules/utility/roleManager";
 import { onVerificationJoin } from "./modules/security/verification";
 import { startPlayerReportPosterJob } from "./jobs/playerReportPoster";
 import { startProfilePanelPosterJob } from "./jobs/profilePanelPoster";
@@ -189,7 +189,7 @@ export { runStreamDeck, streamDeckFace, streamDeckOptions } from "./modules/util
 // Re-exported so apps/api's Verification settings save can post/repost the
 // panel immediately, same reasoning as postRulesGatePanel above.
 export { postVerificationPanel, verifyExistingMembers } from "./modules/security/verification";
-export { changeRole, roleBlockReason, bulkTargets, startBulk, undoBulk, isPowerful, type BulkFilter } from "./modules/utility/roleManager";
+export { changeRole, changeTimedMany, roleBlockReason, bulkTargets, startBulk, undoBulk, isPowerful, BULK_PICK_MAX, type BulkFilter } from "./modules/utility/roleManager";
 // Same reasoning — apps/api's report-settings route posts/reposts the
 // "Report a Player" panel immediately on save.
 export { postPlayerReportPanel } from "./modules/moderation/playerReports";
@@ -387,6 +387,7 @@ export function startBot() {
   client.on(Events.InviteCreate, inviteTracking.onInviteCreate);
   client.on(guildMemberRemove.name, guildMemberRemove.execute);
   client.on(Events.GuildMemberRemove, rolePersistence.onLeave);
+  client.on(Events.GuildMemberRemove, (m) => void clearTimedOnLeave(m.guild.id, m.id));
 
   client.on(Events.MessageCreate, stickyMessages.execute);
   client.on(Events.MessageCreate, honeypot.execute);

@@ -2470,6 +2470,24 @@ model ApplicationDraft {
   createdAt     DateTime @default(now())
 }
 
+// Join links: a Discord invite made for one application type. Whoever joins
+// with it gets these roles and (sendApp) that application in their DMs, so
+// each clan can have its own link.
+model ApplicationJoinLink {
+  id        String   @id @default(cuid())
+  guildId   String
+  typeId    String
+  code      String   @unique // the discord.gg code
+  channelId String // where the invite lands them
+  label     String   @default("")
+  roleIds   Json     @default("[]") // given the moment they join
+  sendApp   Boolean  @default(true)
+  uses      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([guildId])
+}
+
 model ApplicationSettings {
   id             String  @id @default(cuid())
   guild          Guild   @relation(fields: [guildId], references: [id])

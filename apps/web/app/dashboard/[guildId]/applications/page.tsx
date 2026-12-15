@@ -41,6 +41,7 @@ import {
   api,
   type ApplicationCounts,
   type ApplicationDmPreview,
+  type ApplicationJoinLinkRow,
   type ApplicationProgress,
   type ApplicationPanelLayout,
   type ApplicationPanelRow,
@@ -1250,6 +1251,152 @@ function SendToDms({ guildId, types, onSent }: { guildId: string; types: Applica
   );
 }
 
+// 🔗 Join links: a Discord invite for one application (say, the FUBAR clan).
+// Whoever joins with it gets the link's roles right away and that
+// application in their DMs. Your normal server invite stays as it is.
+function JoinLinks({ guildId, types }: { guildId: string; types: ApplicationTypeRow[] }) {
+  const confirm = useConfirm();
+  const usable = types.filter((t) => t.enabled && t.questions.length > 0);
+  const [links, setLinks] = useState<ApplicationJoinLinkRow[]>([]);
+  const [channels, setChannels] = useState<DiscordChannelOption[]>([]);
+  const [typeId, setTypeId] = useState("");
+  const [label, setLabel] = useState("");
+  const [channelId, setChannelId] = useState<string | null>(null);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [sendApp, setSendApp] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copied, setCopied] = useState("");
+  const picked = usable.find((t) => t.id === typeId) ?? usable[0];
+
+  useEffect(() => {
+    api.getApplicationJoinLinks(guildId).then(setLinks).catch(() => null);
+    api.getDiscordChannels(guildId).then((r) => setChannels(r.textChannels)).catch(() => null);
+  }, [guildId]);
+
+  const channelName = (id: string) => {
+    const c = channels.find((x) => x.id === id);
+    return c ? `#${c.name}` : "a channel";
+  };
+  const typeName = (id: string) => {
+    const t = types.find((x) => x.id === id);
+    return t ? `${t.emoji ? `${t.emoji} ` : ""}${t.name}` : "a deleted application";
+  };
+
+  async function make() {
+    if (!picked || !channelId || busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const row = await api.addApplicationJoinLink(guildId, { typeId: picked.id, channelId, label: label.trim(), roleIds, sendApp });
+      setLinks((l) => [...l, row]);
+      setNote({ ok: true, text: `Made it: ${row.url}` });
+      setLabel("");
+      setRoleIds([]);
+    } catch (e) {
+      setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't make the link." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function patch(link: ApplicationJoinLinkRow, change: Partial<Pick<ApplicationJoinLinkRow, "label" | "roleIds" | "sendApp">>) {
+    setLinks((l) => l.map((x) => (x.id === link.id ? { ...x, ...change } : x)));
+    await api.updateApplicationJoinLink(guildId, link.id, change).catch(() => null);
+  }
+  async function remove(link: ApplicationJoinLinkRow) {
+    if (!(await confirm(`Delete the "${link.label}" join link? ${link.url} stops working.`))) return;
+    await api.deleteApplicationJoinLink(guildId, link.id).catch(() => null);
+    setLinks((l) => l.filter((x) => x.id !== link.id));
+  }
+  const copy = (url: string) =>
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopied(url);
+        setTimeout(() => setCopied(""), 1500);
+      })
+      .catch(() => null);
+
+  return (
+    <NeonCard>
+      <p className="font-semibold">🔗 Join links</p>
+      <p className="text-xs text-slate-500 mt-1 mb-3">
+        A Discord invite for one application, like one link per clan. Whoever joins with it gets the roles you pick right away (so they only see that clan&apos;s channels) and that application in their DMs. Your normal server invite isn&apos;t changed.
+      </p>
+      {usable.length === 0 ? (
+        <p className="text-sm text-slate-400">Make an application type below (and switch it on) first.</p>
+      ) : (
+        <div className="rounded-lg border border-white/10 p-3 space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs text-slate-500">Application</span>
+              <select value={picked?.id ?? ""} onChange={(e) => setTypeId(e.target.value)} className="mt-1 w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm">
+                {usable.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.emoji ? `${t.emoji} ` : ""}
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs text-slate-500">Name (only you see it)</span>
+              <input value={label} maxLength={60} placeholder={picked ? `${picked.name} link` : ""} onChange={(e) => setLabel(e.target.value)} className="mt-1 w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm" />
+            </label>
+          </div>
+          <div>
+            <span className="text-xs text-slate-500 block mb-1">Channel it opens</span>
+            <ChannelSelect guildId={guildId} value={channelId} onChange={setChannelId} />
+          </div>
+          <div>
+            <span className="text-xs text-slate-500 block mb-1">Roles they get when they join (optional)</span>
+            <RoleChipPicker guildId={guildId} value={roleIds} onChange={setRoleIds} />
+          </div>
+          <SwitchRow label="Send the application to their DMs" hint="It starts as soon as they join, no button to find." enabled={sendApp} onChange={setSendApp} />
+          <button onClick={make} disabled={busy || !channelId} className="neon-button-sm disabled:opacity-50">
+            {busy ? "Making…" : "Make join link"}
+          </button>
+          {note && <p className={`text-sm ${note.ok ? "text-emerald-400" : "text-rose-400"}`}>{note.ok ? "✅ " : "⚠️ "}{note.text}</p>}
+        </div>
+      )}
+
+      {links.length > 0 && (
+        <div className="mt-3 divide-y divide-white/5">
+          {links.map((l) => (
+            <div key={l.id} className="py-3 text-sm space-y-2">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="font-medium">{l.label}</p>
+                  <p className="text-xs text-slate-500">
+                    {typeName(l.typeId)} · opens {channelName(l.channelId)} · {l.uses} joined
+                  </p>
+                </div>
+                <button onClick={() => remove(l)} className="text-xs text-slate-500 hover:text-rose-400">
+                  Delete
+                </button>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input readOnly value={l.url} onFocus={(e) => e.target.select()} aria-label={`${l.label} link`} className="w-full min-w-0 bg-base-950 border border-white/10 rounded-lg p-2 text-xs font-mono" />
+                <button onClick={() => copy(l.url)} className="neon-button-sm shrink-0">
+                  {copied === l.url ? "Copied ✓" : "Copy link"}
+                </button>
+              </div>
+              <div>
+                <span className="text-xs text-slate-500 block mb-1">Roles they get when they join</span>
+                <RoleChipPicker guildId={guildId} value={l.roleIds} onChange={(ids) => patch(l, { roleIds: ids })} />
+              </div>
+              <SwitchRow label="Send the application to their DMs" enabled={l.sendApp} onChange={(v) => patch(l, { sendApp: v })} />
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-slate-500 mt-3">
+        Spartacus needs the <b>Manage Server</b> permission to tell which link someone used, and its role must sit above the roles it gives.
+      </p>
+    </NeonCard>
+  );
+}
+
 function TypesTab({ guildId }: { guildId: string }) {
   const confirm = useConfirm();
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
@@ -1345,6 +1492,7 @@ function TypesTab({ guildId }: { guildId: string }) {
       />
 
       <SendToDms guildId={guildId} types={types} onSent={() => setProgressBump((n) => n + 1)} />
+      <JoinLinks guildId={guildId} types={types} />
       <InProgress guildId={guildId} bump={progressBump} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

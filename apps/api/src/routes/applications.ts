@@ -99,6 +99,56 @@ router.post("/guilds/:guildId/application-types/:id/send-dm", requireAuth, requi
   res.json({ message: `Sent to ${r.tag}. Their answers show up in your review channel like any other application.`, preview: r.preview });
 });
 
+// ---- Join links ----
+// A Discord invite per application type: whoever joins with it gets its
+// roles and that application in their DMs (apps/bot applicationJoinLinks.ts).
+
+router.get("/guilds/:guildId/application-join-links", requireAuth, requireGuildPermission, async (req, res) => {
+  const rows = await prisma.applicationJoinLink.findMany({ where: { guildId: req.params.guildId }, orderBy: { createdAt: "asc" } });
+  res.json(rows.map((r) => ({ ...r, roleIds: cleanRoleIds(r.roleIds), url: `https://discord.gg/${r.code}` })));
+});
+
+router.post("/guilds/:guildId/application-join-links", requireAuth, requireGuildPermission, async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof b.typeId !== "string" || typeof b.channelId !== "string" || !/^\d{5,25}$/.test(b.channelId)) {
+    return res.status(400).json({ error: "Pick the channel the link opens." });
+  }
+  const client = getBotClient();
+  if (!client) return res.status(400).json({ error: "Spartacus is restarting. Try again in a minute." });
+  const { createJoinLink } = await import("@spartacus/bot");
+  const r = await createJoinLink(client, req.params.guildId, {
+    typeId: b.typeId,
+    channelId: b.channelId,
+    label: typeof b.label === "string" ? b.label : "",
+    roleIds: cleanRoleIds(b.roleIds),
+    sendApp: b.sendApp !== false,
+  });
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  const row = await prisma.applicationJoinLink.findUnique({ where: { id: r.value.id } });
+  res.status(201).json({ ...row, roleIds: cleanRoleIds(row?.roleIds), url: `https://discord.gg/${r.value.code}` });
+});
+
+router.patch("/guilds/:guildId/application-join-links/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationJoinLink"), async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const data: Record<string, unknown> = {};
+  if (typeof b.label === "string") data.label = b.label.trim().slice(0, 60);
+  if (b.roleIds !== undefined) data.roleIds = cleanRoleIds(b.roleIds);
+  if (typeof b.sendApp === "boolean") data.sendApp = b.sendApp;
+  const row = await prisma.applicationJoinLink.update({ where: { id: req.params.id }, data });
+  res.json({ ...row, roleIds: cleanRoleIds(row.roleIds), url: `https://discord.gg/${row.code}` });
+});
+
+router.delete("/guilds/:guildId/application-join-links/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationJoinLink"), async (req, res) => {
+  const client = getBotClient();
+  if (client) {
+    const { deleteJoinLink } = await import("@spartacus/bot");
+    await deleteJoinLink(client, req.params.guildId, req.params.id);
+  } else {
+    await prisma.applicationJoinLink.deleteMany({ where: { id: req.params.id, guildId: req.params.guildId } });
+  }
+  res.status(204).send();
+});
+
 // In progress: everyone with an application open in their DMs (panel or sent
 // from here), how far along they are, plus the last few finished ones.
 async function displayNames(guildId: string, ids: string[]) {
@@ -213,6 +263,14 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
 });
 
 router.delete("/guilds/:guildId/application-types/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationType"), async (req, res) => {
+  // Its join links go too (and their invites stop working).
+  const links = await prisma.applicationJoinLink.findMany({ where: { guildId: req.params.guildId, typeId: req.params.id }, select: { id: true } });
+  const client = getBotClient();
+  if (client && links.length) {
+    const { deleteJoinLink } = await import("@spartacus/bot");
+    for (const l of links) await deleteJoinLink(client, req.params.guildId, l.id);
+  }
+  await prisma.applicationJoinLink.deleteMany({ where: { guildId: req.params.guildId, typeId: req.params.id } });
   await prisma.applicationType.delete({ where: { id: req.params.id } });
   res.status(204).send();
 });

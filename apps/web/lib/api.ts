@@ -1368,6 +1368,20 @@ export interface BirthdayRow {
 
 export type ApplicationPanelLayout = "BUTTONS" | "DROPDOWN";
 
+// Applications › Join links: an invite for one application type.
+export interface ApplicationJoinLinkRow {
+  id: string;
+  typeId: string;
+  code: string;
+  url: string;
+  channelId: string;
+  label: string;
+  roleIds: string[];
+  sendApp: boolean;
+  uses: number;
+  createdAt: string;
+}
+
 export interface ApplicationPanelRow {
   id: string;
   name: string;
@@ -3068,6 +3082,13 @@ export const api = {
   deleteApplicationPanel: (guildId: string, id: string) => request(`/guilds/${guildId}/application-panels/${id}`, { method: "DELETE" }),
   repostApplicationPanel: (guildId: string, id: string) =>
     request<{ posted: boolean; message: string }>(`/guilds/${guildId}/application-panels/${id}/repost`, { method: "POST", body: "{}" }),
+
+  getApplicationJoinLinks: (guildId: string) => request<ApplicationJoinLinkRow[]>(`/guilds/${guildId}/application-join-links`),
+  addApplicationJoinLink: (guildId: string, body: { typeId: string; channelId: string; label: string; roleIds: string[]; sendApp: boolean }) =>
+    request<ApplicationJoinLinkRow>(`/guilds/${guildId}/application-join-links`, { method: "POST", body: JSON.stringify(body) }),
+  updateApplicationJoinLink: (guildId: string, id: string, body: Partial<Pick<ApplicationJoinLinkRow, "label" | "roleIds" | "sendApp">>) =>
+    request<ApplicationJoinLinkRow>(`/guilds/${guildId}/application-join-links/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteApplicationJoinLink: (guildId: string, id: string) => request<void>(`/guilds/${guildId}/application-join-links/${id}`, { method: "DELETE" }),
 
   getApplicationProgress: (guildId: string) => request<ApplicationProgress>(`/guilds/${guildId}/application-progress`),
   cancelApplicationDraft: (guildId: string, id: string) => request<void>(`/guilds/${guildId}/application-progress/${id}`, { method: "DELETE" }),

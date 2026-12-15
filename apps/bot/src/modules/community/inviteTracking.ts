@@ -42,9 +42,14 @@ export async function cacheGuildInvites(guild: Guild) {
   if (invites) inviteCache.set(guild.id, snap(invites));
 }
 
+// Applications' join links need the same "which invite was it" check, so
+// servers with join links are watched too, even with the Invite Tracker off.
+const joinLinks = () => import("../support/applicationJoinLinks");
+
 export async function primeAllGuildInvites(client: Client) {
+  const withLinks = await (await joinLinks()).guildsWithJoinLinks().catch(() => new Set<string>());
   for (const guild of client.guilds.cache.values()) {
-    if (await isModuleEnabled(guild.id, "INVITE_TRACKING")) await cacheGuildInvites(guild);
+    if (withLinks.has(guild.id) || (await isModuleEnabled(guild.id, "INVITE_TRACKING"))) await cacheGuildInvites(guild);
   }
 }
 
@@ -70,17 +75,21 @@ const recentJoins = new Set<string>();
 export const name = Events.GuildMemberAdd;
 
 export async function execute(member: GuildMember) {
-  if (!(await isModuleEnabled(member.guild.id, "INVITE_TRACKING"))) return;
+  const tracking = await isModuleEnabled(member.guild.id, "INVITE_TRACKING");
+  const links = await (await joinLinks()).hasJoinLinks(member.guild.id).catch(() => false);
+  if (!tracking && !links) return;
   const key = `${member.guild.id}:${member.id}`;
   if (recentJoins.has(key)) return; // Discord sometimes sends a join twice
   recentJoins.add(key);
   setTimeout(() => recentJoins.delete(key), 15_000);
 
-  const before = inviteCache.get(member.guild.id) ?? new Collection<string, { uses: number; inviterId: string | null }>();
+  // With no list from before this join, there's nothing to compare against,
+  // so it can't be worked out (and must not be guessed).
+  const before = inviteCache.get(member.guild.id);
   const after = await member.guild.invites.fetch().catch(() => null);
   let code: string | null = null;
   let inviterId: string | null = null;
-  if (after) {
+  if (after && before) {
     const used = after.find((inv) => (inv.uses ?? 0) > (before.get(inv.code)?.uses ?? 0));
     if (used) {
       code = used.code;
@@ -90,8 +99,13 @@ export async function execute(member: GuildMember) {
       const gone = [...before.entries()].filter(([c]) => !after.has(c));
       if (gone.length === 1) [code, inviterId] = [gone[0][0], gone[0][1].inviterId];
     }
-    inviteCache.set(member.guild.id, snap(after));
   }
+  if (after) inviteCache.set(member.guild.id, snap(after));
+
+  // Applications › Join links: their roles and application.
+  if (links) await (await joinLinks()).onJoinLinkUsed(member, code).catch(() => null);
+  if (!tracking) return;
+
   // A link made by /invites link belongs to the member who asked for it.
   inviterId = linkOwnerOf(code) ?? inviterId;
   if (inviterId === member.id || inviterId === member.client.user.id) inviterId = null; // their own invite doesn't count

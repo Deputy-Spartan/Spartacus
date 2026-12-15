@@ -6,6 +6,7 @@ import { logError } from "@spartacus/db";
 import { isSendableChannel } from "../lib/channels";
 import { isModuleEnabled } from "../lib/moduleGate";
 import { shouldLook } from "../lib/quietPoll";
+import { canTryPost, postFailed, postWorked } from "../lib/postBackoff";
 import { applyEmbedExtra } from "../lib/embedExtra";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../lib/savedEmbedRender";
 
@@ -102,7 +103,6 @@ export async function refreshReactionRolePanel(client: Client, panelId: string):
 export function startReactionRolePosterJob(client: Client) {
   cron.schedule("*/5 * * * * *", async () => {
     if (!shouldLook("reaction-roles")) return;
-    let loggedThisTick = 0;
     const pending = await prisma.reactionRolePanel.findMany({
       where: { messageId: null },
       include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
@@ -112,18 +112,21 @@ export function startReactionRolePosterJob(client: Client) {
     for (const panel of pending) {
       if (!(await isModuleEnabled(panel.guildId, "REACTION_ROLES"))) continue;
       if (panel.options.length === 0) continue;
+      const key = `reaction-panel:${panel.id}`;
+      if (!canTryPost(key, panel.channelId)) continue;
 
       const channel = await client.channels.fetch(panel.channelId).catch(() => null);
-      if (!isSendableChannel(channel)) continue;
+      if (!isSendableChannel(channel)) {
+        postFailed(key, { guildId: panel.guildId, what: "reaction role panel", channelId: panel.channelId, mark: panel.channelId });
+        continue;
+      }
 
       const message = await channel.send(await buildPayload(panel)).catch((err) => {
-        if (loggedThisTick < 5) {
-          logError("bot", err, panel.guildId);
-          loggedThisTick++;
-        }
+        postFailed(key, { guildId: panel.guildId, what: "reaction role panel", channelId: panel.channelId, err, mark: panel.channelId });
         return null;
       });
       if (!message) continue;
+      postWorked(key);
 
       await linkOptionsToMessage(panel.id, message.id);
       for (const option of panel.options) {

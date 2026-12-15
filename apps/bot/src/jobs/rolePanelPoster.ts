@@ -6,6 +6,7 @@ import { logError } from "@spartacus/db";
 import { isSendableChannel } from "../lib/channels";
 import { isModuleEnabled } from "../lib/moduleGate";
 import { shouldLook } from "../lib/quietPoll";
+import { canTryPost, postFailed, postWorked } from "../lib/postBackoff";
 import { applyEmbedExtra } from "../lib/embedExtra";
 import { describeAccess, normalizeOption } from "../lib/accessGrants";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../lib/savedEmbedRender";
@@ -109,23 +110,30 @@ export async function refreshRolePanel(client: Client, panelId: string): Promise
 export function startRolePanelPosterJob(client: Client) {
   cron.schedule("*/5 * * * * *", async () => {
     if (!shouldLook("role-panels")) return;
-    let loggedThisTick = 0;
     const pending = await prisma.rolePanel.findMany({ where: { messageId: null }, take: 20 });
 
     for (const panel of pending) {
       if (!(await isModuleEnabled(panel.guildId, "REACTION_ROLES"))) continue;
+      const key = `role-panel:${panel.id}`;
+      if (!canTryPost(key, panel.channelId)) continue;
 
       const channel = await client.channels.fetch(panel.channelId).catch(() => null);
-      if (!isSendableChannel(channel)) continue;
+      if (!isSendableChannel(channel)) {
+        postFailed(key, { guildId: panel.guildId, what: "role panel", channelId: panel.channelId, mark: panel.channelId });
+        continue;
+      }
 
       const payload = await buildPayload(client, panel);
       if (!payload) continue;
 
       const message = await channel.send(payload).catch((err) => {
-        if (loggedThisTick < 5) { logError("bot", err, panel.guildId); loggedThisTick++; }
+        postFailed(key, { guildId: panel.guildId, what: "role panel", channelId: panel.channelId, err, mark: panel.channelId });
         return null;
       });
-      if (message) await prisma.rolePanel.update({ where: { id: panel.id }, data: { messageId: message.id } });
+      if (message) {
+        postWorked(key);
+        await prisma.rolePanel.update({ where: { id: panel.id }, data: { messageId: message.id } });
+      }
     }
   });
 }

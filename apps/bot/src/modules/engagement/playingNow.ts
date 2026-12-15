@@ -20,6 +20,7 @@ import { cleanPlayingNowModes } from "@spartacus/shared";
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
+import { canTryPost, postFailed, postWorked } from "../../lib/postBackoff";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { withLock } from "../../lib/lock";
 
@@ -351,8 +352,19 @@ export async function tickPlayingNow(client: Client) {
   await prisma.playingNowPost.deleteMany({ where: { endedAt: { lte: new Date(now - 7 * 86_400_000) } } });
 
   // Panels that are set up but not posted yet (a new channel clears the id).
-  const unposted = await prisma.playingNowConfig.findMany({ where: { channelId: { not: null }, panelMessageId: null }, select: { guildId: true }, take: 20 });
-  for (const { guildId } of unposted) await syncPlayingNowPanel(client, guildId).catch((err) => logError("bot", err, guildId));
+  // One that won't post (no permission, channel gone) waits longer between tries.
+  const unposted = await prisma.playingNowConfig.findMany({ where: { channelId: { not: null }, panelMessageId: null }, select: { guildId: true, channelId: true }, take: 20 });
+  for (const { guildId, channelId } of unposted) {
+    const key = `playing-now:${guildId}`;
+    if (!canTryPost(key, channelId ?? "")) continue;
+    const problem = await syncPlayingNowPanel(client, guildId).catch((err) => {
+      logError("bot", err, guildId);
+      return "error";
+    });
+    const posted = await prisma.playingNowConfig.findUnique({ where: { guildId }, select: { panelMessageId: true } });
+    if (posted?.panelMessageId) postWorked(key);
+    else if (problem !== "Turn on the Playing Now module first.") postFailed(key, { guildId, what: "Playing Now panel", channelId, mark: channelId ?? "", why: problem && problem !== "error" ? problem.replace(/\.$/, "") : undefined });
+  }
 }
 
 // The dashboard's "Make the roles for me" button.

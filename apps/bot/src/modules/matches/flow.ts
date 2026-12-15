@@ -51,6 +51,7 @@ import { buildLeaderboard, buildPanel, buildResult, buildRoomNotice, buildRoomWe
 import { closeVoiceRooms, nameVoiceForMap, openTextRoom, openVoiceRooms, swapRoomAccess } from "./voice";
 import { syncBoard } from "./leaderboard";
 import { withLock } from "../../lib/lock";
+import { canTryPost, postFailed, postWorked } from "../../lib/postBackoff";
 import { startServerSetup } from "./serverSetup";
 import { tickMatchmaking } from "./matchmaking";
 
@@ -1202,11 +1203,17 @@ export async function tickMatches(client: Client) {
   const pending = await prisma.matchSetup.findMany({ where: { enabled: true, panelMessageId: null }, take: 10 });
   for (const setup of pending) {
     if (!(await isModuleEnabled(setup.guildId, "MATCHES"))) continue;
+    // A panel that won't post (no permission, channel gone) waits longer between tries.
+    const key = `match-panel:${setup.id}`;
+    if (!canTryPost(key, setup.panelChannelId)) continue;
     await withLock(setup.id, async () => {
       const ctx = await loadCtx(client, setup.id);
       if (!ctx) return;
       await syncPanel(ctx);
     }).catch((err) => logError("bot", err, setup.guildId));
+    const now = await prisma.matchSetup.findUnique({ where: { id: setup.id }, select: { panelMessageId: true } });
+    if (now?.panelMessageId) postWorked(key);
+    else postFailed(key, { guildId: setup.guildId, what: "match panel", channelId: setup.panelChannelId, mark: setup.panelChannelId, why: "check Spartacus can see and post in that channel (View Channel, Send Messages, Embed Links), or pick the channel again" });
   }
 
   const now = new Date();

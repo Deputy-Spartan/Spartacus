@@ -5,6 +5,7 @@ import { logError } from "@spartacus/db";
 import { buildEventPayload } from "../lib/eventRender";
 import { isSendableChannel } from "../lib/channels";
 import { isModuleEnabled } from "../lib/moduleGate";
+import { canTryPost, postFailed, postWorked } from "../lib/postBackoff";
 
 // Dashboard-created/edited events only write to the database — this is
 // what actually turns that into a real Discord message. Runs every 15s so
@@ -17,6 +18,8 @@ export function startEventSyncJob(client: Client) {
 
     for (const event of pending) {
       if (!(await isModuleEnabled(event.guildId, "EVENTS"))) continue;
+      const key = `event:${event.id}`;
+      if (!canTryPost(key, event.channelId)) continue;
       const channel = await client.channels.fetch(event.channelId).catch(() => null);
       if (!isSendableChannel(channel)) {
         await prisma.event.update({ where: { id: event.id }, data: { needsSync: false } }).catch(() => null);
@@ -38,10 +41,11 @@ export function startEventSyncJob(client: Client) {
       }
 
       const posted = await channel.send(payload).catch((err) => {
-        if (loggedThisTick < 5) { logError("bot", err, event.guildId); loggedThisTick++; }
+        postFailed(key, { guildId: event.guildId, what: "event", channelId: event.channelId, err, mark: event.channelId });
         return null;
       });
       if (posted) {
+        postWorked(key);
         await prisma.event.update({ where: { id: event.id }, data: { messageId: posted.id, needsSync: false } }).catch(() => null);
       }
     }

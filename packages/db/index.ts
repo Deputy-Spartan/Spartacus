@@ -62,6 +62,8 @@ let lastChangeAt = Date.now();
 export function markChange() {
   lastChangeAt = Date.now();
 }
+// When the last save was (ms since 1970).
+export const lastChangeTime = () => lastChangeAt;
 export function changedWithin(ms: number) {
   return Date.now() - lastChangeAt <= ms;
 }

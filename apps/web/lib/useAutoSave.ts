@@ -10,9 +10,17 @@ export type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 // Navigating away with an unsaved change saves it on the way out.
 // `resetKey` starts a fresh baseline when the thing being edited changes
 // (for example switching to a different saved embed).
+//
+// Changes made while a save is still going (a slow or waking server can take
+// seconds) are never lost: once it finishes, anything newer than what was
+// sent is saved again. Some pages put the server's copy back into their state
+// after saving; that echo arrives just after the save and isn't an edit.
 export function useAutoSave<T>(value: T | null, save: () => Promise<unknown>, delay = 1500, resetKey?: string): AutoSaveStatus {
   const [status, setStatus] = useState<AutoSaveStatus>("idle");
-  const snapshot = useRef<string | null>(null);
+  const [again, setAgain] = useState(0);
+  const snapshot = useRef<string | null>(null); // what the server has
+  const latest = useRef<string | null>(null); // what's on screen
+  const saving = useRef(false);
   const skipNext = useRef(false);
   const dirty = useRef(false);
   const saveRef = useRef(save);
@@ -26,8 +34,18 @@ export function useAutoSave<T>(value: T | null, save: () => Promise<unknown>, de
   useEffect(() => {
     if (value === null) return;
     const json = JSON.stringify(value);
-    if (snapshot.current === null || skipNext.current) {
-      // the loaded value, or the server's echo of something we just saved
+    latest.current = json;
+    if (snapshot.current === null) {
+      snapshot.current = json; // the loaded value
+      return;
+    }
+    if (saving.current) {
+      // An edit while the last save is still going: saved once that finishes.
+      dirty.current = true;
+      return;
+    }
+    if (skipNext.current) {
+      // The server's copy, put back by the page right after saving.
       snapshot.current = json;
       skipNext.current = false;
       return;
@@ -38,21 +56,25 @@ export function useAutoSave<T>(value: T | null, save: () => Promise<unknown>, de
     setStatus("pending");
     const timer = setTimeout(async () => {
       snapshot.current = json;
-      skipNext.current = true; // the page usually replaces its state with the saved copy
+      saving.current = true;
       setStatus("saving");
       try {
         await saveRef.current();
-        dirty.current = false;
+        dirty.current = latest.current !== json;
         setStatus("saved");
       } catch {
         setStatus("error");
       }
+      saving.current = false;
+      skipNext.current = true;
       setTimeout(() => {
         skipNext.current = false;
+        // Changed since what was sent (and not replaced by the server's copy): save that too.
+        if (latest.current !== null && latest.current !== snapshot.current) setAgain((n) => n + 1);
       }, 400);
     }, delay);
     return () => clearTimeout(timer);
-  }, [value, delay]);
+  }, [value, delay, again]);
 
   useEffect(
     () => () => {

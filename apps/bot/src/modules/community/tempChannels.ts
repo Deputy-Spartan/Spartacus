@@ -45,7 +45,7 @@ export async function createSquad(guild: Guild, member: GuildMember, lobby: Temp
     return null;
   }
 
-  await placeUnderLobby(guild, created, lobby).catch(() => null);
+  await placeSquad(guild, created, lobby).catch(() => null);
 
   if (member.voice.channelId) await member.voice.setChannel(created.id).catch(() => null);
   // A game picked on the panel already named the channel, so it skips the game menu.
@@ -73,25 +73,34 @@ export async function createSquad(guild: Guild, member: GuildMember, lobby: Temp
   return created;
 }
 
-// When the squad shares a category with the lobby channel, moves it just under
-// the lobby (after any squads already there), so it sits above channels like
-// AFK instead of at the bottom of the category.
-async function placeUnderLobby(guild: Guild, squad: VoiceChannel, lobby: TempChannelLobby) {
-  if (!lobby.lobbyChannelId) return;
-  const lobbyChannel = guild.channels.cache.get(lobby.lobbyChannelId);
-  if (!lobbyChannel || lobbyChannel.parentId !== squad.parentId) return;
-
+// Moves the new squad to the spot picked for the lobby: under the lobby
+// channel (the default), the top of the category, or under a picked channel,
+// always after any squads already there so they stay in order. A picked
+// channel that's gone or in another category means the bottom. Never below
+// the server's AFK channel.
+async function placeSquad(guild: Guild, squad: VoiceChannel, lobby: TempChannelLobby) {
+  const where = lobby.squadPlacement;
   const voice = [...guild.channels.cache.values()]
     .filter((c) => c.parentId === squad.parentId && (c.type === ChannelType.GuildVoice || c.type === ChannelType.GuildStageVoice) && c.id !== squad.id)
     .sort((a, b) => ("rawPosition" in a && "rawPosition" in b ? a.rawPosition - b.rawPosition : 0) || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
 
-  const squadIds = new Set(
-    (await prisma.tempChannelInstance.findMany({ where: { lobbyId: lobby.id }, select: { channelId: true } })).map((i) => i.channelId)
-  );
-  let at = voice.findIndex((c) => c.id === lobbyChannel.id);
-  if (at < 0) return;
-  at += 1;
-  while (at < voice.length && squadIds.has(voice[at].id)) at += 1;
+  let at = voice.length;
+  if (where === "TOP") at = 0;
+  else if (where !== "BOTTOM") {
+    const anchorId = where === "AFTER" ? lobby.placeAfterChannelId : lobby.lobbyChannelId;
+    const i = anchorId ? voice.findIndex((c) => c.id === anchorId) : -1;
+    if (i >= 0) at = i + 1;
+  }
+  if (at < voice.length) {
+    const squadIds = new Set(
+      (await prisma.tempChannelInstance.findMany({ where: { lobbyId: lobby.id }, select: { channelId: true } })).map((i) => i.channelId)
+    );
+    while (at < voice.length && squadIds.has(voice[at].id)) at += 1;
+  }
+  const afkAt = guild.afkChannelId ? voice.findIndex((c) => c.id === guild.afkChannelId) : -1;
+  if (afkAt >= 0 && at > afkAt) at = afkAt;
+  // Discord already put it at the bottom.
+  if (at === voice.length) return;
 
   voice.splice(at, 0, squad);
   await guild.channels.setPositions(voice.map((c, position) => ({ channel: c.id, position })));

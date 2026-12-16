@@ -1189,6 +1189,8 @@ export interface TempChannelLobbyRow {
   name: string;
   lobbyChannelId: string;
   categoryId: string | null;
+  squadPlacement: "UNDER_LOBBY" | "TOP" | "BOTTOM" | "AFTER";
+  placeAfterChannelId: string | null;
   nameFormat: string;
   userLimit: number;
   bitrate: number;

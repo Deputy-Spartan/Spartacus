@@ -735,6 +735,8 @@ model TempChannelLobby {
   name                   String
   lobbyChannelId         String
   categoryId             String?
+  squadPlacement         String  @default("UNDER_LOBBY") // where new squads sit in their category: UNDER_LOBBY | TOP | BOTTOM | AFTER (placeAfterChannelId)
+  placeAfterChannelId    String?
   nameFormat             String  @default("Channel")
   userLimit              Int     @default(0)
   bitrate                Int     @default(64000)

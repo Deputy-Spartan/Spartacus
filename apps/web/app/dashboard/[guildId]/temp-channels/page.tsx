@@ -39,6 +39,8 @@ const EMPTY: Partial<TempChannelLobbyRow> = {
   name: "New Lobby",
   lobbyChannelId: "",
   categoryId: null,
+  squadPlacement: "UNDER_LOBBY",
+  placeAfterChannelId: null,
   nameFormat: "{user}'s Channel",
   userLimit: 0,
   bitrate: 64000,
@@ -331,7 +333,25 @@ function LobbyFields({
             <label className={label}>Spawn Category</label>
             <ChannelSelect guildId={guildId} kind="category" value={value.categoryId ?? null} onChange={(id) => onChange({ categoryId: id })} />
           </div>
+          <div>
+            <label className={label}>Where New Channels Go</label>
+            <select className={field} value={value.squadPlacement ?? "UNDER_LOBBY"} onChange={(e) => onChange({ squadPlacement: e.target.value as TempChannelLobbyRow["squadPlacement"] })}>
+              <option value="UNDER_LOBBY">Right under the lobby channel</option>
+              <option value="TOP">Top of the category</option>
+              <option value="BOTTOM">Bottom of the category</option>
+              <option value="AFTER">Under a channel I pick</option>
+            </select>
+          </div>
+          {value.squadPlacement === "AFTER" && (
+            <div>
+              <label className={label}>Put Them Under</label>
+              <ChannelSelect guildId={guildId} kind="voice" value={value.placeAfterChannelId ?? null} onChange={(id) => onChange({ placeAfterChannelId: id })} />
+            </div>
+          )}
         </div>
+        <p className="text-xs text-slate-500">
+          New channels always line up after the ones already there, and never go below the server's AFK channel. If the channel you pick is in a different category, they go to the bottom.
+        </p>
       </Step>
 
       <Step id="settings" n={2} title="Channel Settings" desc="Every new channel starts with these, whichever way it was made.">

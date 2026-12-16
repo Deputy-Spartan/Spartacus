@@ -131,6 +131,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/sticky-messages", label: "Sticky Messages", icon: "📌", moduleKey: "STICKY_MESSAGES" },
       { href: "/embed-creator", label: "Embed Creator", icon: "🧱", moduleKey: "EMBED_CREATOR" },
       { href: "/commands", label: "Custom Commands", icon: "💬", moduleKey: "CUSTOM_COMMANDS" },
+      { href: "/command-rules", label: "Command Rules", icon: "🎛️" },
       { href: "/bump-reminder", label: "Bump Reminder", icon: "⏰", moduleKey: "BUMP_REMINDER" },
       { href: "/timers", label: "Timers", icon: "⏳" }, // no module toggle of its own
       { href: "/info-board", label: "Info Board", icon: "📌" }, // no module toggle of its own

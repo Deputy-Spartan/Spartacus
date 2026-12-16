@@ -23,7 +23,12 @@ export async function execute(interaction: Interaction) {
 async function route(interaction: Interaction) {
   // Suggestions while someone types a command option (like /intel search).
   if (interaction.isAutocomplete()) {
-    const command = commands.get(interaction.commandName);
+    let command = commands.get(interaction.commandName);
+    if (!command && interaction.guildId) {
+      const { tool } = await import("../lib/toolSettings");
+      const alias = (await tool(interaction.guildId, "cmdAliases")).aliases.find((a) => a.alias === interaction.commandName);
+      if (alias) command = commands.get(alias.command);
+    }
     if (!command?.autocomplete || !interaction.guildId) return void (await interaction.respond([]).catch(() => null));
     if (command.moduleKey && !(await isModuleEnabled(interaction.guildId, command.moduleKey))) return void (await interaction.respond([]).catch(() => null));
     await command.autocomplete(interaction);
@@ -262,6 +267,11 @@ async function route(interaction: Interaction) {
   if ((interaction.isStringSelectMenu() && interaction.customId.startsWith("ebook:")) || (interaction.isButton() && interaction.customId.startsWith("ebookp:"))) {
     const { handleBookInteraction } = await import("../modules/tools/embedTools");
     await handleBookInteraction(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("cmdok:")) {
+    const { handleApprovalButton } = await import("../modules/tools/commandRules");
+    await handleApprovalButton(interaction);
     return;
   }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("msgrep:")) {
@@ -529,7 +539,13 @@ async function route(interaction: Interaction) {
       }
     }
 
-    const command = commands.get(interaction.commandName);
+    // Short names run the real command; then pause, command channels,
+    // cooldowns and two-person approval (Command Rules page).
+    const { resolveAlias, commandGate, recordUse } = await import("../modules/tools/commandRules");
+    const commandName = await resolveAlias(interaction);
+    const command = commands.get(commandName);
+    if (await commandGate(interaction, commandName, command)) return;
+    recordUse(interaction.guildId, commandName, interaction.user.id);
 
     if (command) {
       if (command.moduleKey) {

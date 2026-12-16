@@ -19,6 +19,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/role-tools": ["getRoleOrder"],
   "/message-tools": ["getDiscordChannels"],
   "/poll-tools": ["getPollHistory", "getDiscordChannels"],
+  "/command-rules": ["getCommandCatalog"],
   "/server-guard": ["getServerGuard"],
   "/appeals": ["getAppealSettings", "getAppeals"],
   "/applications": ["getApplicationCounts", "getApplicationPanels", "getApplicationSettings", "getApplicationTypes", "getDiscordChannels", "getDiscordRoles"],

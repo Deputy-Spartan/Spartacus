@@ -923,6 +923,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["Tap a button to vote. Tap another to change it, or Remove my vote."],
     tips: ["Anonymous polls hide who voted from everyone, even staff.", "Right-click a message › Apps › Message tools › Quick vote adds 👍 👎."],
   },
+  "/command-rules": {
+    title: "Command Rules",
+    purpose: "Rules for every slash command: pause fun commands, keep commands in bot channels, cooldowns per role, short names, on-duty mode, temporary powers, two-person approval and usage stats.",
+    before: ["Temporary powers and on-duty need Manage Roles, with Spartacus above those roles."],
+    steps: ["Switch on the rules you want.", "For short names, add them and tap Update shortcuts in Discord.", "Pick the risky commands that need a second staff approval."],
+    members: ["/menu shows the commands you can use."],
+    tips: ["Staff with Manage Server skip cooldowns, pauses and command channels.", "/whocan explains why someone can or can't do something in a channel."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

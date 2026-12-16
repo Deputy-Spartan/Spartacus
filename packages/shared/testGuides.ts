@@ -277,6 +277,11 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     tryIt: ["Run /poll question:Test template:Yes / No length:5m and vote.", "Run /poll question:Ranked options:A,B,C type:Ranked and rank your choices.", "End a poll with End poll and check the results chart."],
     needs: "Send Messages and Attach Files.",
   },
+  "/command-rules": {
+    prepared: "Add a 30 second Everyone cooldown for /rank.",
+    tryIt: ["Use /rank twice from a test account: the second time should say to slow down.", "Run /whocan channel:#general role:@everyone.", "Add a short name r for rank, tap Update shortcuts, then use /r."],
+    needs: "Manage Roles for /duty and /grant.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

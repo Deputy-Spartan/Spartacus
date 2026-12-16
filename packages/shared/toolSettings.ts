@@ -278,6 +278,43 @@ export interface RepeatPoll {
   hours: number; // how long it stays open
 }
 
+// ---- Command rules ----
+
+export interface CooldownRule {
+  commands: string[]; // empty = every command
+  roleId: string | null; // null = everyone else
+  seconds: number;
+}
+
+// Command names: lowercase, no slash, Discord's allowed characters.
+const cmdNames = (v: unknown): string[] =>
+  Array.isArray(v)
+    ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().replace(/^\//, "").toLowerCase()).filter((x) => /^[-_\p{L}\p{N}]{1,32}$/u.test(x)))].slice(0, 100)
+    : [];
+
+// Which cooldown applies: the shortest one among the rules for roles the
+// member has; the "everyone" rule only when no role rule matches.
+export function cooldownFor(rules: CooldownRule[], command: string, memberRoleIds: string[]): number | null {
+  const fits = rules.filter((r) => !r.commands.length || r.commands.includes(command));
+  const byRole = fits.filter((r) => r.roleId && memberRoleIds.includes(r.roleId));
+  if (byRole.length) return Math.min(...byRole.map((r) => r.seconds));
+  const everyone = fits.filter((r) => !r.roleId);
+  return everyone.length ? Math.min(...everyone.map((r) => r.seconds)) : null;
+}
+
+// Powers /grant can hand out for a while. Nothing that can wreck the server.
+export const TEMP_POWERS: Record<string, { label: string; bit: bigint }> = {
+  move: { label: "Move Members", bit: 1n << 24n },
+  mute: { label: "Mute Members", bit: 1n << 22n },
+  deafen: { label: "Deafen Members", bit: 1n << 23n },
+  messages: { label: "Manage Messages", bit: 1n << 13n },
+  nicknames: { label: "Manage Nicknames", bit: 1n << 27n },
+  events: { label: "Manage Events", bit: 1n << 33n },
+  threads: { label: "Manage Threads", bit: 1n << 34n },
+  timeout: { label: "Timeout Members", bit: 1n << 40n },
+  speaker: { label: "Priority Speaker", bit: 1n << 8n },
+};
+
 // Smart purge: which messages a /purge with filters removes.
 export interface PurgeFilter {
   userId?: string | null;
@@ -731,6 +768,64 @@ export const TOOL_SETTINGS = {
         const kind = p.kind === "multi" || p.kind === "ranked" ? p.kind : "single";
         return { id: str(p.id, 12) || Math.random().toString(36).slice(2, 10), channelId, question, options, kind, anonymous: bool(p.anonymous), day: int(p.day, 0, 6, 1), time: time(p.time, "18:00"), hours: int(p.hours, 1, 168, 24) };
       }),
+    }),
+  },
+
+  // ---- Command rules ----
+  cmdCooldowns: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      rules: list<CooldownRule>(v.rules, 25, (r) => ({ commands: cmdNames(r.commands), roleId: id(r.roleId), seconds: int(r.seconds, 0, 86400, 60) })),
+    }),
+  },
+  cmdChannels: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      channelIds: ids(v.channelIds, 25),
+      commands: cmdNames(v.commands), // empty = every command members can use
+      staffBypass: bool(v.staffBypass, true),
+    }),
+  },
+  cmdAliases: {
+    clean: (v: Record<string, unknown>) => ({
+      aliases: list<{ alias: string; command: string }>(v.aliases, 15, (a) => {
+        const alias = cmdNames([a.alias])[0];
+        const command = cmdNames([a.command])[0];
+        return alias && command && alias !== command ? { alias, command } : null;
+      }),
+    }),
+  },
+  dutyMode: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      roleId: id(v.roleId),
+      allowedRoleIds: ids(v.allowedRoleIds, 25),
+      hours: int(v.hours, 1, 24, 4),
+      logChannelId: id(v.logChannelId),
+    }),
+  },
+  cmdApprovals: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      commands: cmdNames(v.commands),
+      approverRoleIds: ids(v.approverRoleIds, 25),
+      channelId: id(v.channelId),
+      ownerSkips: bool(v.ownerSkips, true),
+    }),
+  },
+  cmdPause: {
+    clean: (v: Record<string, unknown>) => ({
+      paused: bool(v.paused),
+      sections: Array.isArray(v.sections) ? v.sections.filter((s): s is string => typeof s === "string").map((s) => s.slice(0, 60)).slice(0, 20) : ["Games & fun", "Economy & levels"],
+      commands: cmdNames(v.commands),
+      message: str(v.message, 300),
+    }),
+  },
+  tempPowers: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      maxHours: int(v.maxHours, 1, 72, 12),
+      allowedRoleIds: ids(v.allowedRoleIds, 25),
     }),
   },
 

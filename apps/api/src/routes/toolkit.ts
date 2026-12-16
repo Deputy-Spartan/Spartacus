@@ -360,4 +360,28 @@ router.post("/guilds/:guildId/poll-tools/repeat/:id/post", requireAuth, requireG
   res.json(out);
 });
 
+// ---- Command Rules page ----
+
+router.get("/guilds/:guildId/cmd-rules/commands", requireAuth, requireGuildPermission, async (_req, res) => {
+  const bot = await import("@spartacus/bot");
+  res.json({ commands: bot.commandCatalog(), sections: bot.COMMAND_SECTIONS.map((s) => s.name) });
+});
+
+router.get("/guilds/:guildId/cmd-rules/usage", requireAuth, requireGuildPermission, async (req, res) => {
+  const days = Math.max(1, Math.min(90, Number(req.query.days) || 30));
+  const bot = await import("@spartacus/bot");
+  const report = await bot.usageReport(req.params.guildId, days);
+  const guild = getBotClient()?.guilds.cache.get(req.params.guildId);
+  const name = (id: string) => guild?.members.cache.get(id)?.displayName ?? "someone";
+  res.json({ ...report, used: report.used.map((u) => ({ ...u, top: u.top.map((t) => ({ name: name(t.userId), n: t.n })) })) });
+});
+
+router.post("/guilds/:guildId/cmd-rules/aliases/sync", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = getBotClient()?.guilds.cache.get(req.params.guildId);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(guild.id, "cmdAliases");
+  res.json({ problems: await bot.syncAliases(guild) });
+});
+
 export default router;

@@ -152,3 +152,19 @@ test("poll counting: plain tally, ranked runoff and option splitting", async () 
   assert.equal(rankedWinner(3, [[2], [2], [0]]).winner, 2);
   assert.deepEqual(splitOptions("Apex, CS2 | apex\nR6,, "), ["Apex", "CS2", "R6"]);
 });
+
+test("cooldowns: shortest role rule wins, everyone rule is the fallback", async () => {
+  const { cooldownFor, cleanTool } = await import("@spartacus/shared");
+  const rules = [
+    { commands: [], roleId: null, seconds: 60 },
+    { commands: [], roleId: "111111111111111111", seconds: 10 },
+    { commands: ["rank"], roleId: "222222222222222222", seconds: 0 },
+  ];
+  assert.equal(cooldownFor(rules, "rank", []), 60);
+  assert.equal(cooldownFor(rules, "rank", ["111111111111111111"]), 10);
+  assert.equal(cooldownFor(rules, "rank", ["111111111111111111", "222222222222222222"]), 0);
+  assert.equal(cooldownFor(rules, "daily", ["222222222222222222"]), 60);
+  assert.equal(cooldownFor([], "rank", []), null);
+  const al = cleanTool("cmdAliases", { aliases: [{ alias: "/R", command: "rank" }, { alias: "x", command: "x" }, { alias: "bad name", command: "rank" }] });
+  assert.deepEqual(al.aliases, [{ alias: "r", command: "rank" }]);
+});

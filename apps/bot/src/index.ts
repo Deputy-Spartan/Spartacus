@@ -72,6 +72,7 @@ import * as roleTools from "./modules/tools/roleTools";
 import * as msgTools from "./modules/tools/msgTools";
 import * as embedTools from "./modules/tools/embedTools";
 import * as buttonPolls from "./modules/tools/buttonPolls";
+import * as commandRules from "./modules/tools/commandRules";
 const guard = { alt: guardAlt, names: guardNames, scam: guardScam, activity: guardActivity, bans: guardBans };
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
@@ -260,6 +261,7 @@ export { forumList, saveForumTags, runForumDigest } from "./modules/tools/forumT
 export { roleOrder, saveRoleOrder } from "./modules/tools/roleTools";
 export { fillLiveJson, refreshBoard, postBook, embedFromImage } from "./modules/tools/embedTools";
 export { postRepeatPoll } from "./modules/tools/buttonPolls";
+export { syncAliases, usageReport, commandCatalog } from "./modules/tools/commandRules";
 export { saveLayout, savedLayout, fixLayout, archivedChannels, unarchiveChannel, quietChannels, archiveChannel } from "./modules/tools/channelTools";
 export { runNameCleanup } from "./modules/guard/nameCleanup";
 export { inactiveList, startInactiveCleanup, staffBoard, staffBoardEmbed } from "./modules/guard/activity";
@@ -383,6 +385,7 @@ export function startBot() {
     roleTools.startRoleToolJobs(c);
     embedTools.startEmbedToolJobs(c);
     buttonPolls.startPollJobs(c);
+    commandRules.startCommandRuleJobs(c);
     import("./modules/guard/activity").then((m) => { m.startInactiveJob(c); m.startStaffBoardJob(c); }).catch(() => null);
     import("./modules/guard/scamLinks").then((m) => m.startScamListRefresh()).catch(() => null);
     import("./modules/community/gameIntel").then((m) => m.startGameIntelJobs(c)).catch(() => null);

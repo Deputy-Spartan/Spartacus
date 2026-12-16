@@ -4387,3 +4387,17 @@ model ButtonPollVote {
 
   @@unique([pollId, voter])
 }
+
+// ---- Command usage stats ----
+// One row per (server, day, command, member) with a count. Old days are pruned.
+model CommandUse {
+  id      String @id @default(cuid())
+  guildId String
+  day     String // YYYY-MM-DD (UTC)
+  command String
+  userId  String
+  count   Int    @default(1)
+
+  @@unique([guildId, day, command, userId])
+  @@index([guildId, day])
+}

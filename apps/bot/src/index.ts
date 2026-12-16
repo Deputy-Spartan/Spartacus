@@ -233,6 +233,8 @@ export { syncInfoPost, removeInfoPost } from "./modules/utility/infoPosts";
 export { syncQuestionnaire, removeQuestionnaire } from "./modules/utility/questionnaires";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
+export { logDashboardChange } from "./modules/logging/logger";
+export { forgetLoggingConfig } from "./modules/logging/logSink";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";
 export { startBoardSeason, syncBoard } from "./modules/matches/leaderboard";
 export { postSocials, removeSocialsPost, buildSocialsPost } from "./modules/stream/socialsPost";
@@ -405,6 +407,12 @@ export function startBot() {
   client.on(Events.UserUpdate, logger.onUserUpdate);
   client.on(Events.ChannelUpdate, logger.onChannelUpdate);
   client.on(Events.MessageBulkDelete, logger.onMessageBulkDelete);
+  client.on(Events.MessageCreate, (m) => void logger.onMessageCreate(m).catch(() => null));
+  client.on(Events.MessageReactionRemove, (r, u) => void logger.onReactionRemove(r, u).catch(() => null));
+  client.on(Events.MessageReactionRemoveAll, (m, r) => void logger.onReactionRemoveAll(m, r).catch(() => null));
+  client.on(Events.MessageReactionRemoveEmoji, (r) => void logger.onReactionRemoveEmoji(r).catch(() => null));
+  client.on(Events.ThreadCreate, (t, n) => void logger.onThreadCreate(t, n).catch(() => null));
+  client.on(Events.InteractionCreate, (i) => void logger.onInteraction(i).catch(() => null));
   // Roles, channels, bans, kicks, the server, emojis, invites, webhooks…: from the audit log, with who and what changed.
   client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void auditLogs.execute(entry, guild).catch(() => null));
   client.on(Events.VoiceStateUpdate, tempChannels.execute);

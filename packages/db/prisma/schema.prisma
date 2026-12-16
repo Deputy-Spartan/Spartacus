@@ -607,10 +607,35 @@ model LoggingConfig {
   logScheduledEvents Boolean @default(true) // events + stages
   logAutoMod         Boolean @default(true) // AutoMod rules + what AutoMod blocked
 
+  // 2026-12-16, part 2
+  logDashboardChanges Boolean @default(true)
+  logCommands         Boolean @default(true)
+  logPolls            Boolean @default(true)
+  logReactions        Boolean @default(false) // removed + cleared reactions; busy servers get a lot
+  logVoiceDetails     Boolean @default(false) // self mute/deafen, streaming, camera; noisy
+  saveDeletedFiles    Boolean @default(true) // re-post a deleted message's pictures/files to the log
+  logChannels         Json    @default("{}") // { messages: channelId, mod: channelId, … } (LOG_GROUPS); missing = logChannelId
+
   // Ignored / Additional settings
   ignoredChannelIds Json    @default("[]")
   ignoreBots        Boolean @default(true)
   hideThumbnails    Boolean @default(false)
+}
+
+// Every log line Spartacus posts, kept LOG_HISTORY_DAYS so the dashboard can
+// search it after Discord messages scroll away.
+model LogEntry {
+  id         String   @id @default(cuid())
+  guildId    String
+  group      String // LOG_GROUPS id
+  kind       String // the LoggingConfig switch it came from
+  text       String // the log's text, mentions kept as <@id> / <#id> / <@&id>
+  userIds    String[] // everyone mentioned, for "everything about this person"
+  channelIds String[]
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, createdAt])
+  @@index([guildId, group, createdAt])
 }
 
 // ---- Anti-Raid ----

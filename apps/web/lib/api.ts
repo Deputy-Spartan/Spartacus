@@ -900,6 +900,20 @@ export interface DiscordMemberOption {
   avatar: string | null;
 }
 
+export interface LogHistoryEntry {
+  id: string;
+  group: string;
+  kind: string;
+  createdAt: string;
+  text: string;
+}
+
+export interface LogHistoryPage {
+  entries: LogHistoryEntry[];
+  nextCursor: string | null;
+  keptDays: number;
+}
+
 export interface LoggingConfig {
   guildId: string;
   logChannelId: string | null;
@@ -949,6 +963,13 @@ export interface LoggingConfig {
   logIntegrations: boolean;
   logScheduledEvents: boolean;
   logAutoMod: boolean;
+  logDashboardChanges: boolean;
+  logCommands: boolean;
+  logPolls: boolean;
+  logReactions: boolean;
+  logVoiceDetails: boolean;
+  saveDeletedFiles: boolean;
+  logChannels: Record<string, string>;
 
   // Ignored / Additional settings
   ignoredChannelIds: string[];
@@ -3006,6 +3027,13 @@ export const api = {
   getLogging: (guildId: string) => request<LoggingConfig>(`/guilds/${guildId}/logging`),
   setLogging: (guildId: string, config: Partial<LoggingConfig>) =>
     request<LoggingConfig>(`/guilds/${guildId}/logging`, { method: "PUT", body: JSON.stringify(config) }),
+  getLogHistory: (guildId: string, opts: { q?: string; group?: string; cursor?: string | null }) => {
+    const p = new URLSearchParams();
+    if (opts.q) p.set("q", opts.q);
+    if (opts.group) p.set("group", opts.group);
+    if (opts.cursor) p.set("cursor", opts.cursor);
+    return request<LogHistoryPage>(`/guilds/${guildId}/logging/history?${p.toString()}`);
+  },
 
   getAntiRaid: (guildId: string) => request<AntiRaidConfig>(`/guilds/${guildId}/anti-raid`),
   setAntiRaid: (guildId: string, config: Partial<AntiRaidConfig>) =>

@@ -130,6 +130,7 @@ import lfgCommandsRouter from "./routes/lfgCommands";
 import embedCreatorRouter from "./routes/embedCreator";
 import { setLeaderCheck } from "./lib/jobGate";
 import { planGate } from "./middleware/planGate";
+import { dashboardChangeLog } from "./middleware/dashboardChangeLog";
 import plansRouter from "./routes/plans";
 
 const app = express();
@@ -166,6 +167,7 @@ app.use(publicStatsRouter);
 app.use(publicImagesRouter); // dashboard-uploaded pictures, public so Discord can load them
 app.use(activityRouter);
 
+app.use(dashboardChangeLog); // every dashboard save goes to the server's log: who, which page, old → new
 app.use(planGate); // paid plans for overlays and the chat bot (Streamer Kit)
 app.use(commandListWatcher); // updates the posted command list after commands or modules change
 app.use(authRouter);

@@ -153,15 +153,6 @@ async function postAuditLog(client: Client, params: { guildId: string; userId: s
   const toggleKey = ACTION_TO_TOGGLE[params.action];
   if (!toggleKey) return;
 
-  const enabled = await isModuleEnabled(params.guildId, "MODERATION");
-  if (!enabled) return;
-
-  const config = await prisma.loggingConfig.findUnique({ where: { guildId: params.guildId } });
-  if (!config?.logChannelId || !config[toggleKey]) return;
-
-  const channel = await client.channels.fetch(config.logChannelId).catch(() => null);
-  if (!isSendableChannel(channel)) return;
-
   const VERBS: Partial<Record<CaseAction, string>> = { BAN: "banned", UNBAN: "unbanned", MUTE: "muted", UNMUTE: "unmuted" };
   const verb = VERBS[params.action] ?? params.action.toLowerCase();
   const embed = new EmbedBuilder()
@@ -169,5 +160,6 @@ async function postAuditLog(client: Client, params: { guildId: string; userId: s
     .setDescription(`🔨 <@${params.userId}> was ${verb} by <@${params.moderatorId}>${params.reason ? ` — ${params.reason}` : ""}`)
     .setTimestamp();
 
-  await channel.send({ embeds: [embed] }).catch(() => null);
+  const { postLog } = await import("../modules/logging/logSink");
+  await postLog(client, params.guildId, toggleKey, embed);
 }

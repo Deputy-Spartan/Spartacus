@@ -1,7 +1,8 @@
 import { AuditLogEvent, EmbedBuilder, Events, type Guild, type GuildAuditLogsEntry } from "discord.js";
-import type { LoggingConfig } from "@spartacus/db";
+import type { LogToggle } from "./logSink";
 import { describeChanges, overwriteDiff, type AuditChange } from "../../lib/auditFormat";
-import { getLogChannel, isIgnoredChannel, send } from "./logger";
+import { ChannelType } from "discord.js";
+import { isIgnoredChannel, loggingConfig, postLog } from "./logSink";
 
 // Everything an admin or mod does in the server shows up in Discord's audit
 // log with who did it and each setting's old and new value. This posts each
@@ -10,7 +11,7 @@ import { getLogChannel, isIgnoredChannel, send } from "./logger";
 
 export const name = Events.GuildAuditLogEntryCreate;
 
-type Toggle = keyof LoggingConfig;
+type Toggle = LogToggle;
 const RED = 0xef4444;
 const GREEN = 0x22c55e;
 const BLUE = 0x5865f2;
@@ -230,11 +231,16 @@ export async function execute(entry: GuildAuditLogsEntry, guild: Guild) {
   }
   if (!toggle || !title) return;
 
-  const result = await getLogChannel(guild.id, guild.client);
-  if (!result?.channel || !result.config[toggle]) return;
+  const config = await loggingConfig(guild.id);
+  if (!config?.[toggle]) return;
+  // Forum posts are logged with their title, tags and text in logger.ts.
+  if (entry.action === A.ThreadCreate && entry.targetId) {
+    const parentType = guild.channels.cache.get(entry.targetId)?.parent?.type;
+    if (parentType === ChannelType.GuildForum || parentType === ChannelType.GuildMedia) return;
+  }
   const extra = entry.extra as { channel?: { id: string }; id?: string; count?: number; removed?: number; days?: number; messageId?: string; autoModerationRuleName?: string; autoModerationRuleTriggerType?: string } | null;
   const channelId = CHANNEL_TARGETS.has(entry.action) ? entry.targetId : extra?.channel?.id;
-  if (isIgnoredChannel(result.config, channelId)) return;
+  if (isIgnoredChannel(config, channelId)) return;
 
   const target = targetLabel(entry, guild, changes);
   const lines: string[] = [];
@@ -280,5 +286,5 @@ export async function execute(entry: GuildAuditLogsEntry, guild: Guild) {
     entry.reason ? `**Reason:** ${entry.reason}` : null,
   ].filter(Boolean);
   const body = [...head, "", ...lines].join("\n").slice(0, 4000);
-  await send(result.channel, new EmbedBuilder().setColor(color).setDescription(body).setTimestamp(entry.createdAt));
+  await postLog(guild.client, guild.id, toggle, new EmbedBuilder().setColor(color).setDescription(body).setTimestamp(entry.createdAt));
 }

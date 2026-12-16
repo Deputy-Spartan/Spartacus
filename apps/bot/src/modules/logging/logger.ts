@@ -12,66 +12,29 @@ import {
   Channel,
   Client,
   PartialUser,
-  SendableChannels,
   AuditLogEvent,
   ChannelType,
+  ApplicationCommandOptionType,
+  type Interaction,
+  type CommandInteractionOption,
+  type MessageReaction,
+  type PartialMessageReaction,
   type ReadonlyCollection,
   type GuildTextBasedChannel,
+  type AnyThreadChannel,
 } from "discord.js";
-import { prisma } from "../../lib/prisma";
-import { isModuleEnabled } from "../../lib/moduleGate";
-import { isSendableChannel } from "../../lib/channels";
-import { claimEvent, sweepEventClaims } from "../../lib/eventClaims";
-import { createHash } from "node:crypto";
-import type { LoggingConfig } from "@spartacus/db";
+import { postLog, wantsLog, loggingConfig, isIgnoredChannel } from "./logSink";
 
-// Logs for things Discord's audit log doesn't cover: messages, joins and
-// leaves, voice, profile changes and channel moves. Everything admins and
-// mods change (roles, channels, bans, the server…) is in auditLogs.ts.
+// Logs for things Discord's audit log doesn't cover: messages, reactions,
+// polls, forum posts, joins and leaves, voice, profiles, commands and
+// channel moves. Everything admins and mods change (roles, channels, bans,
+// the server…) is in auditLogs.ts.
 
 const LOG_COLOR = 0x00e5ff;
+const RED = 0xef4444;
+const BLUE = 0x5865f2;
 
-export async function getLogChannel(guildId: string, client: Client) {
-  const enabled = await isModuleEnabled(guildId, "MODERATION");
-  if (!enabled) return null;
-
-  const config = await prisma.loggingConfig.findUnique({ where: { guildId } });
-  if (!config?.logChannelId) return null;
-
-  const ignored = Array.isArray(config.ignoredChannelIds) ? (config.ignoredChannelIds as string[]) : [];
-  if (ignored.includes(config.logChannelId)) return null;
-
-  const channel = await client.channels.fetch(config.logChannelId).catch(() => null);
-  return { channel: isSendableChannel(channel) ? channel : null, config };
-}
-
-export function isIgnoredChannel(config: LoggingConfig, channelId: string | null | undefined) {
-  if (!channelId) return false;
-  const ignored = Array.isArray(config.ignoredChannelIds) ? (config.ignoredChannelIds as string[]) : [];
-  return ignored.includes(channelId);
-}
-
-// During a deploy the old and new bot both run for a moment and both see
-// every event, which posted log lines twice (like an invite logged twice).
-// Whichever copy claims a line first posts it; the claim is keyed on what the
-// line says, per 15 seconds, so the same event is only posted once.
-async function firstToPost(channelId: string, embed: EmbedBuilder) {
-  const text = embed.data.description ?? JSON.stringify(embed.data.fields ?? []);
-  const hash = createHash("sha1").update(text).digest("hex").slice(0, 16);
-  void sweepEventClaims();
-  return claimEvent(`log:${channelId}:${hash}:${Math.floor(Date.now() / 15_000)}`).catch(() => true);
-}
-
-export async function send(channel: SendableChannels | null | undefined, embed: EmbedBuilder, files: AttachmentBuilder[] = []) {
-  if (!channel) return;
-  if (!(await firstToPost(channel.id, embed))) return;
-  await channel.send({ embeds: [embed], files, allowedMentions: { parse: [] } }).catch(() => null);
-}
-
-function baseEmbed(_config: LoggingConfig, color = LOG_COLOR) {
-  return new EmbedBuilder().setColor(color).setTimestamp();
-}
-
+const embed = (color = LOG_COLOR) => new EmbedBuilder().setColor(color).setTimestamp();
 const ts = (ms: number, style = "R") => `<t:${Math.floor(ms / 1000)}:${style}>`;
 
 function sizeText(bytes: number) {
@@ -79,7 +42,31 @@ function sizeText(bytes: number) {
 }
 
 function attachmentLines(message: Message | PartialMessage) {
-  return [...(message.attachments?.values() ?? [])].map((a) => `[${a.name}](${a.url}) (${sizeText(a.size)})`);
+  return [...(message.attachments?.values() ?? [])].map((a) => `${a.name} (${sizeText(a.size)})`);
+}
+
+// A deleted message's files only stay on Discord's servers for a short
+// while, so they're downloaded straight away and posted with the log.
+const MAX_RESCUE_BYTES = 24 * 1_048_576;
+async function rescueFiles(list: { name: string; url: string; size: number }[]) {
+  const files: AttachmentBuilder[] = [];
+  const missed: string[] = [];
+  let total = 0;
+  for (const a of list) {
+    if (total + a.size > MAX_RESCUE_BYTES) {
+      missed.push(`${a.name} (too big to keep)`);
+      continue;
+    }
+    const res = await fetch(a.url, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const buf = res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    if (!buf) {
+      missed.push(`${a.name} (Discord already removed it)`);
+      continue;
+    }
+    total += buf.length;
+    files.push(new AttachmentBuilder(buf, { name: a.name }));
+  }
+  return { files, missed };
 }
 
 // Who deleted it, when Discord recorded it: only when a mod deletes someone
@@ -93,24 +80,35 @@ async function deletedBy(guild: Guild, authorId: string | undefined, channelId: 
   return entry?.executorId ?? null;
 }
 
+function pollLines(message: Message | PartialMessage, withVotes: boolean) {
+  const poll = message.poll;
+  if (!poll) return [];
+  const answers = [...poll.answers.values()].map((a) => `• ${a.emoji ? `${a.emoji} ` : ""}${a.text ?? ""}${withVotes ? `: ${a.voteCount} vote${a.voteCount === 1 ? "" : "s"}` : ""}`);
+  return [`**Question:** ${poll.question.text ?? ""}`, `**Answers:**`, ...answers];
+}
+
 // ---- Messages ----
 
 export const name = Events.MessageDelete;
 
 export async function onMessageDelete(message: Message | PartialMessage) {
   if (!message.guildId || !message.guild) return;
-  const result = await getLogChannel(message.guildId, message.client);
-  if (!result?.channel || !result.config.logDeletes) return;
-  if (result.config.ignoreBots && message.author?.bot) return;
-  if (isIgnoredChannel(result.config, message.channelId)) return;
+  if (!(await wantsLog(message.guildId, "logDeletes", message.channelId))) return;
+  const config = await loggingConfig(message.guildId);
+  if (config?.ignoreBots && message.author?.bot) return;
 
+  const attachments = [...(message.attachments?.values() ?? [])].map((a) => ({ name: a.name, url: a.url, size: a.size }));
+  // Start downloading before the slower audit log lookup.
+  const rescue = config?.saveDeletedFiles && attachments.length ? rescueFiles(attachments) : null;
   const by = await deletedBy(message.guild, message.author?.id, message.channelId);
+
   const lines = [
     `🗑️ **Message deleted in** <#${message.channelId}>`,
     `Sent by ${message.author ? `<@${message.author.id}>` : "someone (not saved)"} · deleted by ${by ? `<@${by}>` : message.author ? "the author" : "unknown"}`,
     "",
-    `**Message:** ${message.content ? message.content.slice(0, 1500) : message.partial ? "*(sent before Spartacus last restarted, so the text wasn't saved)*" : "*(no text)*"}`,
   ];
+  if (message.poll) lines.push("**This was a poll.**", ...pollLines(message, true));
+  else lines.push(`**Message:** ${message.content ? message.content.slice(0, 1500) : message.partial ? "*(sent before Spartacus last restarted, so the text wasn't saved)*" : "*(no text)*"}`);
   const files = attachmentLines(message);
   if (files.length) lines.push(`**Attachments:** ${files.join(", ")}`);
   if (message.stickers?.size) lines.push(`**Sticker:** ${[...message.stickers.values()].map((s) => s.name).join(", ")}`);
@@ -118,41 +116,67 @@ export async function onMessageDelete(message: Message | PartialMessage) {
   if (message.reference?.messageId) lines.push(`**Was a reply to:** https://discord.com/channels/${message.guildId}/${message.reference.channelId}/${message.reference.messageId}`);
   if (message.createdTimestamp) lines.push(`**Sent:** ${ts(message.createdTimestamp, "f")}`);
 
-  const embed = baseEmbed(result.config, 0xef4444).setDescription(lines.join("\n").slice(0, 4000));
-  if (!result.config.hideThumbnails && message.author) embed.setThumbnail(message.author.displayAvatarURL());
-  await send(result.channel, embed);
+  const saved = rescue ? await rescue : null;
+  if (saved?.files.length) lines.push(`**Saved copies:** attached below (${saved.files.length})`);
+  if (saved?.missed.length) lines.push(`**Couldn't save:** ${saved.missed.join(", ")}`);
+
+  const e = embed(RED).setDescription(lines.join("\n").slice(0, 4000));
+  if (!config?.hideThumbnails && message.author) e.setThumbnail(message.author.displayAvatarURL());
+  await postLog(message.client, message.guildId, "logDeletes", e, { files: saved?.files });
 }
 
 export async function onMessageUpdate(oldMessage: Message | PartialMessage, newMessage: Message | PartialMessage) {
   if (!newMessage.guildId) return;
-  const oldFiles = [...(oldMessage.attachments?.keys() ?? [])];
+
+  // A poll closing shows up as an edit.
+  if (newMessage.poll?.resultsFinalized && !oldMessage.poll?.resultsFinalized) {
+    const lines = [`📊 **Poll ended in** <#${newMessage.channelId}> · [Jump to poll](${newMessage.url})`, `Made by <@${newMessage.author?.id}>`, "", ...pollLines(newMessage, true)];
+    await postLog(newMessage.client, newMessage.guildId, "logPolls", embed(BLUE).setDescription(lines.join("\n").slice(0, 4000)), { aboutChannelId: newMessage.channelId });
+    return;
+  }
+
   const newFiles = new Set(newMessage.attachments?.keys() ?? []);
   const removedFiles = oldMessage.partial ? [] : [...(oldMessage.attachments?.values() ?? [])].filter((a) => !newFiles.has(a.id));
-  const textChanged = oldMessage.content !== newMessage.content;
+  const textChanged = oldMessage.content !== newMessage.content && newMessage.content !== null;
   if (!textChanged && !removedFiles.length) return;
-  if (!textChanged && oldFiles.length === 0) return;
-  const result = await getLogChannel(newMessage.guildId, newMessage.client);
-  if (!result?.channel || !result.config.logEdits) return;
-  if (result.config.ignoreBots && newMessage.author?.bot) return;
-  if (isIgnoredChannel(result.config, newMessage.channelId)) return;
+  if (!(await wantsLog(newMessage.guildId, "logEdits", newMessage.channelId))) return;
+  const config = await loggingConfig(newMessage.guildId);
 
-  const lines = [
-    `✎ **Message edited in** <#${newMessage.channelId}> · [Jump to message](${newMessage.url})`,
-    `By <@${newMessage.author?.id}>`,
-    "",
-  ];
+  const lines = [`✎ **Message edited in** <#${newMessage.channelId}> · [Jump to message](${newMessage.url})`, `By <@${newMessage.author?.id}>`, ""];
   if (textChanged) {
     lines.push(`**Before:** ${oldMessage.content?.slice(0, 1500) || (oldMessage.partial ? "*(sent before Spartacus last restarted, so the old text wasn't saved)*" : "*(no text)*")}`);
     lines.push(`**After:** ${newMessage.content?.slice(0, 1500) || "*(no text)*"}`);
   }
-  if (removedFiles.length) lines.push(`**Removed:** ${removedFiles.map((a) => `- ${a.name}`).join(", ")}`);
-  await send(result.channel, baseEmbed(result.config, 0x5865f2).setDescription(lines.join("\n").slice(0, 4000)));
+  let files: AttachmentBuilder[] = [];
+  if (removedFiles.length) {
+    lines.push(`**Removed:** ${removedFiles.map((a) => `- ${a.name}`).join(", ")}`);
+    if (config?.saveDeletedFiles) {
+      const saved = await rescueFiles(removedFiles.map((a) => ({ name: a.name, url: a.url, size: a.size })));
+      files = saved.files;
+      if (files.length) lines.push("**Saved copies:** attached below");
+    }
+  }
+  await postLog(newMessage.client, newMessage.guildId, "logEdits", embed(BLUE).setDescription(lines.join("\n").slice(0, 4000)), {
+    authorIsBot: !!newMessage.author?.bot,
+    files,
+  });
+}
+
+export async function onMessageCreate(message: Message) {
+  if (!message.guildId || !message.poll) return;
+  const poll = message.poll;
+  const lines = [
+    `📊 **Poll created in** <#${message.channelId}> · [Jump to poll](${message.url})`,
+    `By <@${message.author.id}>`,
+    "",
+    ...pollLines(message, false),
+    `**Ends:** ${poll.expiresTimestamp ? ts(poll.expiresTimestamp, "f") : "when closed"} · ${poll.allowMultiselect ? "people can pick more than one" : "one pick each"}`,
+  ];
+  await postLog(message.client, message.guildId, "logPolls", embed(BLUE).setDescription(lines.join("\n").slice(0, 4000)), { aboutChannelId: message.channelId });
 }
 
 export async function onMessageBulkDelete(messages: ReadonlyCollection<string, Message | PartialMessage>, channel: GuildTextBasedChannel) {
-  const result = await getLogChannel(channel.guild.id, channel.client);
-  if (!result?.channel || !result.config.logBulkDeletes) return;
-  if (isIgnoredChannel(result.config, channel.id)) return;
+  if (!(await wantsLog(channel.guild.id, "logBulkDeletes", channel.id))) return;
 
   const logs = await channel.guild.fetchAuditLogs({ type: AuditLogEvent.MessageBulkDelete, limit: 5 }).catch(() => null);
   const by = logs?.entries.find((e) => e.targetId === channel.id && Date.now() - e.createdTimestamp < 15_000)?.executorId;
@@ -179,15 +203,100 @@ export async function onMessageBulkDelete(messages: ReadonlyCollection<string, M
     "**Copy:** the full text is attached.",
   ];
   const file = new AttachmentBuilder(Buffer.from(text, "utf8"), { name: "deleted-messages.txt" });
-  await send(result.channel, baseEmbed(result.config, 0xef4444).setDescription(lines.join("\n")), [file]);
+  await postLog(channel.client, channel.guild.id, "logBulkDeletes", embed(RED).setDescription(lines.join("\n")), { files: [file] });
+}
+
+// ---- Reactions ----
+
+function messageLink(r: MessageReaction | PartialMessageReaction) {
+  const m = r.message;
+  return `[this message](https://discord.com/channels/${m.guildId}/${m.channelId}/${m.id}) in <#${m.channelId}>`;
+}
+
+export async function onReactionRemove(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser) {
+  const guildId = reaction.message.guildId;
+  if (!guildId) return;
+  await postLog(
+    reaction.client,
+    guildId,
+    "logReactions",
+    embed(BLUE).setDescription(`➖ <@${user.id}> removed their ${reaction.emoji.toString()} reaction from ${messageLink(reaction)}`),
+    { aboutChannelId: reaction.message.channelId, authorIsBot: !!user.bot }
+  );
+}
+
+export async function onReactionRemoveAll(message: Message | PartialMessage, reactions: ReadonlyCollection<string, MessageReaction>) {
+  if (!message.guildId) return;
+  const list = [...reactions.values()].map((r) => `${r.emoji.toString()} ×${r.count ?? "?"}`).join("  ");
+  const link = `[this message](https://discord.com/channels/${message.guildId}/${message.channelId}/${message.id}) in <#${message.channelId}>`;
+  await postLog(message.client, message.guildId, "logReactions", embed(RED).setDescription(`🧽 **All reactions cleared** from ${link}\n**They were:** ${list || "not saved"}`), {
+    aboutChannelId: message.channelId,
+  });
+}
+
+export async function onReactionRemoveEmoji(reaction: MessageReaction | PartialMessageReaction) {
+  const guildId = reaction.message.guildId;
+  if (!guildId) return;
+  await postLog(reaction.client, guildId, "logReactions", embed(RED).setDescription(`🧽 **Every ${reaction.emoji.toString()} reaction removed** from ${messageLink(reaction)} (${reaction.count ?? "?"} of them)`), {
+    aboutChannelId: reaction.message.channelId,
+  });
+}
+
+// ---- Forum posts ----
+
+export async function onThreadCreate(thread: AnyThreadChannel, newlyCreated: boolean) {
+  if (!newlyCreated || !thread.parent) return;
+  if (thread.parent.type !== ChannelType.GuildForum && thread.parent.type !== ChannelType.GuildMedia) return;
+  if (!(await wantsLog(thread.guildId, "logThreads", thread.parentId))) return;
+  const starter = await thread.fetchStarterMessage().catch(() => null);
+  const tags = thread.appliedTags.map((id) => thread.parent && "availableTags" in thread.parent ? thread.parent.availableTags.find((t) => t.id === id)?.name : null).filter(Boolean);
+  const lines = [
+    `🗂️ **Forum post created in** <#${thread.parentId}>: <#${thread.id}>`,
+    `By <@${thread.ownerId}>`,
+    "",
+    `**Title:** ${thread.name}`,
+    tags.length ? `**Tags:** ${tags.join(", ")}` : null,
+    starter?.content ? `**Post:** ${starter.content.slice(0, 1500)}` : null,
+    starter?.attachments.size ? `**Attachments:** ${attachmentLines(starter).join(", ")}` : null,
+  ].filter((l) => l !== null);
+  await postLog(thread.client, thread.guildId, "logThreads", embed(0x22c55e).setDescription(lines.join("\n").slice(0, 4000)), { aboutChannelId: thread.parentId });
+}
+
+// ---- Commands ----
+
+function optionText(o: CommandInteractionOption): string {
+  if (o.type === ApplicationCommandOptionType.Subcommand || o.type === ApplicationCommandOptionType.SubcommandGroup) {
+    return [o.name, ...(o.options ?? []).map(optionText)].join(" ");
+  }
+  let v: string;
+  if (o.type === ApplicationCommandOptionType.User) v = `<@${o.value}>`;
+  else if (o.type === ApplicationCommandOptionType.Channel) v = `<#${o.value}>`;
+  else if (o.type === ApplicationCommandOptionType.Role) v = `<@&${o.value}>`;
+  else if (o.type === ApplicationCommandOptionType.Mentionable) v = o.role ? `<@&${o.value}>` : `<@${o.value}>`;
+  else if (o.type === ApplicationCommandOptionType.Attachment) v = o.attachment?.name ?? "a file";
+  else v = String(o.value).slice(0, 300);
+  return `${o.name}: ${v}`;
+}
+
+export async function onInteraction(interaction: Interaction) {
+  if (!interaction.guildId) return;
+  let text: string | null = null;
+  if (interaction.isChatInputCommand()) {
+    text = `⌨️ <@${interaction.user.id}> used **/${[interaction.commandName, ...interaction.options.data.map(optionText)].join(" ")}** in <#${interaction.channelId}>`;
+  } else if (interaction.isUserContextMenuCommand()) {
+    text = `⌨️ <@${interaction.user.id}> used **${interaction.commandName}** on <@${interaction.targetId}> in <#${interaction.channelId}>`;
+  } else if (interaction.isMessageContextMenuCommand()) {
+    const m = interaction.targetMessage;
+    text = `⌨️ <@${interaction.user.id}> used **${interaction.commandName}** on [a message](${m.url}) by <@${m.author.id}>`;
+  }
+  if (!text) return;
+  await postLog(interaction.client, interaction.guildId, "logCommands", embed(0x8b5cf6).setDescription(text.slice(0, 4000)), { aboutChannelId: interaction.channelId });
 }
 
 // ---- Members ----
 
 export async function onMemberAdd(member: GuildMember) {
-  const result = await getLogChannel(member.guild.id, member.client);
-  if (!result?.channel || !result.config.logJoinsLeaves) return;
-
+  const config = await loggingConfig(member.guild.id);
   const age = Date.now() - member.user.createdTimestamp;
   const lines = [
     `📥 <@${member.id}> (${member.user.tag}) joined the server.`,
@@ -195,33 +304,31 @@ export async function onMemberAdd(member: GuildMember) {
     `**Member number:** ${member.guild.memberCount}`,
   ];
   if (member.user.bot) lines.push("**This is a bot.**");
-  const embed = new EmbedBuilder().setColor(0x34d399).setDescription(lines.join("\n")).setTimestamp();
-  if (!result.config.hideThumbnails) embed.setThumbnail(member.user.displayAvatarURL());
-  await send(result.channel, embed);
+  const e = embed(0x34d399).setDescription(lines.join("\n"));
+  if (!config?.hideThumbnails) e.setThumbnail(member.user.displayAvatarURL());
+  await postLog(member.client, member.guild.id, "logJoinsLeaves", e);
 }
 
 export async function onMemberRemove(member: GuildMember | PartialGuildMember) {
-  const result = await getLogChannel(member.guild.id, member.client);
-  if (!result?.channel || !result.config.logJoinsLeaves) return;
-
+  const config = await loggingConfig(member.guild.id);
   const roles = member.roles?.cache?.filter((r) => r.id !== member.guild.id).map((r) => `<@&${r.id}>`) ?? [];
   const lines = [`📤 <@${member.id}> (${member.user.tag}) left the server.`];
   if (member.joinedTimestamp) lines.push(`**Joined:** ${ts(member.joinedTimestamp)}`);
   lines.push(`**Roles they had:** ${roles.length ? roles.join(", ").slice(0, 1500) : member.partial ? "not saved" : "none"}`);
-  const embed = new EmbedBuilder().setColor(0xfb7185).setDescription(lines.join("\n")).setTimestamp();
-  if (!result.config.hideThumbnails) embed.setThumbnail(member.user.displayAvatarURL());
-  await send(result.channel, embed);
+  const e = embed(0xfb7185).setDescription(lines.join("\n"));
+  if (!config?.hideThumbnails) e.setThumbnail(member.user.displayAvatarURL());
+  await postLog(member.client, member.guild.id, "logJoinsLeaves", e);
 }
 
 // Boosts have no audit entry, so they're caught here.
 export async function onMemberUpdate(oldMember: GuildMember | PartialGuildMember, newMember: GuildMember) {
   if (oldMember.partial || !!oldMember.premiumSinceTimestamp === !!newMember.premiumSinceTimestamp) return;
-  const result = await getLogChannel(newMember.guild.id, newMember.client);
-  if (!result?.channel || !result.config.logJoinsLeaves) return;
   const started = !!newMember.premiumSinceTimestamp;
-  await send(
-    result.channel,
-    baseEmbed(result.config, 0xf47fff).setDescription(
+  await postLog(
+    newMember.client,
+    newMember.guild.id,
+    "logJoinsLeaves",
+    embed(0xf47fff).setDescription(
       `${started ? "💎" : "💔"} <@${newMember.id}> ${started ? "started boosting the server" : "stopped boosting the server"}.\n**Boosts now:** ${newMember.guild.premiumSubscriptionCount ?? "?"}`
     )
   );
@@ -237,28 +344,39 @@ export async function onUserUpdate(oldUser: User | PartialUser, newUser: User) {
 
   for (const guild of newUser.client.guilds.cache.values()) {
     if (!guild.members.cache.has(newUser.id)) continue;
-    const result = await getLogChannel(guild.id, newUser.client);
-    if (!result?.channel || !result.config.logUserUpdated) continue;
-    const embed = baseEmbed(result.config)
+    const e = embed()
       .setDescription([`👤 **Profile updated:** <@${newUser.id}>`, "Changed in Discord, not just in this server", "", ...lines].join("\n"))
       .setThumbnail(newUser.displayAvatarURL({ size: 256 }));
-    await send(result.channel, embed);
+    await postLog(newUser.client, guild.id, "logUserUpdated", e);
   }
 }
 
 // ---- Voice ----
 
 export async function onVoiceStateUpdate(oldState: VoiceState, newState: VoiceState) {
-  if (oldState.channelId === newState.channelId) return;
-  const result = await getLogChannel(newState.guild.id, newState.client);
-  if (!result?.channel || !result.config.logVoice) return;
+  const guildId = newState.guild.id;
+  if (oldState.channelId === newState.channelId) {
+    if (!newState.channelId) return;
+    // Same channel: what they switched on or off themselves. Server mutes
+    // and deafens come from the audit log with who did it.
+    const changes: string[] = [];
+    if (oldState.selfMute !== newState.selfMute && oldState.selfDeaf === newState.selfDeaf) changes.push(newState.selfMute ? "🔇 muted themselves" : "🎙️ unmuted themselves");
+    if (oldState.selfDeaf !== newState.selfDeaf) changes.push(newState.selfDeaf ? "🙉 deafened themselves" : "👂 undeafened themselves");
+    if (oldState.streaming !== newState.streaming) changes.push(newState.streaming ? "📺 started streaming" : "📺 stopped streaming");
+    if (oldState.selfVideo !== newState.selfVideo) changes.push(newState.selfVideo ? "📷 turned their camera on" : "📷 turned their camera off");
+    if (!changes.length) return;
+    await postLog(newState.client, guildId, "logVoiceDetails", embed().setDescription(`<@${newState.id}> ${changes.join(", ")} in <#${newState.channelId}>`), {
+      aboutChannelId: newState.channelId,
+      authorIsBot: !!newState.member?.user.bot,
+    });
+    return;
+  }
 
   let desc: string;
   if (!oldState.channelId && newState.channelId) desc = `🔊 <@${newState.id}> joined voice channel <#${newState.channelId}>`;
   else if (oldState.channelId && !newState.channelId) desc = `🔇 <@${newState.id}> left voice channel <#${oldState.channelId}>`;
   else desc = `🔀 <@${newState.id}> moved from <#${oldState.channelId}> to <#${newState.channelId}>`;
-
-  await send(result.channel, baseEmbed(result.config).setDescription(desc));
+  await postLog(newState.client, guildId, "logVoice", embed().setDescription(desc), { authorIsBot: !!newState.member?.user.bot });
 }
 
 // ---- Channel moves ----
@@ -321,8 +439,8 @@ async function flushMoves(guildId: string) {
   pendingMoves.delete(guildId);
   if (!batch) return;
   const guild = batch.guild;
-  const result = await getLogChannel(guild.id, guild.client);
-  if (!result?.channel || !result.config.logChannelUpdated) return;
+  const config = await loggingConfig(guild.id);
+  if (!config?.logChannelUpdated) return;
 
   // Brand-new channels are logged as created, not moved, and would only muddle the order.
   const fresh = Date.now() - 15_000;
@@ -340,7 +458,7 @@ async function flushMoves(guildId: string) {
     const oldOrder = [...group].sort((x, y) => oldPos(x) - oldPos(y) || x.id.localeCompare(y.id));
     for (const id of moved) {
       const c = order.find((x) => x.id === id)!;
-      if (isIgnoredChannel(result.config, id)) continue;
+      if (isIgnoredChannel(config, id)) continue;
       const above = order[order.indexOf(c) - 1];
       const wasAbove = oldOrder[oldOrder.indexOf(c) - 1];
       const top = c.parentId ? `the top of <#${c.parentId}>` : "the top";
@@ -350,7 +468,7 @@ async function flushMoves(guildId: string) {
     }
   }
   if (!lines.length) return;
-  await send(result.channel, baseEmbed(result.config).setDescription(lines.slice(0, 20).join("\n")));
+  await postLog(guild.client, guild.id, "logChannelUpdated", embed().setDescription(lines.slice(0, 20).join("\n")));
 }
 
 // Other channel changes come from the audit log, which says who made them.
@@ -360,4 +478,11 @@ export async function onChannelUpdate(oldChannel: Channel, newChannel: Channel) 
   const before = (oldChannel as { rawPosition?: number }).rawPosition;
   const after = (newChannel as { rawPosition?: number }).rawPosition;
   if (before !== undefined && after !== undefined && before !== after) queueMove(guild, newChannel.id, before);
+}
+
+// ---- Dashboard ----
+
+export async function logDashboardChange(client: Client, guildId: string, text: string) {
+  if (!client.guilds.cache.has(guildId)) return;
+  await postLog(client, guildId, "logDashboardChanges", embed(0xf97316).setDescription(text.slice(0, 4000)));
 }

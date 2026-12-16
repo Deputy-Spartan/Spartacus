@@ -11,8 +11,10 @@ import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { Required } from "../../../../components/ui/Required";
 import { FormError } from "../../../../components/ui/FormError";
 import { AllCommands } from "../../../../components/commands/AllCommands";
+import { LOG_GROUPS } from "@spartacus/shared";
 import {
   api,
+  type LogHistoryEntry,
   type AutomodConfig,
   type AutoPurgeConfigRow,
   type DiscordChannelOption,
@@ -20,7 +22,7 @@ import {
   type LoggingConfig,
 } from "../../../../lib/api";
 
-type Tab = "automod" | "admin" | "audit" | "autopurge" | "commands";
+type Tab = "automod" | "admin" | "audit" | "history" | "autopurge" | "commands";
 
 const DEFAULT_CONFIG: AutomodConfig = {
   bannedWordsEnabled: false,
@@ -57,6 +59,7 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "automod", label: "Automod" },
   { key: "admin", label: "Admin" },
   { key: "audit", label: "Audit Log" },
+  { key: "history", label: "Log History" },
   { key: "autopurge", label: "Auto Purge" },
   { key: "commands", label: "Commands" },
 ];
@@ -186,6 +189,7 @@ export default function ModerationPage({ params }: { params: { guildId: string }
 
       {tab === "admin" && <AdminTab guildId={params.guildId} config={config} onChange={persist} />}
       {tab === "audit" && <AuditLogTab guildId={params.guildId} />}
+      {tab === "history" && <LogHistoryTab guildId={params.guildId} />}
       {tab === "autopurge" && <AutoPurgeTab guildId={params.guildId} />}
       {tab === "commands" && <CommandsTab guildId={params.guildId} />}
     </div>
@@ -259,7 +263,10 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logDeletes", "Message deleted", "The message, its files, what it replied to, and who deleted it."],
       ["logBulkDeletes", "Messages bulk deleted", "Purges: who did it, whose messages, and a text file of everything deleted."],
       ["logPins", "Message pinned / unpinned", "Who pinned it and what it says."],
-      ["logThreads", "Threads", "Threads made, renamed, archived, locked or deleted."],
+      ["logThreads", "Threads and forum posts", "Threads made, renamed, archived, locked or deleted, and new forum posts with their title, tags and text."],
+      ["logPolls", "Polls", "Polls made, and the results when they end. Deleted polls show their answers."],
+      ["logReactions", "Reactions removed", "Someone removing their reaction, and mods clearing reactions. Busy servers get a lot of these."],
+      ["saveDeletedFiles", "Save deleted pictures and files", "Re-posts a deleted message's pictures and files with the log (up to 24 MB), before Discord removes them."],
       ["logInvitePosted", "Invites", "Invites made, changed or deleted: channel, max uses and when it expires."],
     ],
   },
@@ -287,7 +294,18 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
   {
     title: "Voice Events",
     icon: "🔊",
-    items: [["logVoice", "Voice activity", "Joins, leaves and moves, plus mods moving, disconnecting, muting or deafening members."]],
+    items: [
+      ["logVoice", "Voice activity", "Joins, leaves and moves, plus mods moving, disconnecting, muting or deafening members."],
+      ["logVoiceDetails", "Voice details", "Members muting or deafening themselves, streaming, and turning cameras on or off. Very busy."],
+    ],
+  },
+  {
+    title: "Commands and Dashboard",
+    icon: "⌨️",
+    items: [
+      ["logCommands", "Commands used", "Every slash command and app menu someone uses, with what they typed and where."],
+      ["logDashboardChanges", "Dashboard changes", "Every change made in this dashboard: who, which page, and each setting's old and new value."],
+    ],
   },
   {
     title: "Server Events",
@@ -371,6 +389,113 @@ function IgnoredChannelsPicker({
   );
 }
 
+// **bold** parts of a log line, the rest plain.
+function LogText({ text }: { text: string }) {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return (
+    <p className="text-sm text-slate-300 whitespace-pre-line break-words">
+      {parts.map((p, i) => (i % 2 ? <strong key={i} className="text-white font-semibold">{p}</strong> : <span key={i}>{p}</span>))}
+    </p>
+  );
+}
+
+function LogHistoryTab({ guildId }: { guildId: string }) {
+  const [q, setQ] = useState("");
+  const [group, setGroup] = useState("");
+  const [entries, setEntries] = useState<LogHistoryEntry[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [keptDays, setKeptDays] = useState(90);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function load(reset: boolean, search = q, g = group) {
+    setLoading(true);
+    setError("");
+    try {
+      const page = await api.getLogHistory(guildId, { q: search.trim(), group: g, cursor: reset ? null : cursor });
+      setEntries((prev) => (reset ? page.entries : [...prev, ...page.entries]));
+      setCursor(page.nextCursor);
+      setKeptDays(page.keptDays);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load the log history.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load(true, "", "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guildId]);
+
+  const groupLabel = (id: string) => LOG_GROUPS.find((g) => g.id === id)?.label ?? id;
+
+  return (
+    <div className="space-y-4 pb-16 max-w-3xl">
+      <NeonCard>
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void load(true);
+          }}
+        >
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search: a name, @member, #channel, role, word or ID"
+            className="flex-1 min-w-[220px] min-h-[44px] bg-base-950 border border-white/10 rounded-lg px-3 text-base"
+            aria-label="Search the logs"
+          />
+          <select
+            value={group}
+            onChange={(e) => {
+              setGroup(e.target.value);
+              void load(true, q, e.target.value);
+            }}
+            className="min-h-[44px] bg-base-950 border border-white/10 rounded-lg px-3 text-sm"
+            aria-label="Kind of log"
+          >
+            <option value="">Every kind</option>
+            {LOG_GROUPS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="min-h-[44px] px-5 rounded-lg bg-neon-blue/15 border border-neon-blue/40 text-sm font-semibold text-neon-blue hover:bg-neon-blue/25">
+            Search
+          </button>
+        </form>
+        <p className="text-xs text-slate-500 mt-2">Every log Spartacus posts is kept here for {keptDays} days, even after the Discord messages are gone. Logs from before this update aren&apos;t included.</p>
+      </NeonCard>
+
+      <FormError message={error} />
+
+      {entries.length === 0 && !loading && !error && <p className="text-sm text-slate-500">{q || group ? "Nothing matches that search." : "No logs saved yet. They appear here as things happen."}</p>}
+
+      <div className="space-y-2">
+        {entries.map((e) => (
+          <NeonCard key={e.id}>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <span className="text-xs font-semibold text-neon-blue">{groupLabel(e.group)}</span>
+              <span className="text-xs text-slate-500">{new Date(e.createdAt).toLocaleString()}</span>
+            </div>
+            <LogText text={e.text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, (iso) => new Date(iso).toLocaleString())} />
+          </NeonCard>
+        ))}
+      </div>
+
+      {cursor && (
+        <button type="button" disabled={loading} onClick={() => void load(false)} className="w-full min-h-[44px] rounded-lg border border-white/10 text-sm text-slate-300 hover:text-neon-blue disabled:opacity-50">
+          {loading ? "Loading…" : "Load older logs"}
+        </button>
+      )}
+      {loading && !entries.length && <p className="text-slate-400">Loading…</p>}
+    </div>
+  );
+}
+
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 function AuditLogTab({ guildId }: { guildId: string }) {
@@ -422,6 +547,49 @@ function AuditLogTab({ guildId }: { guildId: string }) {
         >
           Log everything (turn every switch on)
         </button>
+      </NeonCard>
+
+      <NeonCard className="max-w-lg">
+        <h3 className="text-sm font-semibold text-slate-300 mb-1">Where each kind goes</h3>
+        <p className="text-xs text-slate-500 mb-3">Pick a channel for any kind of log. Kinds left on &quot;Main log channel&quot; post to the channel above.</p>
+        <div className="space-y-4">
+          {LOG_GROUPS.map((g) => {
+            const picked = config.logChannels?.[g.id] ?? null;
+            return (
+              <div key={g.id}>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <p className="text-sm font-medium">{g.label}</p>
+                  {picked ? (
+                    <button
+                      type="button"
+                      className="text-xs text-slate-500 hover:text-neon-blue"
+                      onClick={() => {
+                        const next = { ...(config.logChannels ?? {}) };
+                        delete next[g.id];
+                        persist({ ...config, logChannels: next });
+                      }}
+                    >
+                      Use main log channel
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-500">Main log channel</span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 mb-1.5">{g.hint}</p>
+                <ChannelSelect
+                  guildId={guildId}
+                  value={picked}
+                  onChange={(channelId) => {
+                    const next = { ...(config.logChannels ?? {}) };
+                    if (channelId) next[g.id] = channelId;
+                    else delete next[g.id];
+                    persist({ ...config, logChannels: next });
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
       </NeonCard>
 
       {AUDIT_LOG_SECTIONS.map((section) => {

@@ -940,6 +940,16 @@ export interface LoggingConfig {
   logChannelUpdated: boolean;
   logChannelDeleted: boolean;
 
+  // From the audit log
+  logKicks: boolean;
+  logBulkDeletes: boolean;
+  logPins: boolean;
+  logThreads: boolean;
+  logWebhooks: boolean;
+  logIntegrations: boolean;
+  logScheduledEvents: boolean;
+  logAutoMod: boolean;
+
   // Ignored / Additional settings
   ignoredChannelIds: string[];
   ignoreBots: boolean;

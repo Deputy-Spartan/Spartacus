@@ -44,6 +44,16 @@ const DEFAULT_CONFIG = {
   logChannelUpdated: false,
   logChannelDeleted: false,
 
+  // From the audit log
+  logKicks: true,
+  logBulkDeletes: true,
+  logPins: true,
+  logThreads: true,
+  logWebhooks: true,
+  logIntegrations: true,
+  logScheduledEvents: true,
+  logAutoMod: true,
+
   // Ignored / Additional settings
   ignoredChannelIds: [] as string[],
   ignoreBots: true,

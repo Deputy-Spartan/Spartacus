@@ -57,6 +57,7 @@ import { startMatchTickerJob } from "./jobs/matchTicker";
 import { startDailyPostsJob } from "./jobs/dailyPosts";
 
 import * as logger from "./modules/logging/logger";
+import * as auditLogs from "./modules/logging/auditLogs";
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
 import * as permWatch from "./modules/security/permWatch";
@@ -401,20 +402,11 @@ export function startBot() {
   client.on(Events.GuildMemberRemove, logger.onMemberRemove);
   client.on(Events.GuildMemberUpdate, logger.onMemberUpdate);
   client.on(Events.VoiceStateUpdate, logger.onVoiceStateUpdate);
-  client.on(Events.GuildBanAdd, logger.onGuildBanAdd);
-  client.on(Events.GuildBanRemove, logger.onGuildBanRemove);
   client.on(Events.UserUpdate, logger.onUserUpdate);
-  client.on(Events.GuildRoleCreate, logger.onRoleCreate);
-  client.on(Events.GuildRoleUpdate, logger.onRoleUpdate);
-  client.on(Events.GuildRoleDelete, logger.onRoleDelete);
-  client.on(Events.GuildUpdate, logger.onGuildUpdate);
-  client.on(Events.GuildEmojiCreate, logger.onEmojiCreate);
-  client.on(Events.GuildEmojiDelete, logger.onEmojiDelete);
-  client.on(Events.GuildEmojiUpdate, logger.onEmojiUpdate);
-  client.on(Events.ChannelCreate, logger.onChannelCreate);
-  client.on(Events.ChannelDelete, logger.onChannelDelete);
   client.on(Events.ChannelUpdate, logger.onChannelUpdate);
-  client.on(Events.InviteCreate, logger.onInviteCreate);
+  client.on(Events.MessageBulkDelete, logger.onMessageBulkDelete);
+  // Roles, channels, bans, kicks, the server, emojis, invites, webhooks…: from the audit log, with who and what changed.
+  client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void auditLogs.execute(entry, guild).catch(() => null));
   client.on(Events.VoiceStateUpdate, tempChannels.execute);
   client.on(Events.VoiceStateUpdate, voiceActivity.execute);
   client.on(bumpReminder.name, bumpReminder.execute);

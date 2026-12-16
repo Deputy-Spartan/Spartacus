@@ -243,62 +243,70 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
     title: "Moderation Events",
     icon: "🔨",
     items: [
-      ["logMemberMuted", "Member muted", "Log when a member is timed out."],
-      ["logMemberUnmuted", "Member unmuted", "Log when a member's timeout is removed."],
+      ["logMemberMuted", "Member timed out", "Who timed them out, for how long, and why. From commands or Discord itself."],
+      ["logMemberUnmuted", "Timeout removed", "Who took the timeout off."],
       ["logModerationBan", "Moderation ban", "Log when a member is banned via a mod command."],
       ["logModerationUnban", "Moderation unban", "Log when a member is unbanned via a mod command."],
+      ["logKicks", "Kicked / pruned", "Who kicked them and why, or how many were pruned."],
+      ["logAutoMod", "AutoMod", "AutoMod rules made, changed or deleted, and every message AutoMod blocks or flags."],
     ],
   },
   {
     title: "Message Events",
     icon: "✎",
     items: [
-      ["logEdits", "Message updated", "Log the before/after of edited messages."],
-      ["logDeletes", "Message deleted", "Log deleted messages with author and channel."],
-      ["logInvitePosted", "Invite posted", "Log when a new server invite is created."],
+      ["logEdits", "Message updated", "Before and after, plus any pictures or files removed."],
+      ["logDeletes", "Message deleted", "The message, its files, what it replied to, and who deleted it."],
+      ["logBulkDeletes", "Messages bulk deleted", "Purges: who did it, whose messages, and a text file of everything deleted."],
+      ["logPins", "Message pinned / unpinned", "Who pinned it and what it says."],
+      ["logThreads", "Threads", "Threads made, renamed, archived, locked or deleted."],
+      ["logInvitePosted", "Invites", "Invites made, changed or deleted: channel, max uses and when it expires."],
     ],
   },
   {
     title: "Member Events",
     icon: "👤",
     items: [
-      ["logNicknameChanged", "Nickname changed", "Log nickname changes."],
-      ["logMemberBanned", "Member banned", "Log when a member is banned (any source)."],
-      ["logJoinsLeaves", "Member joined server", "Log every join and leave event."],
-      ["logMemberUnbanned", "Member unbanned", "Log when a member is unbanned (any source)."],
-      ["logUserUpdated", "User updated", "Log username/avatar changes."],
+      ["logNicknameChanged", "Nickname changed", "Old and new nickname, and who changed it."],
+      ["logMemberBanned", "Member banned", "Who banned them and the reason (any source)."],
+      ["logJoinsLeaves", "Joins, leaves and boosts", "Account age on join, roles they had on leave, and boosts started or stopped."],
+      ["logMemberUnbanned", "Member unbanned", "Who unbanned them (any source)."],
+      ["logUserUpdated", "Profile updated", "Old and new username, display name and avatar."],
     ],
   },
   {
     title: "Role Events",
     icon: "🎭",
     items: [
-      ["logRoleCreated", "Role created", "Log when a new role is created."],
-      ["logRoleUpdated", "Role updated", "Log when a role's settings change."],
-      ["logRoleDeleted", "Role deleted", "Log when a role is deleted."],
-      ["logMemberRolesChanged", "Member roles changed", "Log when roles are added/removed from a member."],
+      ["logRoleCreated", "Role created", "Who made it and the permissions it starts with."],
+      ["logRoleUpdated", "Role updated", "Every change: name, color, settings, and each permission turned on or off."],
+      ["logRoleDeleted", "Role deleted", "Who deleted it and what it had."],
+      ["logMemberRolesChanged", "Member roles changed", "Roles given and taken, and who did it."],
     ],
   },
   {
     title: "Voice Events",
     icon: "🔊",
-    items: [["logVoice", "Member joined/left voice channel", "Log voice channel join/leave/move events."]],
+    items: [["logVoice", "Voice activity", "Joins, leaves and moves, plus mods moving, disconnecting, muting or deafening members."]],
   },
   {
     title: "Server Events",
     icon: "⚙️",
     items: [
-      ["logServerEdited", "Server edited", "Log changes to server name/icon/settings."],
-      ["logEmojisUpdated", "Emojis updated", "Log emoji create/update/delete."],
+      ["logServerEdited", "Server edited", "Every setting changed (name, icon, AFK, verification…), onboarding and Server Guide."],
+      ["logEmojisUpdated", "Emojis, stickers and sounds", "Emojis, stickers and soundboard sounds added, changed or removed."],
+      ["logWebhooks", "Webhooks", "Webhooks made, changed or deleted. Webhooks can post as anyone, so watch these."],
+      ["logIntegrations", "Bots and apps", "Bots, apps and integrations added, changed or removed, and who added them."],
+      ["logScheduledEvents", "Events and stages", "Scheduled events and stages made, changed or ended."],
     ],
   },
   {
     title: "Channel Events",
     icon: "📺",
     items: [
-      ["logChannelCreated", "Channel created", "Log when a channel is created."],
-      ["logChannelUpdated", "Channel updated", "Log when a channel is updated."],
-      ["logChannelDeleted", "Channel deleted", "Log when a channel is deleted."],
+      ["logChannelCreated", "Channel created", "Who made it, its type, category and permission rules."],
+      ["logChannelUpdated", "Channel updated / moved", "Every change, each permission allowed or denied per role, and moves (before and after)."],
+      ["logChannelDeleted", "Channel deleted", "Who deleted it and what it was."],
     ],
   },
 ];
@@ -402,6 +410,18 @@ function AuditLogTab({ guildId }: { guildId: string }) {
       <NeonCard className="max-w-lg">
         <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Log Channel</label>
         <ChannelSelect guildId={guildId} value={config.logChannelId} onChange={(channelId) => persist({ ...config, logChannelId: channelId })} />
+        <button
+          type="button"
+          onClick={() => {
+            const next = { ...config };
+            for (const section of AUDIT_LOG_SECTIONS) for (const [key] of section.items) (next as Record<string, unknown>)[key] = true;
+            setCollapsed({});
+            persist(next);
+          }}
+          className="mt-3 w-full min-h-[44px] rounded-lg bg-neon-blue/15 border border-neon-blue/40 text-sm font-semibold text-neon-blue hover:bg-neon-blue/25 transition-colors"
+        >
+          Log everything (turn every switch on)
+        </button>
       </NeonCard>
 
       {AUDIT_LOG_SECTIONS.map((section) => {

@@ -597,6 +597,16 @@ model LoggingConfig {
   logChannelUpdated Boolean @default(false)
   logChannelDeleted Boolean @default(false)
 
+  // From the audit log (2026-12-16)
+  logKicks           Boolean @default(true) // kicks + prunes
+  logBulkDeletes     Boolean @default(true)
+  logPins            Boolean @default(true)
+  logThreads         Boolean @default(true)
+  logWebhooks        Boolean @default(true)
+  logIntegrations    Boolean @default(true) // bots, apps and integrations added/changed/removed
+  logScheduledEvents Boolean @default(true) // events + stages
+  logAutoMod         Boolean @default(true) // AutoMod rules + what AutoMod blocked
+
   // Ignored / Additional settings
   ignoredChannelIds Json    @default("[]")
   ignoreBots        Boolean @default(true)

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTool, fillTemplate, inWindow, localClock, parseWhen, templateBlanks, threadNameFrom, voteKickPasses } from "@spartacus/shared";
+import { cleanTool, fillTemplate, inWindow, localClock, parseWhen, tagsFor, templateBlanks, threadNameFrom, titleSimilarity, voteKickPasses } from "@spartacus/shared";
 import { planLayout } from "../apps/bot/src/modules/tools/channelTools";
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -86,4 +86,13 @@ test("send-later times are read in the server's time zone", () => {
   assert.equal(parseWhen("2026-12-20 18:00", now, tz)?.toISOString(), "2026-12-20T23:00:00.000Z");
   assert.equal(parseWhen("whenever", now, tz), null);
   assert.equal(parseWhen("13 pm", now, tz), null);
+});
+
+test("forum posts: similar titles and auto-tags", () => {
+  assert.ok(titleSimilarity("How do I get the clan role?", "clan role how to get") >= 0.6);
+  assert.ok(titleSimilarity("Looking for duo ranked", "Best pizza toppings") < 0.6);
+  assert.equal(titleSimilarity("help", "help please"), 0);
+  const rules = [{ tagId: "1", words: ["apex", "apex legends"] }, { tagId: "2", words: ["help"] }, { tagId: "3", words: ["cod"] }];
+  assert.deepEqual(tagsFor("Apex ranked help?", rules), ["1", "2"]);
+  assert.deepEqual(tagsFor("Codename stuff", rules), []);
 });

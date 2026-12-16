@@ -69,6 +69,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/temp-channels", label: "Temp Channels", icon: "🔊", moduleKey: "TEMP_CHANNELS" },
       { href: "/channel-tools", label: "Channel Tools", icon: "🗂️" }, // no module toggle: each tool has its own switch
       { href: "/voice-tools", label: "Voice Tools", icon: "🎙️" },
+      { href: "/forum-tools", label: "Forum Tools", icon: "🗂️" },
       { href: "/server-templates", label: "Server Config Templates", icon: "🖥️", moduleKey: "SERVER_TEMPLATES" },
       { href: "/partnerships", label: "Server Partnerships", icon: "🤝" }, // no module toggle of its own
       { href: "/tickets", label: "Tickets", icon: "🎟️", moduleKey: "TICKETS" },

@@ -10,6 +10,7 @@ import { getBotClient } from "../lib/botClient";
 // few buttons that need the bot (archive, channel layout…).
 const router = Router();
 const restarting = { error: "The bot is restarting. Try again in a minute." };
+const ID = /^\d{15,21}$/;
 
 router.get("/guilds/:guildId/tools/:key", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
   const { guildId, key } = req.params;
@@ -193,6 +194,38 @@ router.put("/guilds/:guildId/bot-message", requireAuth, requireGuildPermission, 
   for (const m of targets) if (await m.edit({ content: content.trim() ? content : null, embeds, allowedMentions: { parse: [] } }).then(() => true).catch(() => false)) saved++;
   if (!saved) return res.status(400).json({ error: "Discord didn't accept that edit." });
   res.json({ ok: true, saved });
+});
+
+// ---- Forum Tools page ----
+
+router.get("/guilds/:guildId/forum-tools/forums", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const client = getBotClient();
+  if (!client) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  const list = bot.forumList(client, req.params.guildId);
+  if (!list) return res.status(503).json(restarting);
+  res.json(list);
+});
+
+router.put("/guilds/:guildId/forum-tools/forums/:forumId/tags", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const client = getBotClient();
+  if (!client) return res.status(503).json(restarting);
+  const raw = Array.isArray((req.body ?? {}).tags) ? ((req.body as { tags: unknown[] }).tags as Record<string, unknown>[]) : [];
+  const tags = raw
+    .filter((t) => t && typeof t === "object")
+    .map((t) => ({ id: typeof t.id === "string" && ID.test(t.id) ? t.id : undefined, name: typeof t.name === "string" ? t.name : "", emoji: typeof t.emoji === "string" && t.emoji.trim() ? t.emoji.trim().slice(0, 8) : null, moderated: t.moderated === true }));
+  const bot = await import("@spartacus/bot");
+  const r = await bot.saveForumTags(client, req.params.guildId, req.params.forumId, tags);
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  res.json(bot.forumList(client, req.params.guildId));
+});
+
+router.post("/guilds/:guildId/forum-tools/digest/now", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const client = getBotClient();
+  if (!client) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  await bot.runForumDigest(client, req.params.guildId);
+  res.json({ ok: true });
 });
 
 // ---- Voice Tools page: the soundboard ----

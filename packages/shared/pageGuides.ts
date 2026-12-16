@@ -885,6 +885,18 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["Tap 'I read this' under important posts.", "Tap Translate to read a post in your own language (only you see it)."],
     tips: ["Ping guard never stops admins or the owner.", "The archive saves posts from the moment it's switched on."],
   },
+  "/forum-tools": {
+    title: "Forum Tools",
+    purpose: "Keeps forum channels tidy: a starter message with questions, auto-tags, Solved and Claim buttons, post rules, similar-post hints, auto-close, a weekly digest and a tag manager.",
+    before: ["A forum channel in your server.", "Spartacus needs Manage Threads and Manage Channels on the forum."],
+    steps: [
+      "Add a forum under Forum settings and pick what it should do.",
+      "Add tags in the Tag manager, then set auto-tags with the words that trigger them.",
+      "Turn on the weekly digest and pick a channel for it.",
+    ],
+    members: ["Answer the starter questions in your post.", "Tap Mark solved when your question is answered."],
+    tips: ["Staff posts are never removed by post rules.", "Solved and Claimed tags are made for you the first time they're used."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

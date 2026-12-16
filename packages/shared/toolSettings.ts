@@ -93,6 +93,37 @@ export function voteKickPasses(yes: number, no: number, others: number, minVoter
   return { passed: yes >= need && yes > no, need };
 }
 
+export interface ForumRule {
+  channelId: string;
+  starterText: string; // posted in every new post; empty = none
+  solvedButton: boolean;
+  claimButton: boolean;
+  autoTags: { tagId: string; words: string[] }[];
+  closeDays: number; // 0 = never
+  requireTag: boolean;
+  minTitle: number;
+  requireImage: boolean;
+  findDuplicates: boolean;
+}
+
+// Words that matter in a post title, for spotting the same question twice.
+const STOP = new Set("a an the and or but to of in on for with how do does i im i'm is are can my me you your get got what why when where who this that it be any anyone help please".split(" "));
+export const titleWords = (title: string) => [...new Set(title.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w)))];
+
+export function titleSimilarity(a: string, b: string): number {
+  const x = titleWords(a);
+  const y = new Set(titleWords(b));
+  if (!x.length || !y.size) return 0;
+  const shared = x.filter((w) => y.has(w)).length;
+  return shared / Math.min(x.length, y.size);
+}
+
+// Which tags a post gets from its title and first message.
+export function tagsFor(text: string, rules: { tagId: string; words: string[] }[]): string[] {
+  const t = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  return rules.filter((r) => r.words.some((w) => t.includes(` ${w.replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `))).map((r) => r.tagId);
+}
+
 export interface AnnounceTemplate {
   id: string;
   name: string;
@@ -326,6 +357,41 @@ export const TOOL_SETTINGS = {
   translate: {
     clean: (v: Record<string, unknown>) => ({
       enabled: bool(v.enabled),
+    }),
+  },
+
+  // ---- Forums ----
+  forumTools: {
+    clean: (v: Record<string, unknown>) => ({
+      forums: list<ForumRule>(v.forums, 20, (f) => {
+        const channelId = id(f.channelId);
+        if (!channelId) return null;
+        return {
+          channelId,
+          starterText: str(f.starterText, 1500),
+          solvedButton: bool(f.solvedButton),
+          claimButton: bool(f.claimButton),
+          autoTags: list<{ tagId: string; words: string[] }>(f.autoTags, 20, (t) => {
+            const tagId = id(t.tagId);
+            const words = Array.isArray(t.words) ? t.words.filter((w): w is string => typeof w === "string").map((w) => w.trim().toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 30) : [];
+            return tagId && words.length ? { tagId, words } : null;
+          }),
+          closeDays: int(f.closeDays, 0, 90, 0),
+          requireTag: bool(f.requireTag),
+          minTitle: int(f.minTitle, 0, 50, 0),
+          requireImage: bool(f.requireImage),
+          findDuplicates: bool(f.findDuplicates),
+        };
+      }),
+    }),
+  },
+  forumDigest: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      channelId: id(v.channelId),
+      forumIds: ids(v.forumIds, 20), // empty = every forum
+      day: int(v.day, 0, 6, 0),
+      time: time(v.time, "18:00"),
     }),
   },
 

@@ -67,6 +67,7 @@ import * as guardBans from "./modules/guard/bans";
 import * as channelTools from "./modules/tools/channelTools";
 import * as voiceTools from "./modules/tools/voiceTools";
 import * as announceTools from "./modules/tools/announceTools";
+import * as forumTools from "./modules/tools/forumTools";
 const guard = { alt: guardAlt, names: guardNames, scam: guardScam, activity: guardActivity, bans: guardBans };
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
@@ -251,6 +252,7 @@ export { memberFile, memberAction } from "./modules/moderation/memberFile";
 export { forgetGuardConfig } from "./modules/guard/config";
 export { forgetTool, saveTool, tool as readTool } from "./lib/toolSettings";
 export { broadcastCopies } from "./modules/tools/announceTools";
+export { forumList, saveForumTags, runForumDigest } from "./modules/tools/forumTools";
 export { saveLayout, savedLayout, fixLayout, archivedChannels, unarchiveChannel, quietChannels, archiveChannel } from "./modules/tools/channelTools";
 export { runNameCleanup } from "./modules/guard/nameCleanup";
 export { inactiveList, startInactiveCleanup, staffBoard, staffBoardEmbed } from "./modules/guard/activity";
@@ -370,6 +372,7 @@ export function startBot() {
     import("./modules/guard/bans").then((m) => m.startTempBanJob(c)).catch(() => null);
     channelTools.startChannelToolJobs(c);
     voiceTools.startVoiceToolJobs(c);
+    forumTools.startForumToolJobs(c);
     import("./modules/guard/activity").then((m) => { m.startInactiveJob(c); m.startStaffBoardJob(c); }).catch(() => null);
     import("./modules/guard/scamLinks").then((m) => m.startScamListRefresh()).catch(() => null);
     import("./modules/community/gameIntel").then((m) => m.startGameIntelJobs(c)).catch(() => null);
@@ -455,6 +458,7 @@ export function startBot() {
   client.on(Events.MessageReactionRemoveAll, (m, r) => void logger.onReactionRemoveAll(m, r).catch(() => null));
   client.on(Events.MessageReactionRemoveEmoji, (r) => void logger.onReactionRemoveEmoji(r).catch(() => null));
   client.on(Events.ThreadCreate, (t, n) => void logger.onThreadCreate(t, n).catch(() => null));
+  client.on(Events.ThreadCreate, (t, n) => void forumTools.onForumThreadCreate(t, n).catch(() => null));
   client.on(Events.InteractionCreate, (i) => void logger.onInteraction(i).catch(() => null));
   // Roles, channels, bans, kicks, the server, emojis, invites, webhooks…: from the audit log, with who and what changed.
   client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void auditLogs.execute(entry, guild).catch(() => null));

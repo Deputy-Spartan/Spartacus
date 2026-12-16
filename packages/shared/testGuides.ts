@@ -253,6 +253,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Send Messages and Manage Messages (and Manage Messages in announcement channels to publish).",
   },
+  "/forum-tools": {
+    prepared: "Add a test forum on the Forum Tools page with a starter message and the Solved button on.",
+    tryIt: [
+      "Make a post in the forum and check the starter message appears with Mark solved.",
+      "Tap Mark solved and check the post gets the Solved tag and closes.",
+      "Long-press a message in a text channel → Apps → Message tools → Make a forum post from this.",
+    ],
+    needs: "Manage Threads, Manage Channels and Send Messages in Posts.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

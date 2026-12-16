@@ -932,6 +932,18 @@ export interface MemberFileData {
   channels: Record<string, string>;
   roleNames: Record<string, string>;
 }
+export interface ForumTagView {
+  id?: string;
+  name: string;
+  emoji: string | null;
+  moderated: boolean;
+}
+export interface ForumView {
+  id: string;
+  name: string;
+  manageable: boolean;
+  tags: ForumTagView[];
+}
 export interface ArchivedAnnouncement {
   id: string;
   channelId: string;
@@ -3162,6 +3174,9 @@ export const api = {
 
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
+  getForums: (guildId: string) => request<ForumView[]>(`/guilds/${guildId}/forum-tools/forums`),
+  saveForumTags: (guildId: string, forumId: string, tags: ForumTagView[]) => request<ForumView[]>(`/guilds/${guildId}/forum-tools/forums/${forumId}/tags`, { method: "PUT", body: JSON.stringify({ tags }) }),
+  postForumDigestNow: (guildId: string) => request<{ ok: true }>(`/guilds/${guildId}/forum-tools/digest/now`, { method: "POST", body: "{}" }),
   getAnnouncementArchive: (guildId: string, q: string, before?: string) => request<ArchivedAnnouncement[]>(`/guilds/${guildId}/announce-tools/archive?q=${encodeURIComponent(q)}${before ? `&before=${encodeURIComponent(before)}` : ""}`),
   getBotMessage: (guildId: string, link: string) => request<BotMessageView>(`/guilds/${guildId}/bot-message?link=${encodeURIComponent(link)}`),
   saveBotMessage: (guildId: string, body: { link: string; content: string; embed: BotMessageEmbed | null; markEdited: boolean; allCopies: boolean }) => request<{ ok: true; saved: number }>(`/guilds/${guildId}/bot-message`, { method: "PUT", body: JSON.stringify(body) }),

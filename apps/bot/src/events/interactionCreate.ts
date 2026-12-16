@@ -224,6 +224,16 @@ async function route(interaction: Interaction) {
     await handleAnnounceModal(interaction);
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("fpost:")) {
+    const { handleForumPostButton } = await import("../modules/tools/forumTools");
+    await handleForumPostButton(interaction);
+    return;
+  }
+  if ((interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && interaction.inGuild() && interaction.customId.startsWith("fmake:")) {
+    const { handleForumMake } = await import("../modules/tools/forumTools");
+    await handleForumMake(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("carch:")) {
     const { handleArchiveButton } = await import("../modules/tools/channelTools");
     await handleArchiveButton(interaction);

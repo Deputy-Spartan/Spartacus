@@ -905,6 +905,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["/color set #ff7a00 sets your name color (if you're allowed).", "/ping asks to ping a role like LFG."],
     tips: ["Roles staff give by hand are never taken back by requirements.", "Custom color roles are removed automatically when someone stops boosting."],
   },
+  "/message-tools": {
+    title: "Message Tools",
+    purpose: "Saved replies (/tag), a pin archive for full channels, a smarter /purge, send-later, quote cards, reposting deleted messages and changing words in every Spartacus post.",
+    before: ["The pin archive needs Manage Messages. Reposting needs Manage Webhooks and the Message deleted log switched on."],
+    steps: ["Add saved replies with a short name and the text.", "Switch on the pin archive and pick an archive channel.", "Staff use /purge with filters, /msg later, /msg quote and /msg replace."],
+    members: ["/tag rules posts the saved reply called rules."],
+    tips: ["/purge preview:True counts first and deletes nothing.", "Pinned messages are never purged."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

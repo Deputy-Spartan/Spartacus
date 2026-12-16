@@ -69,6 +69,7 @@ import * as voiceTools from "./modules/tools/voiceTools";
 import * as announceTools from "./modules/tools/announceTools";
 import * as forumTools from "./modules/tools/forumTools";
 import * as roleTools from "./modules/tools/roleTools";
+import * as msgTools from "./modules/tools/msgTools";
 const guard = { alt: guardAlt, names: guardNames, scam: guardScam, activity: guardActivity, bans: guardBans };
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
@@ -463,6 +464,7 @@ export function startBot() {
   client.on(Events.MessageReactionRemoveEmoji, (r) => void logger.onReactionRemoveEmoji(r).catch(() => null));
   client.on(Events.ThreadCreate, (t, n) => void logger.onThreadCreate(t, n).catch(() => null));
   client.on(Events.ThreadCreate, (t, n) => void forumTools.onForumThreadCreate(t, n).catch(() => null));
+  client.on(Events.ChannelPinsUpdate, (ch) => void msgTools.onPinsUpdate(ch).catch(() => null));
   client.on(Events.InteractionCreate, (i) => void logger.onInteraction(i).catch(() => null));
   // Roles, channels, bans, kicks, the server, emojis, invites, webhooks…: from the audit log, with who and what changed.
   client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void auditLogs.execute(entry, guild).catch(() => null));

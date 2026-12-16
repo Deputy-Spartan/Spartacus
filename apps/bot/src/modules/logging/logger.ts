@@ -24,6 +24,7 @@ import {
   type AnyThreadChannel,
 } from "discord.js";
 import { postLog, wantsLog, loggingConfig, isIgnoredChannel } from "./logSink";
+import { rememberDeleted, repostRow } from "../tools/msgTools";
 
 // Logs for things Discord's audit log doesn't cover: messages, reactions,
 // polls, forum posts, joins and leaves, voice, profiles, commands and
@@ -122,7 +123,8 @@ export async function onMessageDelete(message: Message | PartialMessage) {
 
   const e = embed(RED).setDescription(lines.join("\n").slice(0, 4000));
   if (!config?.hideThumbnails && message.author) e.setThumbnail(message.author.displayAvatarURL());
-  await postLog(message.client, message.guildId, "logDeletes", e, { files: saved?.files });
+  const canRepost = rememberDeleted(message);
+  await postLog(message.client, message.guildId, "logDeletes", e, { files: saved?.files, components: canRepost ? repostRow(message.id) : undefined });
 }
 
 export async function onMessageUpdate(oldMessage: Message | PartialMessage, newMessage: Message | PartialMessage) {

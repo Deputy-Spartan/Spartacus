@@ -93,6 +93,25 @@ export function voteKickPasses(yes: number, no: number, others: number, minVoter
   return { passed: yes >= need && yes > no, need };
 }
 
+// Smart purge: which messages a /purge with filters removes.
+export interface PurgeFilter {
+  userId?: string | null;
+  contains?: string | null;
+  links?: boolean;
+  images?: boolean;
+  bots?: boolean;
+}
+
+export function purgeMatches(m: { authorId: string; bot: boolean; content: string; hasImage: boolean; pinned: boolean }, f: PurgeFilter): boolean {
+  if (m.pinned) return false;
+  if (f.userId && m.authorId !== f.userId) return false;
+  if (f.bots && !m.bot) return false;
+  if (f.contains && !m.content.toLowerCase().includes(f.contains.toLowerCase())) return false;
+  if (f.links && !/https?:\/\/|discord\.gg\//i.test(m.content)) return false;
+  if (f.images && !m.hasImage) return false;
+  return true;
+}
+
 export interface RoleRequirement {
   roleId: string;
   minLevel: number;
@@ -448,6 +467,24 @@ export const TOOL_SETTINGS = {
       forumIds: ids(v.forumIds, 20), // empty = every forum
       day: int(v.day, 0, 6, 0),
       time: time(v.time, "18:00"),
+    }),
+  },
+
+  // ---- Messages ----
+  savedReplies: {
+    clean: (v: Record<string, unknown>) => ({
+      replies: list<{ name: string; text: string }>(v.replies, 100, (r) => {
+        const name = str(r.name, 32).trim().toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, "-").replace(/^-+|-+$/g, "");
+        const text = str(r.text, 2000).trim();
+        return name && text ? { name, text } : null;
+      }),
+    }),
+  },
+  pinArchive: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      archiveChannelId: id(v.archiveChannelId),
+      copyEveryPin: bool(v.copyEveryPin),
     }),
   },
 

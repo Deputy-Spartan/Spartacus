@@ -267,6 +267,11 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     tryIt: ["Give yourself one test role, then the other: the first should be taken away.", "Run /roles danger and check the list.", "Run /color set #ff7a00 (staff can always use it)."],
     needs: "Manage Roles and View Audit Log, with Spartacus's role above the test roles.",
   },
+  "/message-tools": {
+    prepared: "Add a saved reply called test on the Message Tools page.",
+    tryIt: ["Run /tag test: it should post your text.", "Run /purge amount:20 links:True preview:True: it counts link messages and deletes nothing.", "Delete a test message, then tap Repost it on the delete log."],
+    needs: "Manage Messages and Manage Webhooks.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

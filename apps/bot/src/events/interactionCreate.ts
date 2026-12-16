@@ -244,6 +244,16 @@ async function route(interaction: Interaction) {
     await handlePingRequestButton(interaction);
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("msgrep:")) {
+    const { handleReplaceButton } = await import("../commands/utility/msg");
+    await handleReplaceButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("repost:")) {
+    const { handleRepostButton } = await import("../modules/tools/msgTools");
+    await handleRepostButton(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("carch:")) {
     const { handleArchiveButton } = await import("../modules/tools/channelTools");
     await handleArchiveButton(interaction);

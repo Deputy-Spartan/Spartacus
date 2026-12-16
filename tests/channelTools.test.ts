@@ -110,3 +110,14 @@ test("roles: requirements, linked roles, pick-one groups, colors", () => {
   assert.equal(parseHexColor("f70"), 0xff7700);
   assert.equal(parseHexColor("orange"), null);
 });
+
+test("smart purge filters only pick matching, unpinned messages", async () => {
+  const { purgeMatches } = await import("@spartacus/shared");
+  const m = { authorId: "1", bot: false, content: "see https://x.com", hasImage: false, pinned: false };
+  assert.equal(purgeMatches(m, { links: true }), true);
+  assert.equal(purgeMatches(m, { images: true }), false);
+  assert.equal(purgeMatches(m, { bots: true }), false);
+  assert.equal(purgeMatches(m, { contains: "X.COM", userId: "1" }), true);
+  assert.equal(purgeMatches(m, { userId: "2" }), false);
+  assert.equal(purgeMatches({ ...m, pinned: true }, {}), false);
+});

@@ -60,6 +60,7 @@ import channels from "./utility/channels";
 import voice from "./utility/voice";
 import announce from "./utility/announce";
 import { colorCommand, pingCommand, rolesCommand } from "./utility/roles";
+import { msgCommand, tagCommand } from "./utility/msg";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -125,6 +126,8 @@ for (const command of [
   announce,
   rolesCommand,
   colorCommand,
+  msgCommand,
+  tagCommand,
   pingCommand,
 ]) {
   commands.set(command.data.name, command);

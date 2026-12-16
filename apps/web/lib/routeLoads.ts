@@ -12,6 +12,8 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/announcements": ["getAnnouncements", "getDiscordChannels", "getEmbedCreatorPresets"],
   "/anti-nuke": ["getAntiNuke"],
   "/anti-raid": ["getAntiRaid"],
+  "/channel-tools": ["getChannelTools", "getDiscordChannels"],
+  "/voice-tools": ["getSounds"],
   "/server-guard": ["getServerGuard"],
   "/appeals": ["getAppealSettings", "getAppeals"],
   "/applications": ["getApplicationCounts", "getApplicationPanels", "getApplicationSettings", "getApplicationTypes", "getDiscordChannels", "getDiscordRoles"],

@@ -1,6 +1,7 @@
 import { REST, Routes } from "discord.js";
 import { commands } from "../commands";
 import { makeStickyCommand } from "../modules/community/makeSticky";
+import { messageToolsCommand } from "../modules/tools/messageTools";
 
 // Shared by both the manual `npm run deploy-commands` CLI script and the
 // bot's own boot sequence (see index.ts's "ready" handler) — the render.yaml
@@ -12,7 +13,7 @@ import { makeStickyCommand } from "../modules/community/makeSticky";
 // guild instead of the ~1hr propagation global commands take.
 export async function registerCommands(): Promise<{ count: number; scope: string }> {
   // Slash commands, plus long-press / right-click "Apps" menu commands.
-  const body = [...[...commands.values()].map((c) => c.data.toJSON()), makeStickyCommand.toJSON()];
+  const body = [...[...commands.values()].map((c) => c.data.toJSON()), makeStickyCommand.toJSON(), messageToolsCommand.toJSON()];
   const rest = new REST().setToken(process.env.DISCORD_TOKEN as string);
   const guildId = process.env.DISCORD_DEV_GUILD_ID;
 

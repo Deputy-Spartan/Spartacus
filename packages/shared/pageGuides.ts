@@ -839,6 +839,39 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["/lookup and /note are for members with Timeout Members permission by default. Change it in Server Settings → Integrations.", "The inbox updates itself every 2 minutes, or tap 🔄 Refresh."],
   },
+  "/channel-tools": {
+    title: "Channel Tools",
+    purpose: "Keeps text channels tidy: slow mode at busy times, quiet channels archived, rotating topics, a thread for every post, and channels that can't get dragged out of order.",
+    before: ["Spartacus needs Manage Channels (and Manage Roles to archive, Manage Webhooks to move messages)."],
+    steps: [
+      "Set your time zone at the top.",
+      "Switch on the tools you want and add channels to each.",
+      "For the order lock, set the channels how you like, tap Save the current layout, then switch it on.",
+      "Staff use /channels and the Message tools menu (long-press a message → Apps).",
+    ],
+    members: [
+      "Archived channels can still be read but not posted in.",
+      "In auto-thread channels, reply in the thread under each post.",
+    ],
+    tips: ["Moved something on purpose while the order lock is on? Tap Save the current layout again.", "/channels check lists channels whose permissions don't match their category. Some may be different on purpose."],
+  },
+  "/voice-tools": {
+    title: "Voice Tools",
+    purpose: "Makes voice channels easier to run: a join log in each voice chat, AFK auto-move, a role while in voice, a VIP pass for full rooms, open hours, vote kick, and the soundboard.",
+    before: ["Spartacus needs Move Members, Manage Channels and Manage Roles. For the soundboard: Create Expressions and Manage Expressions."],
+    steps: [
+      "Switch on the tools you want.",
+      "For the in-voice role, make a role and pick it (keep Spartacus's role above it).",
+      "For open hours, set the time zone on the Channel Tools page first.",
+      "Add sounds to the soundboard at the bottom.",
+    ],
+    members: [
+      "/voice status sets the line under your voice channel's name.",
+      "/voice queue starts a raise-hand line; the host taps Next speaker.",
+      "/voice votekick starts a vote to remove someone from your squad channel.",
+    ],
+    tips: ["Vote kick never works on staff.", "AFK auto-move only counts people who are both muted and deafened."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

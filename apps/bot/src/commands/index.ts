@@ -56,6 +56,8 @@ import lookup from "./moderation/lookup";
 import note from "./moderation/note";
 import intel from "./community/intel";
 import apply from "./community/apply";
+import channels from "./utility/channels";
+import voice from "./utility/voice";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -116,6 +118,8 @@ for (const command of [
   note,
   intel,
   apply,
+  channels,
+  voice,
 ]) {
   commands.set(command.data.name, command);
 }

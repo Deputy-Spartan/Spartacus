@@ -56,7 +56,7 @@ test("a server that already matches needs nothing", () => {
 const OLD: Record<string, string[]> = {
   Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Weekly Staff Report", "Warn Escalation", "Appeals", "Staff Tools", "Server Guard"],
   Security: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Server Backup", "Verification", "Rules", "Honeypot", "Perm Watch"],
-  Community: ["Welcome", "Reaction Roles", "Sticky Messages", "Starboard", "Temp Channels", "AI Chat", "Birthdays", "Member Milestones", "Anonymous", "Event Scheduler", "LFG"],
+  Community: ["Welcome", "Reaction Roles", "Sticky Messages", "Starboard", "Temp Channels", "Channel Tools", "Voice Tools", "AI Chat", "Birthdays", "Member Milestones", "Anonymous", "Event Scheduler", "LFG"],
   Engagement: ["Embed Creator", "Announcements", "Quote of the Day", "Matchmaking", "Playing Now", "Alert Buttons", "Member Tools", "Game Tools", "Giveaways", "Invite Tracker", "Polls", "Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck", "Custom Commands", "Weekly Recap", "Bump Reminder", "Timers", "Info Board", "Questionnaires", "Suggestion Analytics", "Server Partnerships", "Counting Game"],
   "Levelling & Economy": ["Economy Hub"],
   Support: ["Tickets", "Applications", "Support DM"],
@@ -101,7 +101,7 @@ const ELEVEN: Record<string, string[]> = {
   "Groups & Events": ["Event Scheduler", "Matchmaking", "LFG", "Playing Now", "Alert Buttons", "Member Tools", "Game Tools"],
   "Fun & Engagement": ["Giveaways", "Invite Tracker", "Polls", "Starboard", "Counting Game", "Anonymous", "AI Chat", "Birthdays"],
   "Levelling & Economy": ["Economy Hub"],
-  "Roles & Channels": ["Role Manager", "Reaction Roles", "Temp Channels", "Server Config Templates", "Server Partnerships"],
+  "Roles & Channels": ["Role Manager", "Reaction Roles", "Temp Channels", "Channel Tools", "Voice Tools", "Server Config Templates", "Server Partnerships"],
   Support: ["Tickets", "Applications", "Support DM"],
   Insights: ["Weekly Recap", "Growth Analytics", "Suggestion Analytics", "Member Milestones", "Server Stat Channels", "Status Channel"],
 };

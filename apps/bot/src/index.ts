@@ -64,6 +64,8 @@ import * as guardNames from "./modules/guard/nameCleanup";
 import * as guardScam from "./modules/guard/scamLinks";
 import * as guardActivity from "./modules/guard/activity";
 import * as guardBans from "./modules/guard/bans";
+import * as channelTools from "./modules/tools/channelTools";
+import * as voiceTools from "./modules/tools/voiceTools";
 const guard = { alt: guardAlt, names: guardNames, scam: guardScam, activity: guardActivity, bans: guardBans };
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
@@ -246,6 +248,8 @@ export { startLockdown, endLockdown, lockdownState } from "./modules/security/lo
 export { restoreThing } from "./modules/security/restore";
 export { memberFile, memberAction } from "./modules/moderation/memberFile";
 export { forgetGuardConfig } from "./modules/guard/config";
+export { forgetTool, saveTool, tool as readTool } from "./lib/toolSettings";
+export { saveLayout, savedLayout, fixLayout, archivedChannels, unarchiveChannel, quietChannels, archiveChannel } from "./modules/tools/channelTools";
 export { runNameCleanup } from "./modules/guard/nameCleanup";
 export { inactiveList, startInactiveCleanup, staffBoard, staffBoardEmbed } from "./modules/guard/activity";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";
@@ -362,6 +366,8 @@ export function startBot() {
     import("./modules/moderation/staffTools").then((m) => m.startStaffInboxJob(c)).catch(() => null);
     // Server Guard: temp bans, inactive cleanup, weekly staff board, scam list.
     import("./modules/guard/bans").then((m) => m.startTempBanJob(c)).catch(() => null);
+    channelTools.startChannelToolJobs(c);
+    voiceTools.startVoiceToolJobs(c);
     import("./modules/guard/activity").then((m) => { m.startInactiveJob(c); m.startStaffBoardJob(c); }).catch(() => null);
     import("./modules/guard/scamLinks").then((m) => m.startScamListRefresh()).catch(() => null);
     import("./modules/community/gameIntel").then((m) => m.startGameIntelJobs(c)).catch(() => null);
@@ -436,6 +442,8 @@ export function startBot() {
   client.on(Events.GuildBanAdd, (b) => void guard.bans.onBanAdd(b).catch(() => null));
   client.on(Events.GuildBanRemove, (b) => void guard.bans.onBanRemove(b).catch(() => null));
   client.on(Events.ChannelUpdate, logger.onChannelUpdate);
+  client.on(Events.ChannelUpdate, (o, ch) => { if (!o.isDMBased() && !ch.isDMBased()) channelTools.onChannelMoved(o, ch); });
+  client.on(Events.MessageCreate, (m) => void channelTools.onMessageAutoThread(m).catch(() => null));
   client.on(Events.MessageBulkDelete, logger.onMessageBulkDelete);
   client.on(Events.MessageCreate, (m) => void logger.onMessageCreate(m).catch(() => null));
   client.on(Events.MessageReactionRemove, (r, u) => void logger.onReactionRemove(r, u).catch(() => null));
@@ -447,6 +455,7 @@ export function startBot() {
   client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void auditLogs.execute(entry, guild).catch(() => null));
   client.on(Events.VoiceStateUpdate, tempChannels.execute);
   client.on(Events.VoiceStateUpdate, voiceActivity.execute);
+  client.on(Events.VoiceStateUpdate, (o, s) => void voiceTools.onVoiceTools(o, s).catch(() => null));
   client.on(bumpReminder.name, bumpReminder.execute);
   client.on(Events.MessageUpdate, bumpReminder.onUpdate);
 

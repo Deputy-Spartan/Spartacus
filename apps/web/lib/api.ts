@@ -1,4 +1,4 @@
-import type { ChatCommandsConfig, ChatCommandsState, CycleMode, OverlayCycle, RsvpOption, TempGameChoice, TextOverrides } from "@spartacus/shared";
+import type { ChatCommandsConfig, ChatCommandsState, CycleMode, OverlayCycle, RsvpOption, TempGameChoice, TextOverrides, ToolKey, ToolValue } from "@spartacus/shared";
 import type { EmbedExtra } from "./embedExtra";
 import { cacheable, cachedGet, clearApiCache, forgetArea } from "./apiCache";
 import { forgetAccess } from "./dashboardAccess";
@@ -931,6 +931,21 @@ export interface MemberFileData {
   names: Record<string, string>;
   channels: Record<string, string>;
   roleNames: Record<string, string>;
+}
+export interface SoundboardSoundView {
+  id: string;
+  name: string;
+  volume: number;
+  emoji: string | null;
+  url: string;
+  by: string | null;
+  available: boolean;
+}
+export interface ChannelToolsView {
+  archived: { channelId: string; name: string; at: string; lastMessageAt: string }[];
+  wouldArchive: { channelId: string; name: string; lastMessageAt: string }[];
+  layoutSavedAt: string | null;
+  layoutCount: number;
 }
 export interface ServerGuardSettings {
   staffChannelId: string | null;
@@ -3116,6 +3131,16 @@ export const api = {
     return request<LogHistoryPage>(`/guilds/${guildId}/logging/history?${p.toString()}`);
   },
 
+  getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
+  saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
+  getSounds: (guildId: string) => request<{ sounds: SoundboardSoundView[]; slots: number }>(`/guilds/${guildId}/voice-tools/sounds`),
+  addSound: (guildId: string, body: { name: string; data: string; contentType: string; volume: number; emoji: string }) => request<SoundboardSoundView>(`/guilds/${guildId}/voice-tools/sounds`, { method: "POST", body: JSON.stringify(body) }),
+  editSound: (guildId: string, id: string, body: { name?: string; volume?: number; emoji?: string }) => request<SoundboardSoundView>(`/guilds/${guildId}/voice-tools/sounds/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  removeSound: (guildId: string, id: string) => request<{ ok: true }>(`/guilds/${guildId}/voice-tools/sounds/${id}`, { method: "DELETE" }),
+  getChannelTools: (guildId: string) => request<ChannelToolsView>(`/guilds/${guildId}/channel-tools`),
+  unarchiveChannel: (guildId: string, channelId: string) => request<{ ok: true }>(`/guilds/${guildId}/channel-tools/unarchive/${channelId}`, { method: "POST", body: "{}" }),
+  archiveChannelNow: (guildId: string, channelId: string) => request<{ ok: true }>(`/guilds/${guildId}/channel-tools/archive/${channelId}`, { method: "POST", body: "{}" }),
+  saveChannelLayout: (guildId: string) => request<{ ok: true; count: number; at: string }>(`/guilds/${guildId}/channel-tools/layout/save`, { method: "POST", body: "{}" }),
   getServerGuard: (guildId: string) => request<ServerGuardView>(`/guilds/${guildId}/server-guard`),
   saveServerGuard: (guildId: string, s: ServerGuardSettings) => request<ServerGuardView>(`/guilds/${guildId}/server-guard`, { method: "PUT", body: JSON.stringify(s) }),
   runNameCleanup: (guildId: string) => request<{ fixed: number; staff: number; checked: number }>(`/guilds/${guildId}/server-guard/names/run`, { method: "POST", body: "{}" }),

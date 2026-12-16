@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanTool, inWindow, localClock, threadNameFrom, voteKickPasses } from "@spartacus/shared";
+import { planLayout } from "../apps/bot/src/modules/tools/channelTools";
+
+const ALL = [0, 1, 2, 3, 4, 5, 6];
+
+test("slow mode window: same-day hours", () => {
+  assert.equal(inWindow({ day: 2, minutes: 20 * 60 }, "20:00", "23:00", ALL), true);
+  assert.equal(inWindow({ day: 2, minutes: 23 * 60 }, "20:00", "23:00", ALL), false);
+  assert.equal(inWindow({ day: 2, minutes: 19 * 60 + 59 }, "20:00", "23:00", ALL), false);
+  assert.equal(inWindow({ day: 5, minutes: 21 * 60 }, "20:00", "23:00", [5]), true);
+  assert.equal(inWindow({ day: 4, minutes: 21 * 60 }, "20:00", "23:00", [5]), false);
+});
+
+test("slow mode window: past midnight counts for the day it started", () => {
+  assert.equal(inWindow({ day: 5, minutes: 23 * 60 }, "22:00", "02:00", [5]), true);
+  assert.equal(inWindow({ day: 6, minutes: 60 }, "22:00", "02:00", [5]), true);
+  assert.equal(inWindow({ day: 6, minutes: 3 * 60 }, "22:00", "02:00", [5]), false);
+  assert.equal(inWindow({ day: 0, minutes: 60 }, "22:00", "02:00", [5]), false);
+  assert.equal(inWindow({ day: 1, minutes: 60 }, "22:00", "22:00", ALL), false);
+});
+
+test("server clock reads the local day and time", () => {
+  const c = localClock(new Date("2026-12-18T01:30:00Z"), "America/New_York"); // Thu 8:30 PM in New York
+  assert.deepEqual(c, { day: 4, minutes: 20 * 60 + 30, date: "2026-12-17" });
+  assert.equal(localClock(new Date("2026-12-18T01:30:00Z"), "Not/AZone").minutes, 90);
+});
+
+test("tool settings are cleaned", () => {
+  const v = cleanTool("peakSlowmode", { enabled: true, rules: [{ channelId: "123456789012345678", start: "25:00", seconds: 999999, days: [9, 1] }, { channelId: "nope" }] });
+  assert.deepEqual(v, { enabled: true, rules: [{ channelId: "123456789012345678", start: "20:00", end: "23:00", seconds: 21600, days: [1] }] });
+  assert.deepEqual(cleanTool("autoArchive", null), { enabled: false, days: 30, categoryId: null, skipIds: [] });
+  assert.equal(cleanTool("serverClock", { timeZone: "Mars/Base" }).timeZone, "America/New_York");
+  assert.equal(cleanTool("rotatingTopics", { rules: [{ channelId: "123456789012345678", topics: ["  ", ""] }] }).rules.length, 0);
+});
+
+test("thread names come from the first words", () => {
+  assert.equal(threadNameFrom("Insane 1v3 clutch <@123> https://clips.example/x", "x"), "Insane 1v3 clutch");
+  assert.equal(threadNameFrom("<:pog:123456>", "Nova's post"), "Nova's post");
+});
+
+test("order lock puts dragged channels back and leaves new ones", () => {
+  const saved = { a: { parentId: "cat", position: 0 }, b: { parentId: "cat", position: 1 }, c: { parentId: "cat", position: 2 } };
+  // b was dragged above a; "n" is new.
+  const now = [
+    { id: "b", parentId: "cat", position: 0, lane: "text" },
+    { id: "a", parentId: "cat", position: 1, lane: "text" },
+    { id: "n", parentId: "cat", position: 2, lane: "text" },
+    { id: "c", parentId: "cat", position: 3, lane: "text" },
+  ];
+  assert.deepEqual(planLayout(now, saved), [
+    { id: "a", parentId: "cat", position: 0 },
+    { id: "b", parentId: "cat", position: 1 },
+  ]);
+  assert.deepEqual(planLayout([{ id: "a", parentId: "cat", position: 5, lane: "text" }, { id: "b", parentId: "cat", position: 9, lane: "text" }], saved), []);
+  // Moved into another category: goes back.
+  assert.deepEqual(planLayout([{ id: "a", parentId: "other", position: 0, lane: "text" }], saved), [{ id: "a", parentId: "cat", position: 0 }]);
+});
+
+test("vote kick needs a real majority", () => {
+  assert.deepEqual(voteKickPasses(2, 0, 3, 3), { passed: false, need: 3 }); // 3 others, at least 3 yes: all of them
+  assert.deepEqual(voteKickPasses(2, 0, 3, 2), { passed: true, need: 2 }); // at least 2, and 2 is more than half of 3
+  assert.equal(voteKickPasses(2, 0, 4, 3).passed, false); // 4 others: needs 3
+  assert.equal(voteKickPasses(3, 0, 4, 3).passed, true);
+  assert.equal(voteKickPasses(3, 3, 6, 2).passed, false);
+  assert.equal(voteKickPasses(1, 0, 2, 3).passed, false); // 2 others: needs 2
+});

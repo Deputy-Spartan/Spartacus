@@ -88,7 +88,7 @@ const markBusy = (guildId: string, ms = 60_000) => busyUntil.set(guildId, Date.n
 
 type Rule = { id: string; type: OverwriteType; allow: bigint; deny: bigint };
 
-function staffRoleIds(guild: Guild) {
+export function staffRoleIds(guild: Guild) {
   const ids = [...guild.roles.cache.values()]
     .filter((r) => r.id !== guild.id && !r.managed && !r.permissions.has(F.Administrator) && (r.permissions.bitfield & STAFF_PERMS) !== 0n)
     .map((r) => r.id);

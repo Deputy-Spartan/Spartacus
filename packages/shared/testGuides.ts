@@ -225,6 +225,25 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/channel-tools": {
+    prepared: "Turn on auto-threads for this channel on the Channel Tools page.",
+    tryIt: [
+      "Post a message here: a thread named from its first words should appear under it.",
+      "Long-press that message → Apps → Message tools → Move to another channel, and pick a channel.",
+      "Run /channels clone on this channel and check the copy appears right under it.",
+      "Run /channels export and open the file in a browser.",
+    ],
+    needs: "Manage Channels, Manage Roles, Manage Webhooks and Manage Messages.",
+  },
+  "/voice-tools": {
+    prepared: "Turn on the join log on the Voice Tools page.",
+    tryIt: [
+      "Join a voice channel and check its chat shows '→ you joined'.",
+      "Run /voice status text:Testing while in voice and check the line under the channel name.",
+      "Run /voice queue, tap Raise hand, then Next speaker.",
+    ],
+    needs: "Move Members, Manage Channels, Manage Roles and Send Messages in voice chats.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

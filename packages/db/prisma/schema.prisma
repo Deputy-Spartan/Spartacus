@@ -704,6 +704,18 @@ model InactiveSweep {
   @@index([done, removeAt])
 }
 
+// Settings for the "100 server tools" features, one row per tool per server.
+// value is checked and cleaned by cleanTool() in @spartacus/shared.
+model ToolSetting {
+  id        String   @id @default(cuid())
+  guildId   String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, key])
+  @@index([key])
+}
 model LogEntry {
   id         String   @id @default(cuid())
   guildId    String

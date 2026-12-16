@@ -193,6 +193,27 @@ async function route(interaction: Interaction) {
     await handleAltButton(interaction);
     return;
   }
+  // Server tools: Message tools menu, /channels check, archived channels.
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isChannelSelectMenu()) && interaction.inGuild() && interaction.customId.startsWith("mtx:")) {
+    const { handleMessageToolComponent } = await import("../modules/tools/messageTools");
+    await handleMessageToolComponent(interaction);
+    return;
+  }
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.inGuild() && interaction.customId.startsWith("chtool:")) {
+    const { handleChannelToolComponent } = await import("../commands/utility/channels");
+    await handleChannelToolComponent(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.inGuild() && (interaction.customId.startsWith("vq:") || interaction.customId.startsWith("vk:"))) {
+    const voiceTools = await import("../modules/tools/voiceTools");
+    await (interaction.customId.startsWith("vq:") ? voiceTools.handleQueueButton(interaction) : voiceTools.handleVoteKickButton(interaction));
+    return;
+  }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("carch:")) {
+    const { handleArchiveButton } = await import("../modules/tools/channelTools");
+    await handleArchiveButton(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId === "lockdown:end") {
     const { handleLockdownButton } = await import("../modules/security/lockdown");
     await handleLockdownButton(interaction);
@@ -371,6 +392,12 @@ async function route(interaction: Interaction) {
 
   if (!interaction.guildId) {
     if (interaction.isChatInputCommand()) await interaction.reply({ content: "This command only works in a server.", ephemeral: true });
+    return;
+  }
+
+  if (interaction.isMessageContextMenuCommand() && interaction.commandName === "Message tools") {
+    const { handleMessageTools } = await import("../modules/tools/messageTools");
+    await handleMessageTools(interaction);
     return;
   }
 

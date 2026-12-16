@@ -5,6 +5,11 @@ const SKIP = new Set(["id", "guildId", "createdAt", "updatedAt", "messageId", "p
 const SECRET = /token|secret|password|apikey|api_key|clientsecret|webhookurl|privatekey|signature/i;
 const SNOWFLAKE = /^\d{15,21}$/;
 
+// Pages whose web address doesn't match the name shown in the dashboard.
+const PAGE_NAMES: Record<string, string> = {
+  logging: "Moderation › Audit Log settings",
+};
+
 export function pageName(subPath: string) {
   const parts = subPath
     .split("/")
@@ -13,6 +18,7 @@ export function pageName(subPath: string) {
     .filter((p) => !/^\d+$/.test(p) && !/^c[a-z0-9]{20,}$/.test(p) && !/^[0-9a-f-]{32,36}$/i.test(p) && p.length < 40)
     .map((p) => p.replace(/-/g, " "));
   if (!parts.length) return "Server settings";
+  if (parts.length === 1 && PAGE_NAMES[parts[0]]) return PAGE_NAMES[parts[0]];
   return parts.map((p, i) => (i === 0 ? p[0].toUpperCase() + p.slice(1) : p)).join(" › ");
 }
 
@@ -51,6 +57,25 @@ export function showValue(key: string, v: unknown): string {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+const isPlain = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+// Friendlier names for settings that hold one value per kind of thing.
+const SUB_LABELS: Record<string, Record<string, string>> = {
+  logChannels: { messages: "Messages", members: "Members", mod: "Moderation", roles: "Roles", channels: "Channels", voice: "Voice", server: "Server", commands: "Commands", dashboard: "Dashboard" },
+};
+
+// A setting that is itself a group of settings: one line per part that changed.
+function nestedLines(key: string, was: Record<string, unknown>, now: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const sub of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    if (same(was[sub], now[sub])) continue;
+    const name = SUB_LABELS[key]?.[sub] ?? fieldLabel(sub);
+    const show = (v: unknown) => (isPlain(v) ? "set" : showValue(key, v));
+    out.push(`**${fieldLabel(key)} › ${name}:** ${show(was[sub])} → ${show(now[sub])}`);
+  }
+  return out;
+}
+
 // before/after: the saved thing as the dashboard reads it, when there is one.
 // sent: what the dashboard sent. Without a before, the sent values are listed.
 export function diffLines(before: unknown, after: unknown, sent: unknown, max = 25): string[] {
@@ -61,6 +86,10 @@ export function diffLines(before: unknown, after: unknown, sent: unknown, max = 
   if (b && a) {
     for (const key of Object.keys(a)) {
       if (SKIP.has(key) || same(b[key], a[key])) continue;
+      if ((isPlain(b[key]) || b[key] == null) && isPlain(a[key])) {
+        lines.push(...nestedLines(key, isPlain(b[key]) ? b[key] : {}, a[key]));
+        continue;
+      }
       if (Array.isArray(a[key]) && Array.isArray(b[key]) && (a[key] as unknown[]).some((x) => typeof x === "object")) {
         const was = (b[key] as unknown[]).length;
         const now = (a[key] as unknown[]).length;
@@ -71,7 +100,12 @@ export function diffLines(before: unknown, after: unknown, sent: unknown, max = 
     }
   } else {
     const s = obj(sent);
-    if (s) for (const key of Object.keys(s)) if (!SKIP.has(key)) lines.push(`**${fieldLabel(key)}:** ${showValue(key, s[key])}`);
+    if (s)
+      for (const key of Object.keys(s)) {
+        if (SKIP.has(key)) continue;
+        if (isPlain(s[key])) lines.push(...nestedLines(key, {}, s[key]));
+        else lines.push(`**${fieldLabel(key)}:** ${showValue(key, s[key])}`);
+      }
   }
   if (lines.length > max) return [...lines.slice(0, max), `…and ${lines.length - max} more`];
   return lines;

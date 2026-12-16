@@ -8,6 +8,7 @@ import { NumberInput, SettingRow, SettingsSection } from "../../../../components
 import { api, type AntiRaidConfig } from "../../../../lib/api";
 import { useAutoSave } from "../../../../lib/useAutoSave";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
+import { LockdownCard } from "../../../../components/admin/LockdownCard";
 
 export default function AntiRaidPage({ params }: { params: { guildId: string } }) {
   const [config, setConfig] = useState<AntiRaidConfig | null>(null);
@@ -34,6 +35,8 @@ export default function AntiRaidPage({ params }: { params: { guildId: string } }
         description="The bot kicks new-account joiners and alerts a channel when the join rate spikes."
       />
 
+      <LockdownCard guildId={params.guildId} />
+
       <SettingsSection title="Alerts">
         <SettingRow label="Alert channel" help="Where Spartacus posts when it spots a raid.">
           <ChannelSelect guildId={params.guildId} value={config.alertChannelId} onChange={(channelId) => setConfig({ ...config, alertChannelId: channelId })} />
@@ -53,7 +56,7 @@ export default function AntiRaidPage({ params }: { params: { guildId: string } }
       </SettingsSection>
 
       <SettingsSection title="Response">
-        <SettingRow label="Auto-lockdown" help="Lock every text channel automatically when a raid is detected." tip="Members can't post until staff unlock the channels again, which stops a raid from flooding chat.">
+        <SettingRow label="Auto-lockdown" help="Lock every channel automatically when a raid is detected. Unlock from the Lockdown card above, the notice's Unlock button, or /lockdown end." tip="Members can't post until staff unlock, which stops a raid from flooding chat. Unlock puts every channel back exactly how it was.">
           <ToggleSwitch enabled={config.autoLockdown} onChange={(next) => setConfig({ ...config, autoLockdown: next })} label="Auto-lockdown" />
         </SettingRow>
       </SettingsSection>

@@ -4,7 +4,7 @@ import { oneAtATime } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { invalidateModuleCache } from "../../lib/moduleGate";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
-import { lockdownGuild } from "../security/antiRaid";
+import { endLockdown, startLockdown } from "../security/lockdown";
 import { sendBumpStatusNow } from "../../lib/bumpStatus";
 import { forceRepost } from "../community/stickyMessages";
 import { createSquad } from "../community/tempChannels";
@@ -423,22 +423,8 @@ export async function runStreamDeck(a: SdActor, action: string, s: Settings, op:
 
   switch (action) {
     case "raid": {
-      const st = await getState<{ on: boolean; pre: string[] }>(g.id, "lockdown");
-      if (!st?.on) {
-        const text = [...g.channels.cache.values()].filter((c) => c.isTextBased() && !c.isThread() && !c.isVoiceBased()) as GuildTextBasedChannel[];
-        const pre = text.filter((c) => isLocked(g, c)).map((c) => c.id);
-        await setState(g.id, "lockdown", { on: true, pre });
-        await lockdownGuild(g);
-        await g.disableInvites(true).catch(() => null);
-        return { ok: true, message: "Server locked down: chat is read-only and invites are paused." };
-      }
-      for (const c of [...g.channels.cache.values()]) {
-        if (!c.isTextBased() || c.isThread() || c.isVoiceBased() || st.pre.includes(c.id)) continue;
-        await (c as GuildTextBasedChannel & { permissionOverwrites: { edit: Function } }).permissionOverwrites.edit(g.roles.everyone, { SendMessages: null }, { reason: "Stream Deck: lockdown lifted" }).catch(() => null);
-      }
-      await g.disableInvites(false).catch(() => null);
-      await setState(g.id, "lockdown", null);
-      return { ok: true, message: "Lockdown lifted." };
+      const r = (await lockedDown(g)) ? await endLockdown(g, a.userId) : await startLockdown(g, { byUserId: a.userId, reason: "Locked from the Stream Deck.", pauseInvites: true });
+      return { ok: r.ok, message: r.message.split("\n")[0].replace(/\*\*/g, "") };
     }
     case "bump": {
       const r = await sendBumpStatusNow(g.client, g.id);

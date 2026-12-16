@@ -58,6 +58,7 @@ import { startDailyPostsJob } from "./jobs/dailyPosts";
 
 import * as logger from "./modules/logging/logger";
 import * as auditLogs from "./modules/logging/auditLogs";
+import * as restore from "./modules/security/restore";
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
 import * as permWatch from "./modules/security/permWatch";
@@ -235,6 +236,9 @@ export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modu
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
 export { logDashboardChange } from "./modules/logging/logger";
 export { forgetLoggingConfig } from "./modules/logging/logSink";
+export { startLockdown, endLockdown, lockdownState } from "./modules/security/lockdown";
+export { restoreThing } from "./modules/security/restore";
+export { memberFile, memberAction } from "./modules/moderation/memberFile";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";
 export { startBoardSeason, syncBoard } from "./modules/matches/leaderboard";
 export { postSocials, removeSocialsPost, buildSocialsPost } from "./modules/stream/socialsPost";
@@ -367,6 +371,9 @@ export function startBot() {
   client.on(Events.ChannelCreate, (ch) => lockAutomodOnChannel(client, ch));
   client.on(Events.ChannelUpdate, (_old, ch) => lockAutomodOnChannel(client, ch as never));
   client.on(Events.ChannelDelete, (ch) => lockAutomodOnChannel(client, ch as never));
+  // Restore button: save what deleted roles and channels looked like.
+  client.on(Events.ChannelDelete, (ch) => void restore.onChannelDelete(ch).catch(() => null));
+  client.on(Events.GuildRoleDelete, (role) => void restore.onRoleDelete(role).catch(() => null));
   client.on(messageCreate.name, messageCreate.execute);
   client.on(Events.MessageCreate, modmail.execute); // DM-only, filters guild messages internally
   client.on(Events.MessageCreate, modmail.handleStaffReply); // guild-only, filters DMs internally

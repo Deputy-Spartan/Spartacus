@@ -64,13 +64,8 @@ export async function execute(member: GuildMember) {
   }
 }
 
-export async function lockdownGuild(guild: import("discord.js").Guild) {
-  const everyone = guild.roles.everyone;
-  const channels = await guild.channels.fetch();
-  for (const channel of channels.values()) {
-    if (!channel || !channel.isTextBased() || channel.isThread()) continue;
-    await channel.permissionOverwrites
-      .edit(everyone, { SendMessages: false }, { reason: "Anti-raid auto-lockdown" })
-      .catch(() => null);
-  }
+// Locks every channel the same way /lockdown does, so Unlock puts it all back.
+export async function lockdownGuild(guild: import("discord.js").Guild, reason = "Raid detected: lots of new members joined at once.") {
+  const { startLockdown } = await import("./lockdown");
+  return startLockdown(guild, { byUserId: "", reason, pauseInvites: true });
 }

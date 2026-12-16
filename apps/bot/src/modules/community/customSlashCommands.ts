@@ -35,7 +35,7 @@ import { addBalance } from "../../lib/economy";
 import { logCase } from "../../lib/cases";
 import { isSendableChannel } from "../../lib/channels";
 import { invalidateModuleCache } from "../../lib/moduleGate";
-import { lockdownGuild } from "../security/antiRaid";
+import { startLockdown } from "../security/lockdown";
 
 // Command Builder: runs a dashboard-made /command step by step. Each step is
 // an action from packages/shared/commandBuilder.ts. Inputs the person typed
@@ -792,8 +792,8 @@ const RUN: Record<string, Runner> = {
     return until ? `Paused ${what.toLowerCase()} until <t:${Math.floor(Date.parse(until) / 1000)}:t>` : `Unpaused ${what.toLowerCase()}`;
   },
   async lockdown(ctx) {
-    await lockdownGuild(ctx.guild);
-    return "Raid lockdown is on (undo it from the dashboard or Stream Deck)";
+    const r = await startLockdown(ctx.guild, { byUserId: "", reason: "Locked by a staff command.", pauseInvites: true });
+    return r.ok ? "Lockdown is on (undo it with /lockdown end or the Unlock button)" : r.message;
   },
   // AutoMod
   async automod_create(ctx, p) {

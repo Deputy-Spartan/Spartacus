@@ -3,6 +3,8 @@ import type { LogToggle } from "./logSink";
 import { describeChanges, overwriteDiff, type AuditChange } from "../../lib/auditFormat";
 import { ChannelType } from "discord.js";
 import { isIgnoredChannel, loggingConfig, postLog } from "./logSink";
+import { restoreButtonRow, savedFor } from "../security/restore";
+import { lockdownBusy } from "../security/lockdown";
 
 // Everything an admin or mod does in the server shows up in Discord's audit
 // log with who did it and each setting's old and new value. This posts each
@@ -233,6 +235,9 @@ export async function execute(entry: GuildAuditLogsEntry, guild: Guild) {
 
   const config = await loggingConfig(guild.id);
   if (!config?.[toggle]) return;
+  // A lockdown changes every channel at once; it posts one log of its own instead.
+  const overwrite = entry.action === A.ChannelOverwriteCreate || entry.action === A.ChannelOverwriteUpdate || entry.action === A.ChannelOverwriteDelete;
+  if (overwrite && entry.executorId === guild.client.user?.id && lockdownBusy(guild.id)) return;
   // Forum posts are logged with their title, tags and text in logger.ts.
   if (entry.action === A.ThreadCreate && entry.targetId) {
     const parentType = guild.channels.cache.get(entry.targetId)?.parent?.type;
@@ -286,5 +291,11 @@ export async function execute(entry: GuildAuditLogsEntry, guild: Guild) {
     entry.reason ? `**Reason:** ${entry.reason}` : null,
   ].filter(Boolean);
   const body = [...head, "", ...lines].join("\n").slice(0, 4000);
-  await postLog(guild.client, guild.id, toggle, new EmbedBuilder().setColor(color).setDescription(body).setTimestamp(entry.createdAt));
+  // Deleted roles and channels get a Restore button.
+  let components: ReturnType<typeof restoreButtonRow>[] = [];
+  if ((entry.action === A.RoleDelete || entry.action === A.ChannelDelete) && entry.targetId) {
+    const saved = await savedFor(guild.id, entry.targetId).catch(() => null);
+    if (saved && !saved.restoredAt) components = [restoreButtonRow(saved.id, saved.kind === "role" ? "role" : "channel")];
+  }
+  await postLog(guild.client, guild.id, toggle, new EmbedBuilder().setColor(color).setDescription(body).setTimestamp(entry.createdAt), { components });
 }

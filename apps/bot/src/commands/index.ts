@@ -12,6 +12,7 @@ import leaderboard from "./leveling/leaderboard";
 import event from "./events/event";
 import verify from "./security/verify";
 import quarantine from "./security/quarantine";
+import lockdown from "./security/lockdown";
 import release from "./security/release";
 import suggest from "./engagement/suggest";
 import { approveCommand as approveSuggestion, denyCommand as denySuggestion } from "./engagement/suggestionReview";
@@ -70,6 +71,7 @@ for (const command of [
   event,
   verify,
   quarantine,
+  lockdown,
   release,
   suggest,
   approveSuggestion,

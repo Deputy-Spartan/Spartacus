@@ -183,6 +183,16 @@ async function route(interaction: Interaction) {
     await handleGameIntel(interaction);
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("restore:")) {
+    const { handleRestoreButton } = await import("../modules/security/restore");
+    await handleRestoreButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId === "lockdown:end") {
+    const { handleLockdownButton } = await import("../modules/security/lockdown");
+    await handleLockdownButton(interaction);
+    return;
+  }
   if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("stool:")) {
     if (!interaction.guildId || !(await isModuleEnabled(interaction.guildId, "STAFF_TOOLS"))) {
       await interaction.reply({ content: "⚠️ Staff Tools is turned off in this server.", ephemeral: true });

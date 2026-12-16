@@ -624,6 +624,25 @@ model LoggingConfig {
 
 // Every log line Spartacus posts, kept LOG_HISTORY_DAYS so the dashboard can
 // search it after Discord messages scroll away.
+// Restore button: what a deleted role or channel looked like, so one tap on
+// its log puts it back (apps/bot/src/modules/security/restore.ts). Kept 30 days.
+model DeletedThing {
+  id         String    @id @default(cuid())
+  guildId    String
+  kind       String // "role" | "channel"
+  thingId    String // the deleted role's or channel's id
+  name       String
+  data       Json // its settings, position and permission rules
+  holderIds  String[] // role: members who had it
+  deletedAt  DateTime  @default(now())
+  restoredAt DateTime?
+  restoredId String? // the new role's or channel's id
+  restoredBy String?
+
+  @@index([guildId, deletedAt])
+  @@index([guildId, thingId])
+}
+
 model LogEntry {
   id         String   @id @default(cuid())
   guildId    String

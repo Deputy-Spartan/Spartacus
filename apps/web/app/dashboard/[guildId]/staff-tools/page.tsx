@@ -11,6 +11,7 @@ import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
 import { SaveStatus } from "../../../../components/ui/SaveStatus";
 import { SettingRow, SettingsSection } from "../../../../components/ui/Settings";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage, DiscordSelect } from "../../../../components/ui/DiscordPreview";
+import { MemberFile } from "../../../../components/admin/MemberFile";
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -69,6 +70,8 @@ export default function StaffToolsPage({ params }: { params: { guildId: string }
         title="Staff Tools"
         description="Helps staff keep track of everything: /lookup shows everything about a member on one card, /note keeps private notes, and the inbox shows everything waiting on staff."
       />
+
+      <MemberFile guildId={guildId} />
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-4 items-start">
         <div>

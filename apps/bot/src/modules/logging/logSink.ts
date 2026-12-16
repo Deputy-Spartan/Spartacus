@@ -1,4 +1,4 @@
-import { AttachmentBuilder, EmbedBuilder, type Client } from "discord.js";
+import { AttachmentBuilder, EmbedBuilder, type ActionRowBuilder, type Client, type MessageActionRowComponentBuilder } from "discord.js";
 import { createHash } from "node:crypto";
 import type { LoggingConfig } from "@spartacus/db";
 import { LOG_HISTORY_DAYS, logGroupOf } from "@spartacus/shared";
@@ -71,6 +71,7 @@ export interface PostLogOptions {
   aboutChannelId?: string | null; // skipped when this channel is on the ignore list
   authorIsBot?: boolean; // skipped when "Ignore bots" is on
   files?: AttachmentBuilder[];
+  components?: ActionRowBuilder<MessageActionRowComponentBuilder>[]; // e.g. the Restore button
 }
 
 export async function postLog(client: Client, guildId: string, toggle: LogToggle, embed: EmbedBuilder, opts: PostLogOptions = {}) {
@@ -103,8 +104,9 @@ export async function postLog(client: Client, guildId: string, toggle: LogToggle
   if (!channelId || ignored(config).includes(channelId)) return;
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!isSendableChannel(channel)) return;
-  await channel.send({ embeds: [embed], files: opts.files ?? [], allowedMentions: { parse: [] } }).catch(async () => {
+  const components = opts.components ?? [];
+  await channel.send({ embeds: [embed], files: opts.files ?? [], components, allowedMentions: { parse: [] } }).catch(async () => {
     // Files too big for the channel: post the log without them.
-    if (opts.files?.length) await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null);
+    if (opts.files?.length) await channel.send({ embeds: [embed], components, allowedMentions: { parse: [] } }).catch(() => null);
   });
 }

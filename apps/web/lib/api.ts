@@ -893,6 +893,45 @@ export interface DiscordRoleOption {
   name: string;
   color: number;
 }
+export type LockdownView =
+  | { locked: false }
+  | { locked: true; by: string; reason: string; at: string; scope: "server" | "channels"; channelIds: string[]; channelCount: number; pausedInvites: boolean };
+
+export interface DeletedThingRow {
+  id: string;
+  kind: string; // "role" | "channel"
+  name: string;
+  channelType: number | null;
+  color: string | null;
+  holders: number;
+  deletedAt: string;
+  restoredAt: string | null;
+  restoredBy: string | null;
+}
+
+export interface MemberFileData {
+  user: { id: string; username: string; displayName: string; avatar: string; bot: boolean; createdAt: string };
+  inServer: boolean;
+  banned: boolean;
+  joinedAt: string | null;
+  joinCount: number;
+  invitedBy: string | null;
+  inviteCode: string | null;
+  timeoutUntil: string | null;
+  inVoice: string | null;
+  roles: { id: string; name: string; color: string | null }[];
+  pastNames: string[];
+  flags: string[];
+  level: { level: number; xp: number; prestige: number } | null;
+  voiceMinutes: number;
+  counts: { tickets: number; openTickets: number; reportsOn: number; reportsBy: number; appeals: number; applications: number };
+  cases: { id: string; number: number; action: string; reason: string | null; moderatorId: string; createdAt: string }[];
+  notes: { id: string; text: string; authorId: string; createdAt: string }[];
+  history: { id: string; kind: string; group: string; text: string; createdAt: string }[];
+  names: Record<string, string>;
+  channels: Record<string, string>;
+  roleNames: Record<string, string>;
+}
 export interface DiscordMemberOption {
   id: string;
   username: string;
@@ -3035,6 +3074,17 @@ export const api = {
     return request<LogHistoryPage>(`/guilds/${guildId}/logging/history?${p.toString()}`);
   },
 
+  getLockdown: (guildId: string) => request<LockdownView>(`/guilds/${guildId}/lockdown`),
+  startLockdown: (guildId: string, body: { reason: string; channelIds: string[]; pauseInvites: boolean; noticeChannelId: string | null }) =>
+    request<{ ok: boolean; message: string; view: LockdownView }>(`/guilds/${guildId}/lockdown`, { method: "POST", body: JSON.stringify(body) }),
+  endLockdown: (guildId: string) => request<{ ok: boolean; message: string; view: LockdownView }>(`/guilds/${guildId}/lockdown/end`, { method: "POST", body: "{}" }),
+  getDeletedThings: (guildId: string) => request<DeletedThingRow[]>(`/guilds/${guildId}/restore`),
+  restoreThing: (guildId: string, id: string) =>
+    request<{ ok: boolean; message: string; list: DeletedThingRow[] }>(`/guilds/${guildId}/restore/${encodeURIComponent(id)}`, { method: "POST", body: "{}" }),
+  getMemberFile: (guildId: string, userId: string) => request<MemberFileData>(`/guilds/${guildId}/member-file/${userId}`),
+  addMemberNote: (guildId: string, userId: string, text: string) => request<{ ok: boolean }>(`/guilds/${guildId}/member-file/${userId}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
+  memberAction: (guildId: string, userId: string, action: "warn" | "timeout" | "untimeout" | "kick" | "ban", reason: string, minutes?: number) =>
+    request<{ ok: boolean; message: string }>(`/guilds/${guildId}/member-file/${userId}/action`, { method: "POST", body: JSON.stringify({ action, reason, minutes }) }),
   getAntiRaid: (guildId: string) => request<AntiRaidConfig>(`/guilds/${guildId}/anti-raid`),
   setAntiRaid: (guildId: string, config: Partial<AntiRaidConfig>) =>
     request<AntiRaidConfig>(`/guilds/${guildId}/anti-raid`, { method: "PUT", body: JSON.stringify(config) }),

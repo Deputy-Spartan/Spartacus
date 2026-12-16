@@ -6,6 +6,7 @@ import { ModuleHeader } from "../../../../components/ui/ModuleHeader";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { FormError } from "../../../../components/ui/FormError";
 import { api, type ServerBackupRow } from "../../../../lib/api";
+import { RecentlyDeleted } from "../../../../components/admin/RecentlyDeleted";
 
 type Tab = "active" | "create";
 
@@ -71,6 +72,8 @@ export default function ServerBackupPage({ params }: { params: { guildId: string
         title="Server Backup"
         description="Snapshot your server's roles and channels so you can recover after a raid or accidental mass-deletion. Restoring only recreates what's missing by name — it never deletes or overwrites anything that already exists."
       />
+
+      <RecentlyDeleted guildId={params.guildId} />
 
       {result && <div className="mb-4 bg-emerald-950/40 border border-emerald-500/30 rounded-lg p-3 text-sm text-emerald-300">{result}</div>}
 

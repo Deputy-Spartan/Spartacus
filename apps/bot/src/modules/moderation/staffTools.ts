@@ -23,6 +23,7 @@ import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
+import { altFlags, pastNames } from "./memberFile";
 
 // Staff Tools: /lookup (one card with everything about a member), /note
 // (private staff notes) and the staff inbox (everything waiting on staff in
@@ -66,6 +67,11 @@ export async function lookupCard(guild: Guild, user: User) {
     last?.inviterId ? `Invited by <@${last.inviterId}>${last.code ? ` (\`${last.code}\`)` : ""}` : last?.code ? `Joined with invite \`${last.code}\`` : "",
     joins.length > 1 ? `Joined ${joins.length} times` : "",
   ].filter(Boolean);
+  const [oldNames, flags] = await Promise.all([
+    pastNames(guildId, userId, [user.username, user.globalName ?? "", member?.nickname ?? ""].filter(Boolean)).catch(() => [] as string[]),
+    altFlags(guild, user, member?.joinedAt ?? last?.joinedAt ?? null).catch(() => [] as string[]),
+  ]);
+  if (oldNames.length) who.push(`Past names: ${oldNames.slice(0, 8).map((n) => `\`${n.replace(/`/g, "")}\``).join(", ")}`);
 
   const byAction = new Map<string, number>();
   for (const c of cases) byAction.set(c.action, (byAction.get(c.action) ?? 0) + 1);
@@ -98,6 +104,7 @@ export async function lookupCard(guild: Guild, user: User) {
     .setDescription(`<@${userId}> · \`${userId}\``)
     .addFields(
       { name: "👤 Member", value: who.join("\n").slice(0, 1024) },
+      ...(flags.length ? [{ name: "🚩 Possible alt", value: flags.map((f) => `• ${f}`).join("\n").slice(0, 1024) }] : []),
       { name: `⚠️ Record (${plural(cases.length, "case")})`, value: ([record.join(" · ") || "Clean: no cases", ...recent].join("\n") || "​").slice(0, 1024) },
     );
   if (support.length) embed.addFields({ name: "🗂️ Support", value: support.join("\n").slice(0, 1024), inline: true });

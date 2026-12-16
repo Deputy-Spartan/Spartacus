@@ -55,7 +55,7 @@ test("a server that already matches needs nothing", () => {
 // The grouping before the pages were regrouped, by page name.
 const OLD: Record<string, string[]> = {
   Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Weekly Staff Report", "Warn Escalation", "Appeals", "Staff Tools", "Server Guard"],
-  Security: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Server Backup", "Verification", "Rules", "Honeypot", "Perm Watch"],
+  Security: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Server Backup", "Server Upkeep", "Verification", "Rules", "Honeypot", "Perm Watch"],
   Community: ["Welcome", "Reaction Roles", "Sticky Messages", "Starboard", "Temp Channels", "Channel Tools", "Voice Tools", "Forum Tools", "AI Chat", "Birthdays", "Member Milestones", "Anonymous", "Event Scheduler", "LFG"],
   Engagement: ["Embed Creator", "Announcements", "Announcement Tools", "Message Tools", "Quote of the Day", "Matchmaking", "Playing Now", "Alert Buttons", "Member Tools", "Game Tools", "Giveaways", "Invite Tracker", "Polls", "Poll Tools", "Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck", "Custom Commands", "Command Rules", "Weekly Recap", "Bump Reminder", "Timers", "Info Board", "Questionnaires", "Suggestion Analytics", "Server Partnerships", "Counting Game"],
   "Levelling & Economy": ["Economy Hub"],
@@ -94,7 +94,7 @@ test("a server set up under the old groups is moved over, with nothing lost", ()
 // The 11 groups from before they were folded into 5, by page name.
 const ELEVEN: Record<string, string[]> = {
   Moderation: ["Moderator", "Cases & Warnings", "Player Reports", "Warn Escalation", "Appeals", "Staff Tools", "Server Guard", "Weekly Staff Report", "Slow Mode", "Channel Locks"],
-  Protection: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Perm Watch", "Honeypot", "Server Backup"],
+  Protection: ["AI Moderation", "Anti-Raid", "Anti-Nuke", "Perm Watch", "Honeypot", "Server Backup", "Server Upkeep"],
   Onboarding: ["Welcome", "Verification", "Rules"],
   Streaming: ["Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck"],
   Messaging: ["Announcements", "Announcement Tools", "Message Tools", "Quote of the Day", "Sticky Messages", "Embed Creator", "Custom Commands", "Command Rules", "Bump Reminder", "Timers", "Info Board", "Questionnaires"],

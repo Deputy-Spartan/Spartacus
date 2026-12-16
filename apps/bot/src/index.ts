@@ -73,6 +73,7 @@ import * as msgTools from "./modules/tools/msgTools";
 import * as embedTools from "./modules/tools/embedTools";
 import * as buttonPolls from "./modules/tools/buttonPolls";
 import * as commandRules from "./modules/tools/commandRules";
+import * as upkeep from "./modules/tools/upkeep";
 const guard = { alt: guardAlt, names: guardNames, scam: guardScam, activity: guardActivity, bans: guardBans };
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
@@ -262,6 +263,7 @@ export { roleOrder, saveRoleOrder } from "./modules/tools/roleTools";
 export { fillLiveJson, refreshBoard, postBook, embedFromImage } from "./modules/tools/embedTools";
 export { postRepeatPoll } from "./modules/tools/buttonPolls";
 export { syncAliases, usageReport, commandCatalog } from "./modules/tools/commandRules";
+export { healthCheck, fixHealth, makeKit, emojiReport, bulkRole, namingCheck, namingFix, getOnboarding, saveOnboarding, runNightly, buildOwnerReport, sendOwnerReport, type OnboardingInput } from "./modules/tools/upkeep";
 export { saveLayout, savedLayout, fixLayout, archivedChannels, unarchiveChannel, quietChannels, archiveChannel } from "./modules/tools/channelTools";
 export { runNameCleanup } from "./modules/guard/nameCleanup";
 export { inactiveList, startInactiveCleanup, staffBoard, staffBoardEmbed } from "./modules/guard/activity";
@@ -386,6 +388,7 @@ export function startBot() {
     embedTools.startEmbedToolJobs(c);
     buttonPolls.startPollJobs(c);
     commandRules.startCommandRuleJobs(c);
+    upkeep.startUpkeepJobs(c);
     import("./modules/guard/activity").then((m) => { m.startInactiveJob(c); m.startStaffBoardJob(c); }).catch(() => null);
     import("./modules/guard/scamLinks").then((m) => m.startScamListRefresh()).catch(() => null);
     import("./modules/community/gameIntel").then((m) => m.startGameIntelJobs(c)).catch(() => null);
@@ -474,6 +477,10 @@ export function startBot() {
   client.on(Events.ThreadCreate, (t, n) => void logger.onThreadCreate(t, n).catch(() => null));
   client.on(Events.ThreadCreate, (t, n) => void forumTools.onForumThreadCreate(t, n).catch(() => null));
   client.on(Events.ChannelPinsUpdate, (ch) => void msgTools.onPinsUpdate(ch).catch(() => null));
+  client.on(Events.MessageCreate, (m) => upkeep.onMessageStats(m));
+  client.on(Events.MessageReactionAdd, (r) => upkeep.onReactionStats(r));
+  client.on(Events.GuildMemberAdd, (m) => upkeep.onMemberJoinLeave(m, true));
+  client.on(Events.GuildMemberRemove, (m) => upkeep.onMemberJoinLeave(m, false));
   client.on(Events.InteractionCreate, (i) => void logger.onInteraction(i).catch(() => null));
   // Roles, channels, bans, kicks, the server, emojis, invites, webhooks…: from the audit log, with who and what changed.
   client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void auditLogs.execute(entry, guild).catch(() => null));

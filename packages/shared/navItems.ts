@@ -54,6 +54,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/perm-watch", label: "Perm Watch", icon: "🔍", moduleKey: "PERM_WATCH" },
       { href: "/honeypot", label: "Honeypot", icon: "🍯", moduleKey: "HONEYPOT" },
       { href: "/server-backup", label: "Server Backup", icon: "🗄️", moduleKey: "SERVER_BACKUP" },
+      { href: "/upkeep", label: "Server Upkeep", icon: "🧰" },
     ],
   },
   {

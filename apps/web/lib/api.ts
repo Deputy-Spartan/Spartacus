@@ -812,6 +812,32 @@ export interface EmbedCreatorState {
   embeds: EmbedCreatorEmbed[];
   components: EmbedCreatorComponentRow[];
 }
+export interface EmojiReport {
+  since: number | null;
+  emojis: { id: string; name: string; url: string; animated: boolean; uses: number; lastUsed: number | null }[];
+  stickers: { id: string; name: string; url: string; description: string }[];
+}
+export interface InviteRow {
+  code: string;
+  channelName: string | null;
+  inviter: string | null;
+  uses: number;
+  maxUses: number;
+  createdAt: string | null;
+  expiresAt: string | null;
+}
+export interface OnboardingView {
+  enabled: boolean;
+  defaultChannelIds: string[];
+  prompts: {
+    id: string;
+    title: string;
+    singleSelect: boolean;
+    required: boolean;
+    inOnboarding: boolean;
+    options: { id: string; title: string; description: string; emoji: string; roleIds: string[]; channelIds: string[] }[];
+  }[];
+}
 export interface PollHistoryRow {
   id: string;
   kind: string;
@@ -3202,6 +3228,24 @@ export const api = {
   getCommandUsage: (guildId: string, days: number) =>
     request<{ total: number; never: string[]; used: { command: string; uses: number; people: number; top: { name: string; n: number }[] }[] }>(`/guilds/${guildId}/cmd-rules/usage?days=${days}`),
   syncCommandAliases: (guildId: string) => request<{ problems: string[] }>(`/guilds/${guildId}/cmd-rules/aliases/sync`, { method: "POST" }),
+  getHealth: (guildId: string) => request<{ issues: { text: string; fixable: boolean }[]; fixable: number }>(`/guilds/${guildId}/upkeep/health`),
+  fixHealth: (guildId: string) => request<{ fixed: number }>(`/guilds/${guildId}/upkeep/health/fix`, { method: "POST" }),
+  makeKit: (guildId: string, id: string, name: string) => request<{ made: string }>(`/guilds/${guildId}/upkeep/kits/${id}/make`, { method: "POST", body: JSON.stringify({ name }) }),
+  getEmojiReport: (guildId: string) => request<EmojiReport>(`/guilds/${guildId}/upkeep/emojis`),
+  uploadEmoji: (guildId: string, name: string, image: string, mediaType: string) => request<{ id: string }>(`/guilds/${guildId}/upkeep/emojis`, { method: "POST", body: JSON.stringify({ name, image, mediaType }) }),
+  renameEmoji: (guildId: string, id: string, name: string) => request<{ ok: true }>(`/guilds/${guildId}/upkeep/emojis/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  deleteEmojis: (guildId: string, ids: string[], stickerIds: string[]) => request<{ deleted: number }>(`/guilds/${guildId}/upkeep/emojis/delete`, { method: "POST", body: JSON.stringify({ ids, stickerIds }) }),
+  getInvitesList: (guildId: string) => request<InviteRow[]>(`/guilds/${guildId}/upkeep/invites`),
+  deleteInvites: (guildId: string, codes: string[]) => request<{ deleted: number }>(`/guilds/${guildId}/upkeep/invites/delete`, { method: "POST", body: JSON.stringify({ codes }) }),
+  compareBackups: (guildId: string, a: string, b: string) =>
+    request<{ rolesAdded: string[]; rolesRemoved: string[]; rolesChanged: string[]; channelsAdded: string[]; channelsRemoved: string[]; channelsChanged: string[] }>(`/guilds/${guildId}/upkeep/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
+  bulkRole: (guildId: string, text: string, roleId: string, give: boolean) => request<{ done: number; notFound: string[]; total: number }>(`/guilds/${guildId}/upkeep/bulk-role`, { method: "POST", body: JSON.stringify({ text, roleId, give }) }),
+  getOnboarding: (guildId: string) => request<OnboardingView>(`/guilds/${guildId}/upkeep/onboarding`),
+  saveOnboarding: (guildId: string, o: OnboardingView) => request<OnboardingView>(`/guilds/${guildId}/upkeep/onboarding`, { method: "PUT", body: JSON.stringify(o) }),
+  getNamingIssues: (guildId: string) => request<{ id: string; kind: string; name: string; fixed: string; needsEmoji: boolean }[]>(`/guilds/${guildId}/upkeep/names`),
+  fixNames: (guildId: string) => request<{ fixed: number }>(`/guilds/${guildId}/upkeep/names/fix`, { method: "POST" }),
+  runNightlyCleanup: (guildId: string) => request<{ done: string[] }>(`/guilds/${guildId}/upkeep/nightly/run`, { method: "POST" }),
+  sendOwnerReport: (guildId: string) => request<{ ok: true }>(`/guilds/${guildId}/upkeep/report/send`, { method: "POST" }),
   getPollHistory: (guildId: string) => request<PollHistoryRow[]>(`/guilds/${guildId}/poll-tools/history`),
   postRepeatPoll: (guildId: string, id: string) => request<{ url: string }>(`/guilds/${guildId}/poll-tools/repeat/${id}/post`, { method: "POST" }),
   getEmbedHistory: (guildId: string, id: string) => request<{ at: string; by: string; data: EmbedCreatorState }[]>(`/guilds/${guildId}/embed-creator/presets/${id}/history`),

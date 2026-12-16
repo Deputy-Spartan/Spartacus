@@ -269,6 +269,11 @@ async function route(interaction: Interaction) {
     await handleBookInteraction(interaction);
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("upk:")) {
+    const { handleUpkeepButton } = await import("../commands/utility/upkeep");
+    await handleUpkeepButton(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("cmdok:")) {
     const { handleApprovalButton } = await import("../modules/tools/commandRules");
     await handleApprovalButton(interaction);

@@ -63,6 +63,7 @@ import { colorCommand, pingCommand, rolesCommand } from "./utility/roles";
 import { msgCommand, tagCommand } from "./utility/msg";
 import { pollCommand } from "./utility/poll";
 import { dutyCommand, grantCommand, menuCommand, whocanCommand } from "./utility/cmdRules";
+import { healthCommand, upkeepCommand } from "./utility/upkeep";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -135,6 +136,8 @@ for (const command of [
   dutyCommand,
   grantCommand,
   menuCommand,
+  healthCommand,
+  upkeepCommand,
   pingCommand,
 ]) {
   commands.set(command.data.name, command);

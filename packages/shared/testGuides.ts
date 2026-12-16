@@ -282,6 +282,11 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     tryIt: ["Use /rank twice from a test account: the second time should say to slow down.", "Run /whocan channel:#general role:@everyone.", "Add a short name r for rank, tap Update shortcuts, then use /r."],
     needs: "Manage Roles for /duty and /grant.",
   },
+  "/upkeep": {
+    prepared: "Nothing to set up for a first test.",
+    tryIt: ["Run /health.", "Make the New game kit with the name Test, then delete what it made.", "Tap Send one now under Weekly owner report and check your DMs."],
+    needs: "Manage Server, Manage Roles and Manage Channels.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

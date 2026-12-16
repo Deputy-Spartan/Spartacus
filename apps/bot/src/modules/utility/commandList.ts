@@ -16,7 +16,7 @@ import { commands } from "../../commands";
 
 const CATEGORIES: Array<{ emoji: string; name: string; color: number; names: string[] }> = [
   { emoji: "🛡️", name: "Moderation & safety", color: 0xc0504d, names: ["ban", "kick", "mute", "warn", "purge", "purge-user", "quarantine", "release", "report", "verify", "lookup", "note", "lockdown"] },
-  { emoji: "🧰", name: "Server tools", color: 0x5865f2, names: ["channels", "voice", "announce", "roles", "color", "ping", "msg", "tag", "poll", "whocan", "duty", "grant", "menu"] },
+  { emoji: "🧰", name: "Server tools", color: 0x5865f2, names: ["channels", "voice", "announce", "roles", "color", "ping", "msg", "tag", "poll", "whocan", "duty", "grant", "menu", "health", "upkeep"] },
   { emoji: "👋", name: "Community", color: 0x4f9d69, names: ["birthday", "confess", "suggest", "approve-suggestion", "deny-suggestion", "role", "sticky", "remindme", "server-setup", "hq-setup"] },
   { emoji: "🧭", name: "Clan tools", color: 0xf26a1b, names: ["apply", "split", "find", "runstats", "snooze", "intel"] },
   { emoji: "🔴", name: "Streaming", color: 0x9146ff, names: ["golive", "mystream", "schedule", "link", "prestream", "so", "title", "raidlist", "gamenight"] },

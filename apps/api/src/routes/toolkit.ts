@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { ChannelType } from "discord.js";
 import { prisma, type Prisma } from "@spartacus/db";
-import { cleanTool, isToolKey } from "@spartacus/shared";
+import { cleanTool, compareSnapshots, isToolKey, type Snapshot } from "@spartacus/shared";
 import { requireAuth, type AuthedRequest } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
@@ -382,6 +382,185 @@ router.post("/guilds/:guildId/cmd-rules/aliases/sync", requireAuth, requireGuild
   const bot = await import("@spartacus/bot");
   bot.forgetTool(guild.id, "cmdAliases");
   res.json({ problems: await bot.syncAliases(guild) });
+});
+
+// ---- Upkeep page ----
+
+const upkeepGuild = (req: { params: Record<string, string> }) => getBotClient()?.guilds.cache.get(req.params.guildId);
+
+router.get("/guilds/:guildId/upkeep/health", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  res.json(await bot.healthCheck(guild));
+});
+
+router.post("/guilds/:guildId/upkeep/health/fix", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  res.json({ fixed: await bot.fixHealth(guild) });
+});
+
+router.post("/guilds/:guildId/upkeep/kits/:id/make", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(guild.id, "categoryKits");
+  const out = await bot.makeKit(guild, req.params.id, String((req.body as { name?: string }).name ?? ""));
+  if ("error" in out) return res.status(400).json(out);
+  res.json(out);
+});
+
+router.get("/guilds/:guildId/upkeep/emojis", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  res.json(await bot.emojiReport(guild));
+});
+
+router.post("/guilds/:guildId/upkeep/emojis", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const { name, image, mediaType } = req.body as { name?: string; image?: string; mediaType?: string };
+  const clean = String(name ?? "").replace(/[^\w]/g, "_").slice(0, 32);
+  if (clean.length < 2 || !image || !/^image\/(png|jpeg|gif|webp)$/.test(String(mediaType))) return res.status(400).json({ error: "Give a name (2+ letters) and a PNG, JPG, GIF or WEBP under 256 KB." });
+  const buf = Buffer.from(image, "base64");
+  if (buf.length > 256 * 1024) return res.status(400).json({ error: "Emojis must be under 256 KB." });
+  const e = await guild.emojis.create({ attachment: buf, name: clean }).catch((err: Error) => err);
+  if (e instanceof Error) return res.status(400).json({ error: `Discord said: ${e.message}` });
+  res.json({ id: e.id });
+});
+
+router.patch("/guilds/:guildId/upkeep/emojis/:id", requireAuth, requireGuildPermission, async (req, res) => {
+  const e = upkeepGuild(req)?.emojis.cache.get(req.params.id);
+  if (!e) return res.status(404).json({ error: "That emoji is gone." });
+  const name = String((req.body as { name?: string }).name ?? "").replace(/[^\w]/g, "_").slice(0, 32);
+  if (name.length < 2) return res.status(400).json({ error: "Names need 2+ letters." });
+  const ok = await e.edit({ name }).then(() => true, () => false);
+  if (!ok) return res.status(400).json({ error: "Couldn't rename it. Spartacus needs Manage Expressions." });
+  res.json({ ok: true });
+});
+
+router.post("/guilds/:guildId/upkeep/emojis/delete", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const ids = ((req.body as { ids?: string[] }).ids ?? []).filter((x) => ID.test(x)).slice(0, 100);
+  const stickers = ((req.body as { stickerIds?: string[] }).stickerIds ?? []).filter((x) => ID.test(x)).slice(0, 100);
+  let n = 0;
+  for (const id of ids) if (await guild.emojis.delete(id, "Emoji manager").then(() => true, () => false)) n++;
+  for (const id of stickers) if (await guild.stickers.delete(id, "Emoji manager").then(() => true, () => false)) n++;
+  res.json({ deleted: n });
+});
+
+router.get("/guilds/:guildId/upkeep/invites", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const invites = await guild.invites.fetch().catch(() => null);
+  if (!invites) return res.status(400).json({ error: "Couldn't read invites. Spartacus needs Manage Server." });
+  res.json(
+    [...invites.values()]
+      .map((v) => ({ code: v.code, channelName: v.channel?.name ?? null, inviter: v.inviter?.username ?? null, uses: v.uses ?? 0, maxUses: v.maxUses ?? 0, createdAt: v.createdAt?.toISOString() ?? null, expiresAt: v.expiresAt?.toISOString() ?? null }))
+      .sort((a, b) => b.uses - a.uses),
+  );
+});
+
+router.post("/guilds/:guildId/upkeep/invites/delete", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const codes = ((req.body as { codes?: string[] }).codes ?? []).filter((c) => /^[\w-]{2,32}$/.test(c)).slice(0, 200);
+  let n = 0;
+  for (const code of codes) if (await guild.invites.delete(code, "Invite manager").then(() => true, () => false)) n++;
+  res.json({ deleted: n });
+});
+
+router.get("/guilds/:guildId/upkeep/compare", requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const load = async (id: string): Promise<Snapshot | null> => {
+    if (id === "now") {
+      const guild = getBotClient()?.guilds.cache.get(guildId);
+      if (!guild) return null;
+      return {
+        roles: [...guild.roles.cache.values()].filter((r) => r.id !== guild.id).map((r) => ({ id: r.id, name: r.name, permissions: r.permissions.bitfield.toString(), color: r.color })),
+        channels: [...guild.channels.cache.values()]
+          .filter((c) => !c.isThread())
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            type: c.type,
+            parent_id: c.parentId,
+            permission_overwrites: "permissionOverwrites" in c ? [...c.permissionOverwrites.cache.values()].map((o) => ({ id: o.id, type: o.type, allow: o.allow.bitfield.toString(), deny: o.deny.bitfield.toString() })) : [],
+          })),
+      };
+    }
+    const b = await prisma.serverBackup.findUnique({ where: { id } });
+    return b && b.guildId === guildId ? (b.data as unknown as Snapshot) : null;
+  };
+  const [a, b] = await Promise.all([load(String(req.query.a)), load(String(req.query.b || "now"))]);
+  if (!a || !b) return res.status(404).json({ error: "Pick two backups (or a backup and Now)." });
+  res.json(compareSnapshots(a, b));
+});
+
+router.post("/guilds/:guildId/upkeep/bulk-role", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const { text, roleId, give } = req.body as { text?: string; roleId?: string; give?: boolean };
+  if (!text || !roleId || !ID.test(roleId)) return res.status(400).json({ error: "Paste some names and pick a role." });
+  const bot = await import("@spartacus/bot");
+  const out = await bot.bulkRole(guild, text, roleId, give !== false);
+  if ("error" in out) return res.status(400).json(out);
+  res.json(out);
+});
+
+router.get("/guilds/:guildId/upkeep/onboarding", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  const o = await bot.getOnboarding(guild);
+  if (!o) return res.status(400).json({ error: "Couldn't read onboarding. It needs a Community server, and Spartacus needs Manage Server and Manage Roles." });
+  res.json(o);
+});
+
+router.put("/guilds/:guildId/upkeep/onboarding", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  const err = await bot.saveOnboarding(guild, req.body as Parameters<typeof bot.saveOnboarding>[1]);
+  if (err) return res.status(400).json({ error: err });
+  res.json(await bot.getOnboarding(guild));
+});
+
+router.get("/guilds/:guildId/upkeep/names", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(guild.id, "namingRules");
+  res.json(await bot.namingCheck(guild));
+});
+
+router.post("/guilds/:guildId/upkeep/names/fix", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  res.json({ fixed: await bot.namingFix(guild) });
+});
+
+router.post("/guilds/:guildId/upkeep/nightly/run", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(guild.id, "nightlyCleanup");
+  res.json({ done: await bot.runNightly(guild) });
+});
+
+router.post("/guilds/:guildId/upkeep/report/send", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = upkeepGuild(req);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(guild.id, "ownerReport");
+  const err = await bot.sendOwnerReport(guild);
+  if (err) return res.status(400).json({ error: err });
+  res.json({ ok: true });
 });
 
 export default router;

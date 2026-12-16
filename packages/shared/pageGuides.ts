@@ -931,6 +931,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["/menu shows the commands you can use."],
     tips: ["Staff with Manage Server skip cooldowns, pauses and command channels.", "/whocan explains why someone can or can't do something in a channel."],
   },
+  "/upkeep": {
+    title: "Server Upkeep",
+    purpose: "Keep the server tidy: health check, category kits, emoji and invite managers, backup compare, bulk roles from a list, nightly cleanup, Discord onboarding questions, naming rules and a weekly owner report.",
+    before: ["Spartacus needs Manage Server, Manage Roles, Manage Channels and Manage Expressions for everything here."],
+    steps: ["Run the health check and tap Fix for settings pointing at deleted things.", "Make a category kit and tap Make it with a name.", "Switch on the nightly cleanup and weekly report if you want them."],
+    members: [],
+    tips: ["Emoji use is counted from when this was added.", "Onboarding needs a Community server."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

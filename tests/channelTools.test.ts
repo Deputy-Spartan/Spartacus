@@ -168,3 +168,30 @@ test("cooldowns: shortest role rule wins, everyone rule is the fallback", async 
   const al = cleanTool("cmdAliases", { aliases: [{ alias: "/R", command: "rank" }, { alias: "x", command: "x" }, { alias: "bad name", command: "rank" }] });
   assert.deepEqual(al.aliases, [{ alias: "r", command: "rank" }]);
 });
+
+test("upkeep helpers: dead settings, backup compare, naming, member lists, kits", async () => {
+  const { deadRefs, removeDeadRefs, compareSnapshots, styleName, parseMemberList, kitChannelName } = await import("@spartacus/shared");
+  const ch = new Set(["111111111111111111"]);
+  const ro = new Set(["222222222222222222"]);
+  const v = { channelId: "999999999999999999", messageId: "888888888888888888", roleIds: ["222222222222222222", "777777777777777777"], rules: [{ logChannelId: "111111111111111111" }] };
+  const dead = deadRefs(v, ch, ro);
+  assert.deepEqual(dead.map((d) => d.id).sort(), ["777777777777777777", "999999999999999999"]);
+  assert.deepEqual(removeDeadRefs(v, new Set(dead.map((d) => d.id))), { channelId: null, messageId: "888888888888888888", roleIds: ["222222222222222222"], rules: [{ logChannelId: "111111111111111111" }] });
+  const diff = compareSnapshots(
+    { roles: [{ id: "1", name: "Old Mods", permissions: "8" }, { id: "2", name: "Member", permissions: "1" }], channels: [{ id: "a", name: "general", type: 0 }] },
+    { roles: [{ id: "2", name: "Members", permissions: "1" }, { id: "3", name: "New", permissions: "0" }], channels: [{ id: "a", name: "general", type: 0, permission_overwrites: [{ id: "2", type: 0, allow: "1024", deny: "0" }] }, { id: "b", name: "lfg", type: 0 }] },
+  );
+  assert.deepEqual(diff.rolesRemoved, ["Old Mods"]);
+  assert.deepEqual(diff.rolesAdded, ["New"]);
+  assert.deepEqual(diff.rolesChanged, ["@Member renamed to @Members"]);
+  assert.deepEqual(diff.channelsAdded, ["lfg"]);
+  assert.deepEqual(diff.channelsChanged, ["#general permissions changed"]);
+  const rules = { enabled: true, separator: "│", emojiFirst: true, categoryCase: "upper" as const, voiceCase: "title" as const, roleCase: "keep" as const };
+  assert.equal(styleName("🎮-general", "text", rules).fixed, "🎮│general");
+  assert.equal(styleName("general", "text", rules).needsEmoji, true);
+  assert.equal(styleName("Game Zone", "category", rules).fixed, "GAME ZONE");
+  assert.equal(styleName("🔊 squad one", "voice", rules).fixed, "🔊│Squad One");
+  assert.deepEqual(parseMemberList("<@123456789012345678>, Nova\n@Ash ; Nova"), ["123456789012345678", "Nova", "Ash"]);
+  assert.equal(kitChannelName("{name}-chat", "Marvel Rivals", false), "marvel-rivals-chat");
+  assert.equal(kitChannelName("{name} 1", "Marvel Rivals", true), "Marvel Rivals 1");
+});

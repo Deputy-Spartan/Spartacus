@@ -315,6 +315,138 @@ export const TEMP_POWERS: Record<string, { label: string; bit: bigint }> = {
   speaker: { label: "Priority Speaker", bit: 1n << 8n },
 };
 
+// ---- Upkeep ----
+
+export interface CategoryKit {
+  id: string;
+  name: string; // kit name, e.g. "New game"
+  textChannels: string[]; // may use {name}, e.g. "{name}-chat"
+  voiceChannels: string[];
+  makeRole: boolean;
+  privateToRole: boolean;
+}
+
+export function kitChannelName(pattern: string, name: string, voice: boolean): string {
+  const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  const filled = pattern.replace(/\{name\}/gi, voice ? name.trim() : slug);
+  return (voice ? filled : filled.toLowerCase().replace(/\s+/g, "-")).slice(0, 100);
+}
+
+// Settings point at channels and roles by id. Finds ids under keys that say
+// they're a channel or role, which no longer exist.
+export function deadRefs(value: unknown, channels: Set<string>, roles: Set<string>, path = ""): { path: string; id: string; kind: "channel" | "role" }[] {
+  const out: { path: string; id: string; kind: "channel" | "role" }[] = [];
+  const kindOf = (k: string): "channel" | "role" | null => (/channel(id)?s?$/i.test(k) && !/message/i.test(k) ? "channel" : /role(id)?s?$/i.test(k) ? "role" : null);
+  const check = (k: string, v: unknown, p: string) => {
+    const kind = kindOf(k);
+    if (kind && typeof v === "string" && /^\d{15,21}$/.test(v) && !(kind === "channel" ? channels : roles).has(v)) out.push({ path: p, id: v, kind });
+  };
+  if (Array.isArray(value)) value.forEach((v, n) => out.push(...deadRefs(v, channels, roles, `${path}[${n}]`)));
+  else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      const p = path ? `${path}.${k}` : k;
+      if (Array.isArray(v) && v.every((x) => typeof x === "string")) v.forEach((x, n) => check(k, x, `${p}[${n}]`));
+      else if (typeof v === "string") check(k, v, p);
+      else out.push(...deadRefs(v, channels, roles, p));
+    }
+  }
+  return out;
+}
+
+// Removes dead ids found by deadRefs (arrays lose them, single fields become null).
+export function removeDeadRefs(value: unknown, dead: Set<string>): unknown {
+  if (Array.isArray(value)) return value.filter((x) => !(typeof x === "string" && dead.has(x))).map((x) => removeDeadRefs(x, dead));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, typeof v === "string" && dead.has(v) ? null : removeDeadRefs(v, dead)]));
+  return value;
+}
+
+// Compare two server snapshots (Discord's own role and channel JSON).
+interface SnapRole {
+  id: string;
+  name: string;
+  permissions: string;
+  color?: number;
+}
+interface SnapChannel {
+  id: string;
+  name: string;
+  type: number;
+  parent_id?: string | null;
+  permission_overwrites?: { id: string; type: number; allow: string; deny: string }[];
+}
+export interface Snapshot {
+  roles: SnapRole[];
+  channels: SnapChannel[];
+}
+export function compareSnapshots(before: Snapshot, after: Snapshot) {
+  const byId = <T extends { id: string }>(l: T[]) => new Map(l.map((x) => [x.id, x]));
+  const rb = byId(before.roles ?? []);
+  const ra = byId(after.roles ?? []);
+  const cb = byId(before.channels ?? []);
+  const ca = byId(after.channels ?? []);
+  const rolesAdded = [...ra.values()].filter((r) => !rb.has(r.id)).map((r) => r.name);
+  const rolesRemoved = [...rb.values()].filter((r) => !ra.has(r.id)).map((r) => r.name);
+  const rolesChanged: string[] = [];
+  for (const [id, a] of ra) {
+    const b = rb.get(id);
+    if (!b) continue;
+    if (b.name !== a.name) rolesChanged.push(`@${b.name} renamed to @${a.name}`);
+    if (b.permissions !== a.permissions) rolesChanged.push(`@${a.name} permissions changed`);
+    if ((b.color ?? 0) !== (a.color ?? 0)) rolesChanged.push(`@${a.name} color changed`);
+  }
+  const channelsAdded = [...ca.values()].filter((c) => !cb.has(c.id)).map((c) => c.name);
+  const channelsRemoved = [...cb.values()].filter((c) => !ca.has(c.id)).map((c) => c.name);
+  const channelsChanged: string[] = [];
+  const ow = (c: SnapChannel) => JSON.stringify([...(c.permission_overwrites ?? [])].sort((x, y) => x.id.localeCompare(y.id)).map((o) => [o.id, o.allow, o.deny]));
+  for (const [id, a] of ca) {
+    const b = cb.get(id);
+    if (!b) continue;
+    if (b.name !== a.name) channelsChanged.push(`#${b.name} renamed to #${a.name}`);
+    if ((b.parent_id ?? null) !== (a.parent_id ?? null)) channelsChanged.push(`#${a.name} moved to another category`);
+    if (ow(b) !== ow(a)) channelsChanged.push(`#${a.name} permissions changed`);
+  }
+  return { rolesAdded, rolesRemoved, rolesChanged, channelsAdded, channelsRemoved, channelsChanged };
+}
+
+// Naming style rules.
+export interface NamingRules {
+  enabled: boolean;
+  separator: string; // between emoji and name, e.g. "│"
+  emojiFirst: boolean; // channels start with an emoji + separator
+  categoryCase: "upper" | "title" | "keep";
+  voiceCase: "title" | "lower" | "keep";
+  roleCase: "title" | "keep";
+}
+const EMOJI_START = /^(\p{Extended_Pictographic}(️|‍\p{Extended_Pictographic})*|\p{Regional_Indicator}{2})/u;
+const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+const applyCase = (s: string, c: string) => (c === "upper" ? s.toUpperCase() : c === "lower" ? s.toLowerCase() : c === "title" ? titleCase(s.toLowerCase()) : s);
+
+// Returns the fixed name, the same name when fine, or needsEmoji when it can't be fixed by itself.
+export function styleName(name: string, kind: "text" | "voice" | "category" | "role", r: NamingRules): { fixed: string; needsEmoji: boolean } {
+  if (kind === "role") return { fixed: applyCase(name, r.roleCase), needsEmoji: false };
+  const caseRule = kind === "category" ? r.categoryCase : kind === "voice" ? r.voiceCase : "keep";
+  const m = name.match(EMOJI_START);
+  if (!r.emojiFirst || kind === "category") {
+    return { fixed: applyCase(name, caseRule), needsEmoji: false };
+  }
+  if (!m) return { fixed: name, needsEmoji: true };
+  const rest = name.slice(m[0].length).replace(/^[\s│┃|・·\-_~:»>]+/u, "");
+  const sep = kind === "text" ? r.separator.replace(/\s+/g, "-") : r.separator;
+  return { fixed: `${m[0]}${sep}${applyCase(rest, caseRule)}`, needsEmoji: false };
+}
+
+// Pasted list of members: ids, mentions or names, one per line or comma.
+export function parseMemberList(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split(/[\n,;]+/)
+        .map((s) => s.trim().replace(/^<@!?(\d+)>$/, "$1").replace(/^@/, ""))
+        .filter(Boolean),
+    ),
+  ].slice(0, 1000);
+}
+
 // Smart purge: which messages a /purge with filters removes.
 export interface PurgeFilter {
   userId?: string | null;
@@ -827,6 +959,50 @@ export const TOOL_SETTINGS = {
       maxHours: int(v.maxHours, 1, 72, 12),
       allowedRoleIds: ids(v.allowedRoleIds, 25),
     }),
+  },
+
+  // ---- Upkeep ----
+  categoryKits: {
+    clean: (v: Record<string, unknown>) => ({
+      kits: list<CategoryKit>(v.kits, 15, (k) => {
+        const name = str(k.name, 60).trim();
+        const names = (x: unknown) => (Array.isArray(x) ? x.filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.slice(0, 90)).slice(0, 15) : []);
+        return name ? { id: str(k.id, 12) || Math.random().toString(36).slice(2, 10), name, textChannels: names(k.textChannels), voiceChannels: names(k.voiceChannels), makeRole: bool(k.makeRole, true), privateToRole: bool(k.privateToRole) } : null;
+      }),
+    }),
+  },
+  nightlyCleanup: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      time: time(v.time, "04:00"),
+      archiveThreadsDays: int(v.archiveThreadsDays, 0, 90, 7), // 0 = off
+      emptyVoiceCategoryIds: ids(v.emptyVoiceCategoryIds, 10),
+      botMessageChannelIds: ids(v.botMessageChannelIds, 15),
+      botMessageDays: int(v.botMessageDays, 1, 13, 3),
+      reportChannelId: id(v.reportChannelId),
+    }),
+  },
+  namingRules: {
+    clean: (v: Record<string, unknown>): NamingRules => ({
+      enabled: bool(v.enabled),
+      separator: str(v.separator, 4) || "│",
+      emojiFirst: bool(v.emojiFirst, true),
+      categoryCase: v.categoryCase === "title" || v.categoryCase === "keep" ? v.categoryCase : "upper",
+      voiceCase: v.voiceCase === "lower" || v.voiceCase === "keep" ? v.voiceCase : "title",
+      roleCase: v.roleCase === "title" ? "title" : "keep",
+    }),
+  },
+  ownerReport: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      day: int(v.day, 0, 6, 1),
+      time: time(v.time, "09:00"),
+      alsoUserIds: ids(v.alsoUserIds, 5),
+      channelId: id(v.channelId),
+    }),
+  },
+  emojiTracker: {
+    clean: (v: Record<string, unknown>) => ({ enabled: bool(v.enabled, true) }),
   },
 
   // ---- Roles ----

@@ -139,3 +139,16 @@ test("embed JSON import reads Discohook and raw message shapes", async () => {
   assert.ok("error" in importMessageJson("{}"));
   assert.equal(fillLiveTokens("We have {members}! {nope}", { "{members}": "1,240" }), "We have 1,240! {nope}");
 });
+
+test("poll counting: plain tally, ranked runoff and option splitting", async () => {
+  const { tallyVotes, rankedWinner, splitOptions } = await import("@spartacus/shared");
+  assert.deepEqual(tallyVotes(3, [[0], [0, 2], [2], [2, 2]]), [2, 0, 3]);
+  // A has most 1st choices (2) but not a majority; C is dropped and its voter's 2nd choice B wins.
+  const r = rankedWinner(3, [[0, 1], [0, 2], [1, 0], [1, 2], [2, 1]]);
+  assert.equal(r.winner, 1);
+  assert.equal(r.rounds.length, 2);
+  assert.equal(rankedWinner(2, [[0], [1]]).winner, -1);
+  assert.equal(rankedWinner(2, []).winner, -1);
+  assert.equal(rankedWinner(3, [[2], [2], [0]]).winner, 2);
+  assert.deepEqual(splitOptions("Apex, CS2 | apex\nR6,, "), ["Apex", "CS2", "R6"]);
+});

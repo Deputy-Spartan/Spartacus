@@ -4348,3 +4348,42 @@ model SquadSignup {
   @@unique([postId, userId])
   @@index([postId])
 }
+
+// ---- Button polls (/poll) ----
+// Separate from the reaction polls above: buttons make anonymous, ranked and
+// role-only voting possible. Anonymous votes keep only a hash of the voter.
+model ButtonPoll {
+  id           String           @id @default(cuid())
+  guildId      String
+  channelId    String
+  messageId    String?
+  question     String
+  options      String[]
+  kind         String           @default("single") // single | multi | ranked
+  anonymous    Boolean          @default(false)
+  voterRoleIds String[]
+  phase        String           @default("voting") // suggest | voting
+  suggestUntil DateTime?
+  endsAt       DateTime?
+  closed       Boolean          @default(false)
+  closedAt     DateTime?
+  onWin        Json? // { action: "event" | "voice" | "role", roleId?, eventAt? }
+  outcome      String?
+  createdBy    String
+  createdAt    DateTime         @default(now())
+  votes        ButtonPollVote[]
+
+  @@index([guildId, createdAt])
+  @@index([closed, endsAt])
+}
+
+model ButtonPollVote {
+  id      String     @id @default(cuid())
+  poll    ButtonPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  pollId  String
+  voter   String // user id, or a hash of it on anonymous polls
+  choices Int[] // picked option numbers; for ranked polls, in order of preference
+  at      DateTime   @default(now())
+
+  @@unique([pollId, voter])
+}

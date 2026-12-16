@@ -316,4 +316,48 @@ router.delete("/guilds/:guildId/voice-tools/sounds/:soundId", requireAuth, requi
   res.json({ ok: true });
 });
 
+// ---- Poll Tools: every poll and its results (button polls and reaction polls) ----
+
+router.get("/guilds/:guildId/poll-tools/history", requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const [buttons, reactions] = await Promise.all([
+    prisma.buttonPoll.findMany({ where: { guildId }, orderBy: { createdAt: "desc" }, take: 200, include: { votes: { select: { choices: true } } } }),
+    prisma.poll.findMany({ where: { guildId }, orderBy: { createdAt: "desc" }, take: 200, include: { votes: { select: { emoji: true, userId: true } } } }),
+  ]);
+  const guild = getBotClient()?.guilds.cache.get(guildId);
+  const chan = (id: string) => guild?.channels.cache.get(id)?.name ?? null;
+  const rows = [
+    ...buttons.map((p) => {
+      const counts = p.options.map((_, n) => p.votes.filter((v) => (p.kind === "ranked" ? v.choices[0] === n : v.choices.includes(n))).length);
+      return { id: p.id, kind: p.kind === "ranked" ? "Ranked" : p.kind === "multi" ? "Pick several" : "Buttons", question: p.question, channelName: chan(p.channelId), createdAt: p.createdAt, closed: p.closed, anonymous: p.anonymous, voters: p.votes.length, options: p.options.map((o, n) => ({ label: o, votes: counts[n] })), outcome: p.outcome };
+    }),
+    ...reactions.map((p) => ({
+      id: p.id,
+      kind: "Reactions",
+      question: p.question,
+      channelName: chan(p.channelId),
+      createdAt: p.createdAt,
+      closed: p.closed,
+      anonymous: false,
+      voters: new Set(p.votes.map((v) => v.userId)).size,
+      options: p.options.map((o, n) => ({ label: o, votes: p.votes.filter((v) => v.emoji === p.emojis[n]).length })),
+      outcome: null,
+    })),
+  ].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  res.json(rows);
+});
+
+router.post("/guilds/:guildId/poll-tools/repeat/:id/post", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = getBotClient()?.guilds.cache.get(req.params.guildId);
+  if (!guild) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(guild.id, "pollTools");
+  const cfg = await bot.readTool(guild.id, "pollTools");
+  const r = cfg.repeat.find((x) => x.id === req.params.id);
+  if (!r) return res.status(404).json({ error: "Save this poll first." });
+  const out = await bot.postRepeatPoll(guild, r, cfg.games);
+  if ("error" in out) return res.status(400).json(out);
+  res.json(out);
+});
+
 export default router;

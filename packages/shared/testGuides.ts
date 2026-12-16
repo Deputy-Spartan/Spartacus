@@ -272,6 +272,11 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     tryIt: ["Run /tag test: it should post your text.", "Run /purge amount:20 links:True preview:True: it counts link messages and deletes nothing.", "Delete a test message, then tap Repost it on the delete log."],
     needs: "Manage Messages and Manage Webhooks.",
   },
+  "/poll-tools": {
+    prepared: "Nothing to set up for a first test.",
+    tryIt: ["Run /poll question:Test template:Yes / No length:5m and vote.", "Run /poll question:Ranked options:A,B,C type:Ranked and rank your choices.", "End a poll with End poll and check the results chart."],
+    needs: "Send Messages and Attach Files.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

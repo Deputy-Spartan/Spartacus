@@ -210,6 +210,74 @@ export function importMessageJson(text: string): ImportedMessage | { error: stri
   return { content, embeds, buttons };
 }
 
+// ---- Polls ----
+
+export const POLL_TEMPLATES: Record<string, { label: string; options: string[] }> = {
+  "yes-no": { label: "Yes / No", options: ["Yes", "No"] },
+  "yes-no-maybe": { label: "Yes / No / Maybe", options: ["Yes", "No", "Maybe"] },
+  rating: { label: "Rate 1–5", options: ["1 ⭐", "2 ⭐", "3 ⭐", "4 ⭐", "5 ⭐"] },
+  "pick-game": { label: "Pick a game", options: [] }, // filled from the server's game list
+  "pick-time": { label: "Pick a time", options: ["6 PM", "7 PM", "8 PM", "9 PM", "10 PM"] },
+  "pick-day": { label: "Pick a day", options: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] },
+};
+
+export function splitOptions(text: string): string[] {
+  const seen = new Set<string>();
+  return text
+    .split(/[,|\n]/)
+    .map((o) => o.trim().slice(0, 80))
+    .filter((o) => o && !seen.has(o.toLowerCase()) && seen.add(o.toLowerCase()))
+    .slice(0, 10);
+}
+
+export function tallyVotes(optionCount: number, votes: number[][]): number[] {
+  const counts = Array.from({ length: optionCount }, () => 0);
+  for (const v of votes) for (const c of new Set(v)) if (c >= 0 && c < optionCount) counts[c]++;
+  return counts;
+}
+
+// Instant runoff: drop the option with the fewest first choices until one has
+// more than half. Returns the winner (or -1) and the rounds for the results text.
+export function rankedWinner(optionCount: number, ballots: number[][]): { winner: number; rounds: number[][] } {
+  const out = new Set<number>();
+  const rounds: number[][] = [];
+  const clean = ballots.map((b) => b.filter((c) => c >= 0 && c < optionCount));
+  for (let r = 0; r < optionCount; r++) {
+    const counts = Array.from({ length: optionCount }, () => 0);
+    let live = 0;
+    for (const b of clean) {
+      const top = b.find((c) => !out.has(c));
+      if (top !== undefined) {
+        counts[top]++;
+        live++;
+      }
+    }
+    rounds.push(counts);
+    if (!live) return { winner: -1, rounds };
+    const left = counts.map((n, i) => ({ n, i })).filter((x) => !out.has(x.i));
+    const best = left.reduce((a, b) => (b.n > a.n ? b : a));
+    if (best.n * 2 > live || left.length <= 1) return { winner: best.i, rounds };
+    const low = Math.min(...left.map((x) => x.n));
+    const lows = left.filter((x) => x.n === low);
+    // Everyone tied: no clear winner.
+    if (lows.length === left.length) return { winner: -1, rounds };
+    for (const x of lows) out.add(x.i);
+  }
+  return { winner: -1, rounds };
+}
+
+export interface RepeatPoll {
+  id: string;
+  channelId: string;
+  question: string;
+  options: string[];
+  kind: "single" | "multi" | "ranked";
+  anonymous: boolean;
+  day: number; // 0 = Sunday
+  time: string; // HH:MM, server clock
+  hours: number; // how long it stays open
+}
+
 // Smart purge: which messages a /purge with filters removes.
 export interface PurgeFilter {
   userId?: string | null;
@@ -647,6 +715,21 @@ export const TOOL_SETTINGS = {
           return presetId ? { presetId, label: str(p.label, 80).trim() || "Page" } : null;
         });
         return name && pages.length ? { id: str(b.id, 12) || Math.random().toString(36).slice(2, 10), name, channelId: id(b.channelId), pages } : null;
+      }),
+    }),
+  },
+
+  // ---- Polls ----
+  pollTools: {
+    clean: (v: Record<string, unknown>) => ({
+      games: Array.isArray(v.games) ? v.games.filter((g): g is string => typeof g === "string").map((g) => g.slice(0, 80)).slice(0, 10) : [],
+      repeat: list<RepeatPoll>(v.repeat, 10, (p) => {
+        const channelId = id(p.channelId);
+        const question = str(p.question, 200).trim();
+        const options = Array.isArray(p.options) ? p.options.filter((o): o is string => typeof o === "string" && !!o.trim()).map((o) => o.trim().slice(0, 80)).slice(0, 10) : [];
+        if (!channelId || !question) return null;
+        const kind = p.kind === "multi" || p.kind === "ranked" ? p.kind : "single";
+        return { id: str(p.id, 12) || Math.random().toString(36).slice(2, 10), channelId, question, options, kind, anonymous: bool(p.anonymous), day: int(p.day, 0, 6, 1), time: time(p.time, "18:00"), hours: int(p.hours, 1, 168, 24) };
       }),
     }),
   },

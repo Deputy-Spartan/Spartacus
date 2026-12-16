@@ -812,6 +812,18 @@ export interface EmbedCreatorState {
   embeds: EmbedCreatorEmbed[];
   components: EmbedCreatorComponentRow[];
 }
+export interface PollHistoryRow {
+  id: string;
+  kind: string;
+  question: string;
+  channelName: string | null;
+  createdAt: string;
+  closed: boolean;
+  anonymous: boolean;
+  voters: number;
+  options: { label: string; votes: number }[];
+  outcome: string | null;
+}
 export interface EmbedCreatorPresetRow {
   id: string;
   name: string;
@@ -3186,6 +3198,8 @@ export const api = {
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
   getRoleOrder: (guildId: string) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`),
+  getPollHistory: (guildId: string) => request<PollHistoryRow[]>(`/guilds/${guildId}/poll-tools/history`),
+  postRepeatPoll: (guildId: string, id: string) => request<{ url: string }>(`/guilds/${guildId}/poll-tools/repeat/${id}/post`, { method: "POST" }),
   getEmbedHistory: (guildId: string, id: string) => request<{ at: string; by: string; data: EmbedCreatorState }[]>(`/guilds/${guildId}/embed-creator/presets/${id}/history`),
   sendEmbedTestDm: (guildId: string, body: { content: string; embeds: EmbedCreatorEmbed[] }) => request<{ ok: true }>(`/guilds/${guildId}/embed-creator/test-dm`, { method: "POST", body: JSON.stringify(body) }),
   embedFromImage: (guildId: string, image: string, mediaType: string) => request<ImportedMessage>(`/guilds/${guildId}/embed-creator/from-image`, { method: "POST", body: JSON.stringify({ image, mediaType }) }),

@@ -244,6 +244,16 @@ async function route(interaction: Interaction) {
     await handlePingRequestButton(interaction);
     return;
   }
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.inGuild() && interaction.customId.startsWith("bp:")) {
+    const { handlePollComponent } = await import("../modules/tools/buttonPolls");
+    await handlePollComponent(interaction);
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.inGuild() && interaction.customId.startsWith("bpsug:")) {
+    const { handleSuggestModal } = await import("../modules/tools/buttonPolls");
+    await handleSuggestModal(interaction);
+    return;
+  }
   if (interaction.isModalSubmit() && interaction.inGuild() && interaction.customId.startsWith("ecform:")) {
     const { handleEmbedFormSubmit } = await import("../modules/community/embedActions");
     await handleEmbedFormSubmit(interaction);

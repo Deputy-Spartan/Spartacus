@@ -103,6 +103,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/giveaways", label: "Giveaways", icon: "🎁", moduleKey: "GIVEAWAYS" },
       { href: "/invite-tracker", label: "Invite Tracker", icon: "📨", moduleKey: "INVITE_TRACKING" },
       { href: "/polls", label: "Polls", icon: "🗳️", moduleKey: "POLLS" },
+      { href: "/poll-tools", label: "Poll Tools", icon: "📊" },
       { href: "/economy-hub", label: "Economy Hub", icon: "💰", moduleKey: "ECONOMY" },
       { href: "/starboard", label: "Starboard", icon: "⭐", moduleKey: "STARBOARD" },
       { href: "/counting-game", label: "Counting Game", icon: "🔢", moduleKey: "COUNTING_GAME" },

@@ -915,6 +915,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["/tag rules posts the saved reply called rules."],
     tips: ["/purge preview:True counts first and deletes nothing.", "Pinned messages are never purged."],
   },
+  "/poll-tools": {
+    title: "Poll Tools",
+    purpose: "Button polls with /poll: templates, anonymous and ranked voting, role-only voting, results charts, polls that make an event or channel, member-suggested options, weekly polls and a poll history you can download.",
+    before: ["Spartacus needs Send Messages and Attach Files where polls go. Making events or channels needs Manage Events or Manage Channels."],
+    steps: ["Add your games for the Pick a game template.", "Add weekly polls if you want one every week.", "Staff run /poll with a question and options or a template."],
+    members: ["Tap a button to vote. Tap another to change it, or Remove my vote."],
+    tips: ["Anonymous polls hide who voted from everyone, even staff.", "Right-click a message › Apps › Message tools › Quick vote adds 👍 👎."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

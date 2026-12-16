@@ -25,6 +25,7 @@ type ButtonStyle = "primary" | "secondary" | "success" | "danger";
 const BUTTON_STYLES: ButtonStyle[] = ["primary", "secondary", "success", "danger"];
 
 const BUTTON_ACTION_TYPES: EmbedActionType[] = ["none", "give_role", "remove_role", "toggle_role", "add_currency", "send_message", "post_embed"];
+const BUTTON_FORM_TYPES: EmbedActionType[] = [...BUTTON_ACTION_TYPES, "open_form"];
 const USER_ACTION_TYPES: EmbedActionType[] = ["none", "give_role", "add_currency"];
 const CHANNEL_ACTION_TYPES: EmbedActionType[] = ["none", "send_embed_to_channel"];
 
@@ -235,7 +236,7 @@ export function ComponentRowEditor({ guildId, row, index, onChange, onRemove }: 
               {!(cleanButtonEmoji(it.emoji) && !it.label.trim()) && <DiscordTextCheck kind="button" value={it.label} />}
               {it.kind === "link" && <DiscordTextCheck kind="url" value={it.url} />}
               {it.kind === "button" && openActionId === it.id && (
-                <ActionConfigEditor guildId={guildId} action={it.action} onChange={(next) => updateItem(it.id, { action: next })} allowedTypes={BUTTON_ACTION_TYPES} />
+                <ActionConfigEditor guildId={guildId} action={it.action} onChange={(next) => updateItem(it.id, { action: next })} allowedTypes={BUTTON_FORM_TYPES} />
               )}
             </div>
           ))}

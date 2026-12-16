@@ -16,6 +16,9 @@ import { DiscordLimitsCard } from "../../../../components/embedCreator/DiscordLi
 import { GuidedEmbed } from "../../../../components/embedCreator/GuidedEmbed";
 import { PreviewSheet } from "../../../../components/ui/StepFlow";
 import { checkDiscordLimits } from "../../../../lib/discordLimits";
+import { useTool } from "../../../../lib/useTool";
+import { BuilderExtras } from "../../../../components/embedCreator/BuilderExtras";
+import { EmbedToolsTab } from "../../../../components/embedCreator/EmbedToolsTab";
 import {
   api,
   type EmbedCreatorState,
@@ -24,19 +27,25 @@ import {
   type EmbedCreatorPresetRow,
 } from "../../../../lib/api";
 
-type PageTab = "saved" | "create";
+type PageTab = "saved" | "create" | "tools";
+type Brand = { color: string; footerText: string; footerIconUrl: string; authorName: string; authorIconUrl: string };
 
 function uid(prefix: string) {
   return prefix + Math.random().toString(36).slice(2, 9);
 }
 
-function emptyEmbed(): EmbedCreatorEmbed {
-  return { id: uid("e"), color: "#7B99BC", fields: [] };
+function emptyEmbed(brand?: Brand | null): EmbedCreatorEmbed {
+  const e: EmbedCreatorEmbed = { id: uid("e"), color: brand?.color || "#7B99BC", fields: [] };
+  if (brand?.footerText) e.footerText = brand.footerText;
+  if (brand?.footerIconUrl) e.footerIconUrl = brand.footerIconUrl;
+  if (brand?.authorName) e.authorName = brand.authorName;
+  if (brand?.authorIconUrl) e.authorIconUrl = brand.authorIconUrl;
+  return e;
 }
 function emptyRow(): EmbedCreatorComponentRow {
   return { id: uid("r"), type: null, items: [] };
 }
-function emptyState(): EmbedCreatorState {
+function emptyState(brand?: Brand | null): EmbedCreatorState {
   return {
     content: "",
     deliveryMode: "bot",
@@ -44,7 +53,7 @@ function emptyState(): EmbedCreatorState {
     webhookUrl: "",
     profileName: "",
     profileAvatar: "",
-    embeds: [emptyEmbed()],
+    embeds: [emptyEmbed(brand)],
     components: [],
   };
 }
@@ -67,6 +76,9 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
   // Step by step (new embeds) or every option on one page (default when editing a saved one).
   const [guided, setGuided] = useState(true);
   const [sheet, setSheet] = useState(false);
+  const lib = useTool(guildId, "embedLibrary");
+  const brand = lib.value?.brand ?? null;
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     api.getEmbedCreatorPresets(guildId).then(setPresets);
@@ -136,7 +148,7 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
     });
   }
   function addEmbed() {
-    setState((s) => (s.embeds.length >= 10 ? s : { ...s, embeds: [...s.embeds, emptyEmbed()] }));
+    setState((s) => (s.embeds.length >= 10 ? s : { ...s, embeds: [...s.embeds, emptyEmbed(brand)] }));
   }
 
   function updateRow(id: string, next: EmbedCreatorComponentRow) {
@@ -313,16 +325,36 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
     setPageTab("create");
     setEditingPreset(null);
     setEditingMessage(null);
-    setState(emptyState());
+    setState(emptyState(brand));
     setGuided(true);
     setError(null);
   }
 
   function handleClearAll() {
     if (!confirm("Clear the message content, embeds, and components? This can't be undone.")) return;
-    setState((s) => ({ ...emptyState(), deliveryMode: s.deliveryMode, channelId: s.channelId }));
+    setState((s) => ({ ...emptyState(brand), deliveryMode: s.deliveryMode, channelId: s.channelId }));
     setEditingMessage(null);
     showToast("Cleared");
+  }
+
+  // Folders and search for the saved list.
+  const folders = lib.value?.folders ?? {};
+  const q = search.trim().toLowerCase();
+  const shown = presets.filter((p) => !q || p.name.toLowerCase().includes(q) || (folders[p.id] ?? "").toLowerCase().includes(q));
+  const groups = [...new Set(shown.map((p) => folders[p.id] ?? ""))]
+    .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
+    .map((f) => [f, shown.filter((p) => (folders[p.id] ?? "") === f)] as const);
+  const folderNames = [...new Set(Object.values(folders))].sort();
+  async function moveToFolder(presetId: string, choice: string) {
+    let name = choice;
+    if (choice === "__new") {
+      name = ((await prompt("New folder name:")) ?? "").trim().slice(0, 40);
+      if (!name) return;
+    }
+    const next = { ...folders };
+    if (name) next[presetId] = name;
+    else delete next[presetId];
+    lib.set({ folders: next });
   }
 
   const limits = checkDiscordLimits(state);
@@ -357,7 +389,22 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
         >
           + Create New
         </button>
+        <button
+          onClick={() => {
+            setPageTab("tools");
+            setEditingPreset(null);
+            setEditingMessage(null);
+          }}
+          className={[
+            "px-4 py-2 text-sm border-b-2 transition-colors",
+            pageTab === "tools" ? "border-neon-blue text-neon-blue" : "border-transparent text-slate-500 hover:text-slate-300",
+          ].join(" ")}
+        >
+          🧰 Tools
+        </button>
       </div>
+
+      {pageTab === "tools" && <EmbedToolsTab guildId={guildId} presets={presets} />}
 
       {pageTab === "saved" && !editingPreset && (
         <NeonCard className="mb-4">
@@ -386,14 +433,44 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
               </button>
             </div>
           ) : (
+            <>
+              <input
+                className="mb-3 w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm"
+                placeholder={`Search ${presets.length} saved embeds or folders`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search saved embeds"
+              />
+              {shown.length === 0 && <p className="py-4 text-center text-sm text-slate-500">Nothing matches “{search}”.</p>}
+              {groups.map(([folder, list]) => (
+                <div key={folder || "none"} className="mb-3">
+                  {(folderNames.length > 0 || folder) && (
+                    <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      {folder ? `📁 ${folder}` : "Not in a folder"} ({list.length})
+                    </p>
+                  )}
             <div className="divide-y divide-white/5">
-              {presets.map((p) => (
+              {list.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 py-3">
                   <button className="min-w-0 flex-1 text-left" onClick={() => openPresetForEdit(p)}>
                     <p className="text-sm font-medium truncate">{p.name}</p>
                     <p className="text-xs text-slate-500">{p.lastSentMessageId ? "Sent — opens ready to Update Message" : "Not sent anywhere yet"}</p>
                   </button>
                   <div className="flex items-center gap-3 shrink-0">
+                    <select
+                      className="max-w-[130px] rounded border border-white/10 bg-base-950 px-1.5 py-1 text-xs text-slate-400"
+                      value={folders[p.id] ?? ""}
+                      onChange={(e) => void moveToFolder(p.id, e.target.value)}
+                      aria-label={`Folder for ${p.name}`}
+                    >
+                      <option value="">No folder</option>
+                      {folderNames.map((n) => (
+                        <option key={n} value={n}>
+                          📁 {n}
+                        </option>
+                      ))}
+                      <option value="__new">+ New folder…</option>
+                    </select>
                     <button onClick={() => openPresetForEdit(p)} className="text-xs text-slate-500 hover:text-neon-blue">
                       Edit
                     </button>
@@ -404,6 +481,9 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
                 </div>
               ))}
             </div>
+                </div>
+              ))}
+            </>
           )}
         </NeonCard>
       )}
@@ -433,6 +513,7 @@ export default function EmbedCreatorPage({ params }: { params: { guildId: string
               </button>
             ))}
           </div>
+          <BuilderExtras guildId={guildId} state={state} setState={setState} presetId={editingPreset?.id} />
           {guided && state.embeds.length > 1 && <p className="mb-3 text-xs text-amber-300">This message has {state.embeds.length} embeds. Step by step edits the first one. Use All options for the others.</p>}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

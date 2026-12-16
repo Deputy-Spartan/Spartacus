@@ -244,6 +244,16 @@ async function route(interaction: Interaction) {
     await handlePingRequestButton(interaction);
     return;
   }
+  if (interaction.isModalSubmit() && interaction.inGuild() && interaction.customId.startsWith("ecform:")) {
+    const { handleEmbedFormSubmit } = await import("../modules/community/embedActions");
+    await handleEmbedFormSubmit(interaction);
+    return;
+  }
+  if ((interaction.isStringSelectMenu() && interaction.customId.startsWith("ebook:")) || (interaction.isButton() && interaction.customId.startsWith("ebookp:"))) {
+    const { handleBookInteraction } = await import("../modules/tools/embedTools");
+    await handleBookInteraction(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("msgrep:")) {
     const { handleReplaceButton } = await import("../commands/utility/msg");
     await handleReplaceButton(interaction);

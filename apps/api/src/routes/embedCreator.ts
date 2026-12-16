@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
-import { requireAuth } from "../middleware/requireAuth";
+import { requireAuth, type AuthedRequest } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import {
   postChannelMessage,
@@ -13,7 +13,32 @@ import {
   parseWebhookUrl,
 } from "../lib/discordRest";
 import { syncPresetUsage } from "../lib/embedSync";
-import { buildMessagePayload, type BuilderEmbed, type BuilderComponentRow } from "../lib/embedCreatorPayload";
+import { buildMessagePayload as buildRawPayload, type BuilderEmbed, type BuilderComponentRow } from "../lib/embedCreatorPayload";
+import { getBotClient } from "../lib/botClient";
+
+// Live variables ({members}, {next_event}…) fill in when a message is sent.
+async function buildMessagePayload(guildId: string, input: Parameters<typeof buildRawPayload>[1]) {
+  const payload = await buildRawPayload(guildId, input);
+  const client = getBotClient();
+  if (!client) return payload;
+  const bot = await import("@spartacus/bot").catch(() => null);
+  return bot ? bot.fillLiveJson(guildId, payload, client) : payload;
+}
+
+// Every saved change keeps the old version (last 20) so it can be rolled back.
+const historyKey = (presetId: string) => `state:embedHistory:${presetId}`;
+interface HistoryEntry {
+  at: string;
+  by: string;
+  data: unknown;
+}
+async function pushHistory(guildId: string, presetId: string, data: unknown, by: string) {
+  const key = historyKey(presetId);
+  const row = await prisma.toolSetting.findUnique({ where: { guildId_key: { guildId, key } } }).catch(() => null);
+  const list = (Array.isArray(row?.value) ? (row!.value as unknown as HistoryEntry[]) : []).slice(0, 19);
+  const value = [{ at: new Date().toISOString(), by, data }, ...list] as unknown as object;
+  await prisma.toolSetting.upsert({ where: { guildId_key: { guildId, key } }, create: { guildId, key, value }, update: { value } }).catch(() => null);
+}
 
 const router = Router();
 
@@ -114,6 +139,8 @@ router.post("/guilds/:guildId/embed-creator/presets", requireAuth, requireGuildP
   if (!name || !name.trim()) return res.status(400).json({ error: "Preset name is required." });
   if (/^module:/i.test(name.trim())) return res.status(400).json({ error: "Names can't start with “module:”. Pick another name." });
 
+  const before = await prisma.embedCreatorPreset.findUnique({ where: { guildId_name: { guildId: req.params.guildId, name: name.trim() } } });
+  if (before && JSON.stringify(before.data) !== JSON.stringify(data)) await pushHistory(req.params.guildId, before.id, before.data, (req as AuthedRequest).user?.username ?? "someone");
   const row = await prisma.embedCreatorPreset.upsert({
     where: { guildId_name: { guildId: req.params.guildId, name: name.trim() } },
     create: { guildId: req.params.guildId, name: name.trim(), data: data as object },
@@ -221,6 +248,59 @@ router.patch("/guilds/:guildId/embed-creator/update", requireAuth, requireGuildP
   const result = await editChannelMessage(body.channelId, body.messageId, payload);
   if (result.error) return res.status(502).json({ error: `Discord rejected the update: ${result.error}` });
   await recordLastSent(req.params.guildId, body.presetId, { mode: "bot", channelId: body.channelId, messageId: body.messageId });
+  res.json({ ok: true });
+});
+
+router.get("/guilds/:guildId/embed-creator/presets/:id/history", requireAuth, requireGuildPermission, async (req, res) => {
+  const preset = await prisma.embedCreatorPreset.findUnique({ where: { id: req.params.id } });
+  if (!preset || preset.guildId !== req.params.guildId) return res.status(404).json({ error: "That saved embed was deleted." });
+  const row = await prisma.toolSetting.findUnique({ where: { guildId_key: { guildId: req.params.guildId, key: historyKey(preset.id) } } });
+  res.json(Array.isArray(row?.value) ? row!.value : []);
+});
+
+// Sends the message to the person's own DMs to see it on their phone first.
+router.post("/guilds/:guildId/embed-creator/test-dm", requireAuth, requireGuildPermission, async (req, res) => {
+  const client = getBotClient();
+  const me = (req as AuthedRequest).user;
+  if (!client || !me) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
+  const body = req.body as SendBody;
+  const payload = (await buildMessagePayload(req.params.guildId, { content: body.content, embeds: body.embeds, components: [] })) as Record<string, unknown>;
+  if (!payload.content && !payload.embeds) return res.status(400).json({ error: "Nothing to send yet." });
+  const user = await client.users.fetch(me.id).catch(() => null);
+  const sent = user ? await user.send({ content: (payload.content as string) || undefined, embeds: payload.embeds as never, allowedMentions: { parse: [] } }).then(() => true, () => false) : false;
+  if (!sent) return res.status(400).json({ error: "Couldn't DM you. Turn on DMs from server members (Privacy Settings) and share a server with Spartacus." });
+  res.json({ ok: true });
+});
+
+// Screenshot → embed with AI.
+router.post("/guilds/:guildId/embed-creator/from-image", requireAuth, requireGuildPermission, async (req, res) => {
+  const client = getBotClient();
+  if (!client) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
+  const { image, mediaType } = req.body as { image?: string; mediaType?: string };
+  if (!image || typeof image !== "string" || image.length > 7_000_000) return res.status(400).json({ error: "Pick a picture under 5 MB." });
+  const bot = await import("@spartacus/bot");
+  const out = await bot.embedFromImage(client, req.params.guildId, image, String(mediaType));
+  if ("error" in out) return res.status(400).json(out);
+  res.json(out);
+});
+
+router.post("/guilds/:guildId/embed-tools/boards/:id/refresh", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = getBotClient()?.guilds.cache.get(req.params.guildId);
+  if (!guild) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(req.params.guildId, "liveEmbeds");
+  const err = await bot.refreshBoard(guild, req.params.id, true);
+  if (err) return res.status(400).json({ error: err });
+  res.json({ ok: true });
+});
+
+router.post("/guilds/:guildId/embed-tools/books/:id/post", requireAuth, requireGuildPermission, async (req, res) => {
+  const guild = getBotClient()?.guilds.cache.get(req.params.guildId);
+  if (!guild) return res.status(503).json({ error: "The bot is restarting. Try again in a minute." });
+  const bot = await import("@spartacus/bot");
+  bot.forgetTool(req.params.guildId, "embedBooks");
+  const err = await bot.postBook(guild, req.params.id);
+  if (err) return res.status(400).json({ error: err });
   res.json({ ok: true });
 });
 

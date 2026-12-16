@@ -93,6 +93,123 @@ export function voteKickPasses(yes: number, no: number, others: number, minVoter
   return { passed: yes >= need && yes > no, need };
 }
 
+const url = (v: unknown) => (typeof v === "string" && /^https:\/\/\S{4,500}$/.test(v) ? v : "");
+
+export interface LiveBoard {
+  id: string;
+  presetId: string;
+  channelId: string;
+  minutes: number;
+}
+export interface EmbedBook {
+  id: string;
+  name: string;
+  channelId: string | null;
+  pages: { presetId: string; label: string }[];
+}
+
+// Live variables usable in any embed sent from the Embed Creator.
+export const LIVE_VARIABLES: { token: string; what: string }[] = [
+  { token: "{members}", what: "Everyone in the server" },
+  { token: "{humans}", what: "Members who aren't bots" },
+  { token: "{bots}", what: "Bots" },
+  { token: "{in_voice}", what: "People in voice right now" },
+  { token: "{boosts}", what: "Server boosts" },
+  { token: "{boost_level}", what: "Boost level (0-3)" },
+  { token: "{server}", what: "Server name" },
+  { token: "{channels}", what: "Number of channels" },
+  { token: "{roles}", what: "Number of roles" },
+  { token: "{next_event}", what: "Next Discord event and when" },
+  { token: "{date}", what: "Today's date" },
+  { token: "{updated}", what: "When it last refreshed (as a live Discord time)" },
+];
+
+export function fillLiveTokens(text: string, values: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => values[`{${k}}`] ?? m);
+}
+
+// Paste-in JSON from another embed tool (Discohook style, a raw Discord
+// message, or just one embed) → the Embed Creator's own shape.
+export interface ImportedEmbed {
+  authorName?: string;
+  authorIconUrl?: string;
+  authorUrl?: string;
+  title?: string;
+  titleUrl?: string;
+  description?: string;
+  color?: string;
+  thumbnailUrl?: string;
+  imageUrl?: string;
+  fields: { name: string; value: string; inline?: boolean }[];
+  footerText?: string;
+  footerIconUrl?: string;
+  timestamp?: boolean;
+}
+export interface ImportedButton {
+  label: string;
+  url?: string;
+  emoji?: string;
+  style: "primary" | "secondary" | "success" | "danger" | "link";
+}
+export interface ImportedMessage {
+  content: string;
+  embeds: ImportedEmbed[];
+  buttons: ImportedButton[][];
+}
+
+const s = (v: unknown, max: number) => (typeof v === "string" && v ? v.slice(0, max) : undefined);
+const hex = (n: unknown) => (typeof n === "number" && n >= 0 && n <= 0xffffff ? `#${n.toString(16).padStart(6, "0")}` : typeof n === "string" && /^#?[0-9a-f]{6}$/i.test(n) ? `#${n.replace("#", "")}` : undefined);
+
+export function importMessageJson(text: string): ImportedMessage | { error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { error: "That isn't valid JSON. Copy the whole thing, starting with {." };
+  }
+  let o = raw as Record<string, unknown>;
+  // Discohook share format: { messages: [{ data: {...} }] }, or { backups: … }
+  if (Array.isArray(o?.messages)) o = ((o.messages as Record<string, unknown>[])[0]?.data as Record<string, unknown>) ?? {};
+  if (o && typeof o === "object" && "data" in o && o.data && typeof o.data === "object" && !("embeds" in o)) o = o.data as Record<string, unknown>;
+  if (!o || typeof o !== "object" || Array.isArray(o)) return { error: "Expected a message or embed object." };
+  const looksLikeEmbed = !("embeds" in o) && ("title" in o || "description" in o || "fields" in o);
+  const list = (looksLikeEmbed ? [o] : Array.isArray(o.embeds) ? o.embeds : []) as Record<string, unknown>[];
+  const embeds: ImportedEmbed[] = list.slice(0, 10).map((e) => {
+    const author = (e.author ?? {}) as Record<string, unknown>;
+    const footer = (e.footer ?? {}) as Record<string, unknown>;
+    const fields = (Array.isArray(e.fields) ? e.fields : []) as Record<string, unknown>[];
+    return {
+      authorName: s(author.name, 256),
+      authorIconUrl: s(author.icon_url, 500),
+      authorUrl: s(author.url, 500),
+      title: s(e.title, 256),
+      titleUrl: s(e.url, 500),
+      description: s(e.description, 4096),
+      color: hex(e.color),
+      thumbnailUrl: s((e.thumbnail as Record<string, unknown>)?.url, 500),
+      imageUrl: s((e.image as Record<string, unknown>)?.url, 500),
+      fields: fields.slice(0, 25).map((f) => ({ name: s(f.name, 256) ?? "", value: s(f.value, 1024) ?? "", inline: !!f.inline })),
+      footerText: s(footer.text, 2048),
+      footerIconUrl: s(footer.icon_url, 500),
+      timestamp: !!e.timestamp,
+    };
+  });
+  const STYLE: Record<number, ImportedButton["style"]> = { 1: "primary", 2: "secondary", 3: "success", 4: "danger", 5: "link" };
+  const rows = (Array.isArray(o.components) ? o.components : []) as Record<string, unknown>[];
+  const buttons = rows
+    .slice(0, 5)
+    .map((r) =>
+      ((Array.isArray(r.components) ? r.components : []) as Record<string, unknown>[])
+        .filter((c) => c.type === 2)
+        .slice(0, 5)
+        .map((c) => ({ label: s(c.label, 80) ?? "", url: s(c.url, 500), emoji: s((c.emoji as Record<string, unknown>)?.name, 64), style: STYLE[Number(c.style)] ?? "secondary" })),
+    )
+    .filter((r) => r.length);
+  const content = s(o.content, 2000) ?? "";
+  if (!content && !embeds.length && !buttons.length) return { error: "No message text, embeds or buttons found in that JSON." };
+  return { content, embeds, buttons };
+}
+
 // Smart purge: which messages a /purge with filters removes.
 export interface PurgeFilter {
   userId?: string | null;
@@ -485,6 +602,52 @@ export const TOOL_SETTINGS = {
       enabled: bool(v.enabled),
       archiveChannelId: id(v.archiveChannelId),
       copyEveryPin: bool(v.copyEveryPin),
+    }),
+  },
+
+  // ---- Embeds ----
+  embedLibrary: {
+    clean: (v: Record<string, unknown>) => {
+      const b = v.brand && typeof v.brand === "object" ? (v.brand as Record<string, unknown>) : {};
+      const folders: Record<string, string> = {};
+      if (v.folders && typeof v.folders === "object") {
+        for (const [k, f] of Object.entries(v.folders as Record<string, unknown>).slice(0, 500)) {
+          const name = str(f, 40).trim();
+          if (name && /^[\w-]{5,40}$/.test(k)) folders[k] = name;
+        }
+      }
+      return {
+        folders,
+        brand: {
+          color: typeof b.color === "string" && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : "",
+          footerText: str(b.footerText, 200),
+          footerIconUrl: url(b.footerIconUrl),
+          authorName: str(b.authorName, 100),
+          authorIconUrl: url(b.authorIconUrl),
+        },
+      };
+    },
+  },
+  liveEmbeds: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      boards: list<LiveBoard>(v.boards, 10, (b) => {
+        const presetId = str(b.presetId, 40);
+        const channelId = id(b.channelId);
+        return presetId && channelId ? { id: str(b.id, 12) || Math.random().toString(36).slice(2, 10), presetId, channelId, minutes: int(b.minutes, 5, 1440, 10) } : null;
+      }),
+    }),
+  },
+  embedBooks: {
+    clean: (v: Record<string, unknown>) => ({
+      books: list<EmbedBook>(v.books, 10, (b) => {
+        const name = str(b.name, 80).trim();
+        const pages = list<{ presetId: string; label: string }>(b.pages, 25, (p) => {
+          const presetId = str(p.presetId, 40);
+          return presetId ? { presetId, label: str(p.label, 80).trim() || "Page" } : null;
+        });
+        return name && pages.length ? { id: str(b.id, 12) || Math.random().toString(36).slice(2, 10), name, channelId: id(b.channelId), pages } : null;
+      }),
     }),
   },
 

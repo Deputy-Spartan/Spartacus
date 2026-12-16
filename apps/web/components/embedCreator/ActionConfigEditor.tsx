@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { RoleSelect } from "../ui/RoleSelect";
 import { api, type EmbedActionConfig, type EmbedActionType, type EmbedCreatorPresetRow } from "../../lib/api";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { ChannelSelect } from "../ui/ChannelSelect";
 
 const ACTION_LABELS: Record<EmbedActionType, string> = {
   none: "No action",
@@ -16,6 +17,7 @@ const ACTION_LABELS: Record<EmbedActionType, string> = {
   post_embed: "Post a Saved Embed",
   self_role: "Assign the picked role to yourself",
   send_embed_to_channel: "Send a Saved Embed to the picked channel",
+  open_form: "Open a form (answers go to a staff channel)",
 };
 
 interface Props {
@@ -102,7 +104,30 @@ export function ActionConfigEditor({ guildId, action, onChange, allowedTypes }: 
         </select>
       )}
 
-      {type !== "none" && type !== "self_role" && (
+      {type === "open_form" && (
+        <div className="flex flex-col gap-2">
+          <input className="w-full bg-base-950 border border-white/10 rounded-lg p-2 text-xs" maxLength={45} placeholder="Form title, e.g. Report a bug" value={action?.formTitle ?? ""} onChange={(e) => set({ formTitle: e.target.value })} aria-label="Form title" />
+          {[0, 1, 2, 3, 4].map((n) => (
+            <input
+              key={n}
+              className="w-full bg-base-950 border border-white/10 rounded-lg p-2 text-xs"
+              maxLength={45}
+              placeholder={n === 0 ? "Question 1, e.g. What happened?" : `Question ${n + 1} (optional)`}
+              value={action?.formQuestions?.[n] ?? ""}
+              onChange={(e) => {
+                const q = [...(action?.formQuestions ?? [])];
+                q[n] = e.target.value;
+                set({ formQuestions: q });
+              }}
+              aria-label={`Question ${n + 1}`}
+            />
+          ))}
+          <span className="text-[11px] text-slate-500">Answers post to</span>
+          <ChannelSelect guildId={guildId} value={action?.formChannelId ?? null} onChange={(id) => set({ formChannelId: id || undefined })} placeholder="Pick a staff channel" />
+        </div>
+      )}
+
+      {type !== "none" && type !== "self_role" && type !== "open_form" && (
         <label className="flex items-center gap-2 text-[11px] text-slate-500 mt-2">
           <ToggleSwitch size="sm" enabled={action?.ephemeral !== false} onChange={(v) => set({ ephemeral: v })} />
           Only the person who clicked sees the reply

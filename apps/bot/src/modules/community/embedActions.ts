@@ -1,4 +1,4 @@
-import { AnySelectMenuInteraction, ButtonInteraction, GuildMember } from "discord.js";
+import { ActionRowBuilder, AnySelectMenuInteraction, ButtonInteraction, EmbedBuilder, GuildMember, ModalBuilder, TextInputBuilder, TextInputStyle, type ModalSubmitInteraction } from "discord.js";
 import { prisma, type EmbedActionConfig } from "@spartacus/db";
 import { addBalance } from "../../lib/economy";
 import { resolveSavedEmbed, buildSavedEmbedPayload } from "../../lib/savedEmbedRender";
@@ -85,7 +85,43 @@ export async function handleEmbedButtonAction(interaction: ButtonInteraction, ac
     await interaction.reply({ content: "Couldn't find your member info.", ephemeral: true });
     return;
   }
-  await runAction(interaction, row.config as unknown as EmbedActionConfig, member);
+  const config = row.config as unknown as EmbedActionConfig;
+  if (config.type === "open_form") {
+    const questions = (config.formQuestions ?? []).map((q) => q.trim()).filter(Boolean).slice(0, 5);
+    if (!questions.length || !config.formChannelId) {
+      await interaction.reply({ content: "This form isn't set up yet.", ephemeral: true });
+      return;
+    }
+    const modal = new ModalBuilder().setCustomId(`ecform:${actionId}`).setTitle((config.formTitle || "Form").slice(0, 45));
+    questions.forEach((q, n) =>
+      modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(`q${n}`).setLabel(q.slice(0, 45)).setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(n === 0))),
+    );
+    await interaction.showModal(modal);
+    return;
+  }
+  await runAction(interaction, config, member);
+}
+
+// Answers from a form button go to the staff channel picked for it.
+export async function handleEmbedFormSubmit(interaction: ModalSubmitInteraction) {
+  const actionId = interaction.customId.split(":")[1];
+  const row = await prisma.embedComponentAction.findUnique({ where: { id: actionId } });
+  const config = row?.config as unknown as EmbedActionConfig | undefined;
+  const ch = config?.formChannelId ? interaction.guild?.channels.cache.get(config.formChannelId) : null;
+  if (!row || !config || !ch || !isSendableChannel(ch) || row.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "Couldn't send your answers: the form's channel is gone. Tell a staff member.", ephemeral: true });
+    return;
+  }
+  const questions = (config.formQuestions ?? []).map((q) => q.trim()).filter(Boolean).slice(0, 5);
+  const embed = new EmbedBuilder()
+    .setColor(0xf97316)
+    .setTitle(`📝 ${(config.formTitle || "Form").slice(0, 200)}`)
+    .setAuthor({ name: interaction.user.username, iconURL: interaction.user.displayAvatarURL() })
+    .setDescription(`From <@${interaction.user.id}>`)
+    .addFields(questions.map((q, n) => ({ name: q.slice(0, 256), value: (interaction.fields.getTextInputValue(`q${n}`) || "—").slice(0, 1024) })))
+    .setTimestamp();
+  const ok = await ch.send({ embeds: [embed], allowedMentions: { parse: [] } }).then(() => true, () => false);
+  await interaction.reply({ content: ok ? "✅ Sent. Thanks!" : "Couldn't send your answers. Tell a staff member.", ephemeral: true });
 }
 
 interface SelectActionConfig {

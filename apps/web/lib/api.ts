@@ -1,4 +1,4 @@
-import type { ChatCommandsConfig, ChatCommandsState, CycleMode, OverlayCycle, RsvpOption, TempGameChoice, TextOverrides, ToolKey, ToolValue } from "@spartacus/shared";
+import type { ChatCommandsConfig, ChatCommandsState, CycleMode, OverlayCycle, RsvpOption, TempGameChoice, TextOverrides, ToolKey, ToolValue, ImportedMessage } from "@spartacus/shared";
 import type { EmbedExtra } from "./embedExtra";
 import { cacheable, cachedGet, clearApiCache, forgetArea } from "./apiCache";
 import { forgetAccess } from "./dashboardAccess";
@@ -772,7 +772,7 @@ export interface EmbedCreatorEmbed {
   footerIconUrl?: string;
   timestamp?: boolean;
 }
-export type EmbedActionType = "none" | "give_role" | "remove_role" | "toggle_role" | "add_currency" | "send_message" | "post_embed" | "self_role" | "send_embed_to_channel";
+export type EmbedActionType = "none" | "give_role" | "remove_role" | "toggle_role" | "add_currency" | "send_message" | "post_embed" | "self_role" | "send_embed_to_channel" | "open_form";
 export interface EmbedActionConfig {
   type: EmbedActionType;
   roleId?: string;
@@ -780,6 +780,9 @@ export interface EmbedActionConfig {
   messageText?: string;
   embedPresetId?: string;
   ephemeral?: boolean;
+  formTitle?: string;
+  formQuestions?: string[];
+  formChannelId?: string;
 }
 export type EmbedCreatorButtonItem =
   | { id: string; kind: "button"; label: string; style: "primary" | "secondary" | "success" | "danger"; action?: EmbedActionConfig; emoji?: string }
@@ -3183,6 +3186,11 @@ export const api = {
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
   getRoleOrder: (guildId: string) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`),
+  getEmbedHistory: (guildId: string, id: string) => request<{ at: string; by: string; data: EmbedCreatorState }[]>(`/guilds/${guildId}/embed-creator/presets/${id}/history`),
+  sendEmbedTestDm: (guildId: string, body: { content: string; embeds: EmbedCreatorEmbed[] }) => request<{ ok: true }>(`/guilds/${guildId}/embed-creator/test-dm`, { method: "POST", body: JSON.stringify(body) }),
+  embedFromImage: (guildId: string, image: string, mediaType: string) => request<ImportedMessage>(`/guilds/${guildId}/embed-creator/from-image`, { method: "POST", body: JSON.stringify({ image, mediaType }) }),
+  refreshEmbedBoard: (guildId: string, id: string) => request<{ ok: true }>(`/guilds/${guildId}/embed-tools/boards/${id}/refresh`, { method: "POST" }),
+  postEmbedBook: (guildId: string, id: string) => request<{ ok: true }>(`/guilds/${guildId}/embed-tools/books/${id}/post`, { method: "POST" }),
   saveRoleOrder: (guildId: string, ids: string[]) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`, { method: "PUT", body: JSON.stringify({ ids }) }),
   getForums: (guildId: string) => request<ForumView[]>(`/guilds/${guildId}/forum-tools/forums`),
   saveForumTags: (guildId: string, forumId: string, tags: ForumTagView[]) => request<ForumView[]>(`/guilds/${guildId}/forum-tools/forums/${forumId}/tags`, { method: "PUT", body: JSON.stringify({ tags }) }),

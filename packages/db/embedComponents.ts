@@ -14,7 +14,8 @@ export type EmbedActionType =
   | "send_message"
   | "post_embed"
   | "self_role"
-  | "send_embed_to_channel";
+  | "send_embed_to_channel"
+  | "open_form";
 
 export interface EmbedActionConfig {
   type: EmbedActionType;
@@ -23,6 +24,10 @@ export interface EmbedActionConfig {
   messageText?: string;
   embedPresetId?: string;
   ephemeral?: boolean; // defaults to true everywhere except send_embed_to_channel
+  // open_form: a pop-up form; answers post to formChannelId.
+  formTitle?: string;
+  formQuestions?: string[];
+  formChannelId?: string;
 }
 
 export interface EmbedSelectOption {

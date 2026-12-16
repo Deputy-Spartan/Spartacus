@@ -121,3 +121,21 @@ test("smart purge filters only pick matching, unpinned messages", async () => {
   assert.equal(purgeMatches(m, { userId: "2" }), false);
   assert.equal(purgeMatches({ ...m, pinned: true }, {}), false);
 });
+
+test("embed JSON import reads Discohook and raw message shapes", async () => {
+  const { importMessageJson, fillLiveTokens } = await import("@spartacus/shared");
+  const raw = importMessageJson(JSON.stringify({ content: "hi", embeds: [{ title: "Rules", color: 16299030, fields: [{ name: "1", value: "Be nice", inline: true }], footer: { text: "OG" } }], components: [{ type: 1, components: [{ type: 2, style: 5, label: "Site", url: "https://x.com" }] }] }));
+  assert.ok(!("error" in raw));
+  if (!("error" in raw)) {
+    assert.equal(raw.embeds[0].color, "#f8b416");
+    assert.equal(raw.embeds[0].fields[0].inline, true);
+    assert.equal(raw.buttons[0][0].style, "link");
+  }
+  const hook = importMessageJson(JSON.stringify({ messages: [{ data: { content: null, embeds: [{ description: "x" }] } }] }));
+  assert.ok(!("error" in hook) && hook.embeds.length === 1);
+  const single = importMessageJson(JSON.stringify({ title: "Just one" }));
+  assert.ok(!("error" in single) && single.embeds[0].title === "Just one");
+  assert.ok("error" in importMessageJson("not json"));
+  assert.ok("error" in importMessageJson("{}"));
+  assert.equal(fillLiveTokens("We have {members}! {nope}", { "{members}": "1,240" }), "We have 1,240! {nope}");
+});

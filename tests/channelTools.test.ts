@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTool, fillTemplate, inWindow, localClock, parseWhen, tagsFor, templateBlanks, threadNameFrom, titleSimilarity, voteKickPasses } from "@spartacus/shared";
+import { cleanTool, fillTemplate, linkedChanges, missingFor, parseHexColor, pickOneRemovals, inWindow, localClock, parseWhen, tagsFor, templateBlanks, threadNameFrom, titleSimilarity, voteKickPasses } from "@spartacus/shared";
 import { planLayout } from "../apps/bot/src/modules/tools/channelTools";
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -95,4 +95,18 @@ test("forum posts: similar titles and auto-tags", () => {
   const rules = [{ tagId: "1", words: ["apex", "apex legends"] }, { tagId: "2", words: ["help"] }, { tagId: "3", words: ["cod"] }];
   assert.deepEqual(tagsFor("Apex ranked help?", rules), ["1", "2"]);
   assert.deepEqual(tagsFor("Codename stuff", rules), []);
+});
+
+test("roles: requirements, linked roles, pick-one groups, colors", () => {
+  const req = { roleId: "r", minLevel: 10, minDays: 7, needRoleId: "v" };
+  assert.deepEqual(missingFor(req, { level: 6, days: 10, roleIds: ["v"] }, () => "VIP"), ["Level 10 (you're Level 6)"]);
+  assert.deepEqual(missingFor(req, { level: 12, days: 2, roleIds: [] }, () => "VIP"), ["7 days in the server (you've been here 2)", "the VIP role"]);
+  const rules = [{ roleId: "member", alsoGive: ["chat", "robrun"] }, { roleId: "officer", alsoGive: ["chat"] }];
+  assert.deepEqual(linkedChanges(rules, [], ["member"]), { add: ["chat", "robrun"], remove: [] });
+  assert.deepEqual(linkedChanges(rules, ["member", "officer", "chat", "robrun"], ["officer", "chat", "robrun"]), { add: [], remove: ["robrun"] });
+  assert.deepEqual(pickOneRemovals([{ roleIds: ["na", "eu", "asia"] }], ["na"], ["na", "eu"]), ["na"]);
+  assert.deepEqual(pickOneRemovals([{ roleIds: ["na", "eu"] }], ["x"], ["x", "y"]), []);
+  assert.equal(parseHexColor("#ff7a00"), 0xff7a00);
+  assert.equal(parseHexColor("f70"), 0xff7700);
+  assert.equal(parseHexColor("orange"), null);
 });

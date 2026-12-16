@@ -228,6 +228,27 @@ router.post("/guilds/:guildId/forum-tools/digest/now", requireAuth, requireGuild
   res.json({ ok: true });
 });
 
+// ---- Role Tools page: drag to order ----
+
+router.get("/guilds/:guildId/role-tools/order", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const client = getBotClient();
+  if (!client) return res.status(503).json(restarting);
+  const bot = await import("@spartacus/bot");
+  const list = bot.roleOrder(client, req.params.guildId);
+  if (!list) return res.status(503).json(restarting);
+  res.json(list);
+});
+
+router.put("/guilds/:guildId/role-tools/order", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const client = getBotClient();
+  if (!client) return res.status(503).json(restarting);
+  const ids = Array.isArray((req.body ?? {}).ids) ? ((req.body as { ids: unknown[] }).ids.filter((x) => typeof x === "string" && ID.test(x)) as string[]) : [];
+  const bot = await import("@spartacus/bot");
+  const r = await bot.saveRoleOrder(client, req.params.guildId, ids);
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  res.json(bot.roleOrder(client, req.params.guildId));
+});
+
 // ---- Voice Tools page: the soundboard ----
 
 const soundView = (s: { soundId: string; name: string; volume: number; emoji: { id: string | null; name: string | null } | null; url: string; user: { username: string } | null; available: boolean }) => ({

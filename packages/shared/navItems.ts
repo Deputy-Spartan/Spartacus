@@ -65,6 +65,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/verification", label: "Verification", icon: "✅", moduleKey: "VERIFICATION" },
       { href: "/rules-gate", label: "Rules", icon: "📜", moduleKey: "RULES_GATE" },
       { href: "/role-manager", label: "Role Manager", icon: "⚙️", moduleKey: "ROLE_MANAGER" },
+      { href: "/role-tools", label: "Role Tools", icon: "🎭" },
       { href: "/reaction-roles", label: "Reaction Roles", icon: "🎭", moduleKey: "REACTION_ROLES" },
       { href: "/temp-channels", label: "Temp Channels", icon: "🔊", moduleKey: "TEMP_CHANNELS" },
       { href: "/channel-tools", label: "Channel Tools", icon: "🗂️" }, // no module toggle: each tool has its own switch

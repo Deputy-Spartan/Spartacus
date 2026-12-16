@@ -234,6 +234,16 @@ async function route(interaction: Interaction) {
     await handleForumMake(interaction);
     return;
   }
+  if (interaction.isStringSelectMenu() && interaction.inGuild() && interaction.customId === "rclean:del") {
+    const { handleRoleCleanupSelect } = await import("../commands/utility/roles");
+    await handleRoleCleanupSelect(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("pingreq:")) {
+    const { handlePingRequestButton } = await import("../modules/tools/roleTools");
+    await handlePingRequestButton(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("carch:")) {
     const { handleArchiveButton } = await import("../modules/tools/channelTools");
     await handleArchiveButton(interaction);

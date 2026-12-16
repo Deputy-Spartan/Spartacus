@@ -93,6 +93,62 @@ export function voteKickPasses(yes: number, no: number, others: number, minVoter
   return { passed: yes >= need && yes > no, need };
 }
 
+export interface RoleRequirement {
+  roleId: string;
+  minLevel: number;
+  minDays: number;
+  needRoleId: string | null;
+}
+
+// What a member is missing for a role, in plain words (empty = allowed).
+export function missingFor(req: RoleRequirement, m: { level: number; days: number; roleIds: string[] }, roleName: (id: string) => string): string[] {
+  const out: string[] = [];
+  if (req.minLevel && m.level < req.minLevel) out.push(`Level ${req.minLevel} (you're Level ${m.level})`);
+  if (req.minDays && m.days < req.minDays) out.push(`${req.minDays} days in the server (you've been here ${m.days})`);
+  if (req.needRoleId && !m.roleIds.includes(req.needRoleId)) out.push(`the ${roleName(req.needRoleId)} role`);
+  return out;
+}
+
+// Linked roles: what to add and take away after a member's roles changed.
+export function linkedChanges(rules: { roleId: string; alsoGive: string[] }[], before: string[], after: string[]) {
+  const had = new Set(before);
+  const has = new Set(after);
+  const add = new Set<string>();
+  const remove = new Set<string>();
+  for (const r of rules) {
+    if (has.has(r.roleId) && !had.has(r.roleId)) for (const x of r.alsoGive) if (!has.has(x)) add.add(x);
+    if (had.has(r.roleId) && !has.has(r.roleId)) {
+      for (const x of r.alsoGive) {
+        // Still given by another linked role they have.
+        const stillLinked = rules.some((o) => o.roleId !== r.roleId && has.has(o.roleId) && o.alsoGive.includes(x));
+        if (has.has(x) && !stillLinked) remove.add(x);
+      }
+    }
+  }
+  return { add: [...add], remove: [...remove] };
+}
+
+// Pick-one groups: a newly added role pushes out the others in its group.
+export function pickOneRemovals(groups: { roleIds: string[] }[], before: string[], after: string[]) {
+  const had = new Set(before);
+  const added = after.filter((r) => !had.has(r));
+  const remove = new Set<string>();
+  for (const g of groups) {
+    const newOnes = added.filter((r) => g.roleIds.includes(r));
+    if (!newOnes.length) continue;
+    const keep = newOnes[newOnes.length - 1];
+    for (const r of after) if (g.roleIds.includes(r) && r !== keep) remove.add(r);
+  }
+  return [...remove];
+}
+
+export function parseHexColor(input: string): number | null {
+  const m = input.trim().replace(/^#/, "").match(/^([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  const hex = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  return parseInt(hex, 16);
+}
+
 export interface ForumRule {
   channelId: string;
   starterText: string; // posted in every new post; empty = none
@@ -392,6 +448,62 @@ export const TOOL_SETTINGS = {
       forumIds: ids(v.forumIds, 20), // empty = every forum
       day: int(v.day, 0, 6, 0),
       time: time(v.time, "18:00"),
+    }),
+  },
+
+  // ---- Roles ----
+  roleRequirements: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      rules: list<RoleRequirement>(v.rules, 50, (r) => {
+        const roleId = id(r.roleId);
+        if (!roleId) return null;
+        return { roleId, minLevel: int(r.minLevel, 0, 1000, 0), minDays: int(r.minDays, 0, 3650, 0), needRoleId: id(r.needRoleId) };
+      }),
+    }),
+  },
+  colorRoles: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      allowedRoleIds: ids(v.allowedRoleIds, 20), // empty = server boosters
+    }),
+  },
+  linkedRoles: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      rules: list<{ roleId: string; alsoGive: string[] }>(v.rules, 30, (r) => {
+        const roleId = id(r.roleId);
+        const alsoGive = ids(r.alsoGive, 10).filter((x) => x !== roleId);
+        return roleId && alsoGive.length ? { roleId, alsoGive } : null;
+      }),
+    }),
+  },
+  pickOneGroups: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      groups: list<{ name: string; roleIds: string[] }>(v.groups, 20, (g) => {
+        const roleIds = ids(g.roleIds, 25);
+        return roleIds.length >= 2 ? { name: str(g.name, 40).trim() || "Group", roleIds } : null;
+      }),
+    }),
+  },
+  pingRequests: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      roles: list<{ roleId: string; cooldownMinutes: number; needsApproval: boolean }>(v.roles, 25, (r) => {
+        const roleId = id(r.roleId);
+        return roleId ? { roleId, cooldownMinutes: int(r.cooldownMinutes, 0, 1440, 30), needsApproval: bool(r.needsApproval) } : null;
+      }),
+      approvalChannelId: id(v.approvalChannelId),
+    }),
+  },
+  timeRoles: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      rules: list<{ roleId: string; days: number }>(v.rules, 20, (r) => {
+        const roleId = id(r.roleId);
+        return roleId ? { roleId, days: int(r.days, 1, 3650, 30) } : null;
+      }),
     }),
   },
 

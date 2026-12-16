@@ -262,6 +262,11 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Manage Threads, Manage Channels and Send Messages in Posts.",
   },
+  "/role-tools": {
+    prepared: "Add a pick-one group with two test roles on the Role Tools page.",
+    tryIt: ["Give yourself one test role, then the other: the first should be taken away.", "Run /roles danger and check the list.", "Run /color set #ff7a00 (staff can always use it)."],
+    needs: "Manage Roles and View Audit Log, with Spartacus's role above the test roles.",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

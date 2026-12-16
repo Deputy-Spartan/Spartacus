@@ -932,6 +932,14 @@ export interface MemberFileData {
   channels: Record<string, string>;
   roleNames: Record<string, string>;
 }
+export interface RoleOrderRow {
+  id: string;
+  name: string;
+  color: string;
+  members: number;
+  managed: boolean;
+  movable: boolean;
+}
 export interface ForumTagView {
   id?: string;
   name: string;
@@ -3174,6 +3182,8 @@ export const api = {
 
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
+  getRoleOrder: (guildId: string) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`),
+  saveRoleOrder: (guildId: string, ids: string[]) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`, { method: "PUT", body: JSON.stringify({ ids }) }),
   getForums: (guildId: string) => request<ForumView[]>(`/guilds/${guildId}/forum-tools/forums`),
   saveForumTags: (guildId: string, forumId: string, tags: ForumTagView[]) => request<ForumView[]>(`/guilds/${guildId}/forum-tools/forums/${forumId}/tags`, { method: "PUT", body: JSON.stringify({ tags }) }),
   postForumDigestNow: (guildId: string) => request<{ ok: true }>(`/guilds/${guildId}/forum-tools/digest/now`, { method: "POST", body: "{}" }),

@@ -897,6 +897,14 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["Answer the starter questions in your post.", "Tap Mark solved when your question is answered."],
     tips: ["Staff posts are never removed by post rules.", "Solved and Claimed tags are made for you the first time they're used."],
   },
+  "/role-tools": {
+    title: "Role Tools",
+    purpose: "Rules and helpers for roles: requirements for self-picked roles, linked roles, pick-one groups, custom name colors, ping requests, time-in-server roles and drag-to-order.",
+    before: ["Spartacus needs Manage Roles, with its role above the roles it handles (and View Audit Log for requirements)."],
+    steps: ["Switch on the tools you want and add their roles.", "Drag roles into order under Role order and tap Save order.", "Staff can run /roles cleanup and /roles danger any time."],
+    members: ["/color set #ff7a00 sets your name color (if you're allowed).", "/ping asks to ping a role like LFG."],
+    tips: ["Roles staff give by hand are never taken back by requirements.", "Custom color roles are removed automatically when someone stops boosting."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

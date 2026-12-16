@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTool, inWindow, localClock, threadNameFrom, voteKickPasses } from "@spartacus/shared";
+import { cleanTool, fillTemplate, inWindow, localClock, parseWhen, templateBlanks, threadNameFrom, voteKickPasses } from "@spartacus/shared";
 import { planLayout } from "../apps/bot/src/modules/tools/channelTools";
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -65,4 +65,25 @@ test("vote kick needs a real majority", () => {
   assert.equal(voteKickPasses(3, 0, 4, 3).passed, true);
   assert.equal(voteKickPasses(3, 3, 6, 2).passed, false);
   assert.equal(voteKickPasses(1, 0, 2, 3).passed, false); // 2 others: needs 2
+});
+
+test("templates find and fill their blanks", () => {
+  assert.deepEqual(templateBlanks("Game night: {game} at {time}! {game} again"), ["game", "time"]);
+  assert.equal(fillTemplate("{game} at {time}", { game: "Apex", time: "8 PM" }), "Apex at 8 PM");
+  assert.equal(fillTemplate("{game} at {when}", { game: "Apex" }), "Apex at {when}");
+});
+
+test("send-later times are read in the server's time zone", () => {
+  const now = new Date("2026-12-16T15:00:00Z"); // Wed 10:00 AM New York
+  const tz = "America/New_York";
+  assert.equal(parseWhen("in 2h", now, tz)?.toISOString(), "2026-12-16T17:00:00.000Z");
+  assert.equal(parseWhen("9 PM", now, tz)?.toISOString(), "2026-12-17T02:00:00.000Z");
+  assert.equal(parseWhen("9am", now, tz)?.toISOString(), "2026-12-17T14:00:00.000Z"); // already past today → tomorrow
+  assert.equal(parseWhen("21:30", now, tz)?.toISOString(), "2026-12-17T02:30:00.000Z");
+  assert.equal(parseWhen("tomorrow 8am", now, tz)?.toISOString(), "2026-12-17T13:00:00.000Z");
+  assert.equal(parseWhen("Fri 6 PM", now, tz)?.toISOString(), "2026-12-18T23:00:00.000Z");
+  assert.equal(parseWhen("friday 6pm", now, tz)?.toISOString(), "2026-12-18T23:00:00.000Z");
+  assert.equal(parseWhen("2026-12-20 18:00", now, tz)?.toISOString(), "2026-12-20T23:00:00.000Z");
+  assert.equal(parseWhen("whenever", now, tz), null);
+  assert.equal(parseWhen("13 pm", now, tz), null);
 });

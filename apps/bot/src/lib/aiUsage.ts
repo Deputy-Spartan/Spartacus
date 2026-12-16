@@ -103,6 +103,16 @@ export async function recordAiChat(client: Client, r: ChatRecord) {
 }
 
 /** One AI Moderation check. Counted per day only (there are a lot). Never throws. */
+// Small AI jobs from the server tools (like the Translate button), counted with AI Chat.
+export async function recordAiTool(client: Client, guildId: string, usage: AiUsage | undefined, failed: boolean) {
+  try {
+    const cost = await addDay(guildId, "chat", { count: 1, failed: failed ? 1 : 0, usage });
+    if (cost > 0) await checkAlerts(client);
+  } catch {
+    // usage logging never blocks the feature
+  }
+}
+
 export async function recordAiModeration(client: Client, guildId: string, usage: AiUsage | undefined, flagged: boolean) {
   try {
     const cost = await addDay(guildId, "mod", { count: 1, flagged: flagged ? 1 : 0, usage });

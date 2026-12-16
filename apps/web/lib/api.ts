@@ -932,6 +932,35 @@ export interface MemberFileData {
   channels: Record<string, string>;
   roleNames: Record<string, string>;
 }
+export interface ArchivedAnnouncement {
+  id: string;
+  channelId: string;
+  channelName: string | null;
+  messageId: string;
+  authorName: string;
+  content: string;
+  embeds: { title: string | null; description: string | null; url: string | null; image: string | null }[];
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+}
+export interface BotMessageEmbed {
+  title: string;
+  description: string;
+  color: string;
+  footer: string;
+  image: string;
+  url: string;
+}
+export interface BotMessageView {
+  channelId: string;
+  channelName: string;
+  messageId: string;
+  content: string;
+  embed: BotMessageEmbed | null;
+  moreEmbeds: number;
+  copies: number;
+}
 export interface SoundboardSoundView {
   id: string;
   name: string;
@@ -3133,6 +3162,9 @@ export const api = {
 
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
+  getAnnouncementArchive: (guildId: string, q: string, before?: string) => request<ArchivedAnnouncement[]>(`/guilds/${guildId}/announce-tools/archive?q=${encodeURIComponent(q)}${before ? `&before=${encodeURIComponent(before)}` : ""}`),
+  getBotMessage: (guildId: string, link: string) => request<BotMessageView>(`/guilds/${guildId}/bot-message?link=${encodeURIComponent(link)}`),
+  saveBotMessage: (guildId: string, body: { link: string; content: string; embed: BotMessageEmbed | null; markEdited: boolean; allCopies: boolean }) => request<{ ok: true; saved: number }>(`/guilds/${guildId}/bot-message`, { method: "PUT", body: JSON.stringify(body) }),
   getSounds: (guildId: string) => request<{ sounds: SoundboardSoundView[]; slots: number }>(`/guilds/${guildId}/voice-tools/sounds`),
   addSound: (guildId: string, body: { name: string; data: string; contentType: string; volume: number; emoji: string }) => request<SoundboardSoundView>(`/guilds/${guildId}/voice-tools/sounds`, { method: "POST", body: JSON.stringify(body) }),
   editSound: (guildId: string, id: string, body: { name?: string; volume?: number; emoji?: string }) => request<SoundboardSoundView>(`/guilds/${guildId}/voice-tools/sounds/${id}`, { method: "PATCH", body: JSON.stringify(body) }),

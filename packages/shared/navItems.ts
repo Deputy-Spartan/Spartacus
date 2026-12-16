@@ -122,6 +122,7 @@ export const NAV_SECTIONS: NavSection[] = [
     description: "Announcements, daily posts, custom commands, recaps and server stats.",
     items: [
       { href: "/announcements", label: "Announcements", icon: "📢", moduleKey: "ANNOUNCEMENTS" },
+      { href: "/announcement-tools", label: "Announcement Tools", icon: "📣" },
       { href: "/quote-of-the-day", label: "Quote of the Day", icon: "💭", moduleKey: "QOTD" },
       { href: "/sticky-messages", label: "Sticky Messages", icon: "📌", moduleKey: "STICKY_MESSAGES" },
       { href: "/embed-creator", label: "Embed Creator", icon: "🧱", moduleKey: "EMBED_CREATOR" },

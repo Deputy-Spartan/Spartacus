@@ -209,6 +209,21 @@ async function route(interaction: Interaction) {
     await (interaction.customId.startsWith("vq:") ? voiceTools.handleQueueButton(interaction) : voiceTools.handleVoteKickButton(interaction));
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && /^(rd|tr):/.test(interaction.customId)) {
+    const a = await import("../modules/tools/announceTools");
+    await (interaction.customId.startsWith("rd:") ? a.handleReadButton(interaction) : a.handleTranslateButton(interaction));
+    return;
+  }
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.inGuild() && interaction.customId.startsWith("apv:")) {
+    const { handleApprovalComponent } = await import("../modules/tools/announceTools");
+    await handleApprovalComponent(interaction);
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.inGuild() && interaction.customId.startsWith("ann:")) {
+    const { handleAnnounceModal } = await import("../commands/utility/announce");
+    await handleAnnounceModal(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("carch:")) {
     const { handleArchiveButton } = await import("../modules/tools/channelTools");
     await handleArchiveButton(interaction);

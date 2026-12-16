@@ -244,6 +244,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Move Members, Manage Channels, Manage Roles and Send Messages in voice chats.",
   },
+  "/announcement-tools": {
+    prepared: "Make a template called Test with the text 'Test: {thing}' on the Announcement Tools page.",
+    tryIt: [
+      "Run /announce template name:Test, fill in the blank, and check it posts.",
+      "Run /announce broadcast with two channels and check both get it.",
+      "Copy the link of that post, paste it into Edit a Spartacus message, change the text and save.",
+    ],
+    needs: "Send Messages and Manage Messages (and Manage Messages in announcement channels to publish).",
+  },
   "/server-guard": {
     prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
     tryIt: [

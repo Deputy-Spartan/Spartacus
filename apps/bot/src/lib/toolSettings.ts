@@ -49,3 +49,7 @@ export async function saveTool<K extends ToolKey>(guildId: string, key: K, value
   forgetTool(guildId, key);
   return clean;
 }
+
+export async function deleteState(guildId: string, key: string) {
+  await prisma.toolSetting.deleteMany({ where: { guildId, key: `state:${key}` } }).catch(() => null);
+}

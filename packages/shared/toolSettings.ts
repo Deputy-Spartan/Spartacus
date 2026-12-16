@@ -93,6 +93,91 @@ export function voteKickPasses(yes: number, no: number, others: number, minVoter
   return { passed: yes >= need && yes > no, need };
 }
 
+export interface AnnounceTemplate {
+  id: string;
+  name: string;
+  channelId: string | null;
+  text: string; // with {blanks} to fill in
+  pingRoleId: string | null;
+  readButton: boolean;
+  translateButton: boolean;
+}
+
+// The {blanks} in a template, in order, each once.
+export function templateBlanks(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{([a-zA-Z][\w ]{0,30})\}/g)].map((m) => m[1].trim()))].slice(0, 5);
+}
+
+export function fillTemplate(text: string, values: Record<string, string>): string {
+  return text.replace(/\{([a-zA-Z][\w ]{0,30})\}/g, (all, k: string) => (values[k.trim()] !== undefined ? values[k.trim()] : all));
+}
+
+// ---- "When" parsing for send-later and scheduling ----
+
+// The UTC time of a wall-clock time in a time zone.
+export function zonedTime(y: number, mo: number, d: number, h: number, mi: number, timeZone: string): Date {
+  const tz = validTimeZone(timeZone) ? timeZone : "UTC";
+  let guess = Date.UTC(y, mo - 1, d, h, mi);
+  for (let i = 0; i < 3; i++) {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date(guess))
+        .map((x) => [x.type, x.value]),
+    );
+    const shown = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
+    const want = Date.UTC(y, mo - 1, d, h, mi);
+    if (shown === want) break;
+    guess += want - shown;
+  }
+  return new Date(guess);
+}
+
+const DAY_WORDS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+// "in 2h", "in 30m", "9 PM", "21:30", "tomorrow 8am", "Fri 6 PM", "2026-12-20 18:00".
+// Times always land in the future (a time already passed today means tomorrow).
+export function parseWhen(input: string, now: Date, timeZone: string): Date | null {
+  const t = input.trim().toLowerCase().replace(/\s+/g, " ");
+  const rel = t.match(/^in (\d{1,4}) ?(m|min|mins|minutes?|h|hrs?|hours?|d|days?|w|weeks?)$/);
+  if (rel) {
+    const n = Number(rel[1]);
+    const unit = rel[2][0];
+    const ms = unit === "m" ? 60_000 : unit === "h" ? 3600_000 : unit === "d" ? 86_400_000 : 7 * 86_400_000;
+    return n > 0 ? new Date(now.getTime() + n * ms) : null;
+  }
+  const clockRe = /(\d{1,2})(?::(\d{2}))? ?(am|pm)?$/;
+  const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})[ t](\d{1,2}):(\d{2})$/);
+  if (iso) return zonedTime(Number(iso[1]), Number(iso[2]), Number(iso[3]), Number(iso[4]), Number(iso[5]), timeZone);
+  const m = t.match(new RegExp(`^(?:(today|tomorrow|${DAY_WORDS.join("|")})[a-z]* )?(?:at )?${clockRe.source}`));
+  if (!m) return null;
+  let hour = Number(m[2]);
+  const minute = Number(m[3] ?? 0);
+  const ampm = m[4];
+  if (minute > 59 || hour > 23 || (ampm && (hour < 1 || hour > 12))) return null;
+  if (ampm === "pm" && hour < 12) hour += 12;
+  if (ampm === "am" && hour === 12) hour = 0;
+  const local = new Intl.DateTimeFormat("en-US", { timeZone: validTimeZone(timeZone) ? timeZone : "UTC", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" }).formatToParts(now);
+  const p = Object.fromEntries(local.map((x) => [x.type, x.value]));
+  const today = DAY_WORDS.indexOf(p.weekday.toLowerCase());
+  let addDays = 0;
+  const word = m[1];
+  if (word === "tomorrow") addDays = 1;
+  else if (word && word !== "today") addDays = (DAY_WORDS.indexOf(word.slice(0, 3)) - today + 7) % 7;
+  const base = new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + addDays));
+  let when = zonedTime(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), hour, minute, timeZone);
+  if (when.getTime() <= now.getTime()) {
+    if (word && word !== "today") {
+      const next = new Date(base.getTime() + 7 * 86_400_000);
+      when = zonedTime(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), hour, minute, timeZone);
+    } else if (word === "today") return null;
+    else {
+      const next = new Date(base.getTime() + 86_400_000);
+      when = zonedTime(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), hour, minute, timeZone);
+    }
+  }
+  return when;
+}
+
 const ARCHIVE_MINUTES = [60, 1440, 4320, 10080] as const;
 
 export const TOOL_SETTINGS = {
@@ -191,6 +276,59 @@ export const TOOL_SETTINGS = {
       }),
     }),
   },
+  // ---- Announcements ----
+  autoPublish: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      channelIds: ids(v.channelIds, 50), // empty = every announcement channel
+      includeBots: bool(v.includeBots, true),
+    }),
+  },
+  announceTemplates: {
+    clean: (v: Record<string, unknown>) => ({
+      templates: list<AnnounceTemplate>(v.templates, 25, (t) => {
+        const name = str(t.name, 60).trim();
+        const text = str(t.text, 2000).trim();
+        if (!name || !text) return null;
+        return {
+          id: str(t.id, 20).replace(/[^\w-]/g, "") || name.toLowerCase().replace(/[^\w]+/g, "-").slice(0, 20),
+          name,
+          channelId: id(t.channelId),
+          text,
+          pingRoleId: id(t.pingRoleId),
+          readButton: bool(t.readButton),
+          translateButton: bool(t.translateButton),
+        };
+      }),
+    }),
+  },
+  pingGuard: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      cooldownMinutes: int(v.cooldownMinutes, 5, 1440, 120),
+      bigRole: int(v.bigRole, 10, 100000, 100),
+      exemptRoleIds: ids(v.exemptRoleIds, 20),
+    }),
+  },
+  announceApproval: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      reviewChannelId: id(v.reviewChannelId),
+      approverRoleIds: ids(v.approverRoleIds, 20),
+    }),
+  },
+  announceArchive: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      channelIds: ids(v.channelIds, 50), // empty = every announcement channel
+    }),
+  },
+  translate: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+    }),
+  },
+
   voteKick: {
     clean: (v: Record<string, unknown>) => ({
       enabled: bool(v.enabled),

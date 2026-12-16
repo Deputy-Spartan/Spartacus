@@ -79,6 +79,122 @@ router.post("/guilds/:guildId/channel-tools/layout/save", requireAuth, requireGu
   res.json({ ok: true, count, at: new Date().toISOString() });
 });
 
+// ---- Announcement Tools page ----
+
+router.get("/guilds/:guildId/announce-tools/archive", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const guildId = req.params.guildId;
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  const before = typeof req.query.before === "string" && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before) : undefined;
+  const rows = await prisma.announcementArchive.findMany({
+    where: {
+      guildId,
+      ...(before ? { createdAt: { lt: before } } : {}),
+      ...(q ? { OR: [{ content: { contains: q, mode: "insensitive" as const } }, { authorName: { contains: q, mode: "insensitive" as const } }] } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+  const guild = getBotClient()?.guilds.cache.get(guildId);
+  res.json(
+    rows.map((r) => ({
+      id: r.id,
+      channelId: r.channelId,
+      channelName: guild?.channels.cache.get(r.channelId)?.name ?? null,
+      messageId: r.messageId,
+      authorName: r.authorName,
+      content: r.content,
+      embeds: r.embeds,
+      createdAt: r.createdAt.toISOString(),
+      editedAt: r.editedAt?.toISOString() ?? null,
+      deletedAt: r.deletedAt?.toISOString() ?? null,
+    })),
+  );
+});
+
+// ---- Edit any message Spartacus posted ----
+
+const LINK = /channels\/(\d{15,21})\/(\d{15,21})\/(\d{15,21})/;
+
+async function botMessage(guildId: string, link: string) {
+  const m = link.match(LINK);
+  if (!m || m[1] !== guildId) return { error: "Paste a message link from this server (right-click the message → Copy Message Link)." };
+  const guild = getBotClient()?.guilds.cache.get(guildId);
+  if (!guild) return { error: restarting.error };
+  const ch = guild.channels.cache.get(m[2]) ?? (await guild.channels.fetch(m[2]).catch(() => null));
+  if (!ch || !("messages" in ch)) return { error: "Spartacus can't see that channel." };
+  const msg = await ch.messages.fetch(m[3]).catch(() => null);
+  if (!msg) return { error: "That message is gone, or Spartacus can't read it." };
+  if (msg.author.id !== guild.client.user.id) return { error: "Only messages Spartacus posted can be edited here. Discord doesn't let bots edit other people's messages." };
+  return { msg, guild, channelName: ch.name };
+}
+
+router.get("/guilds/:guildId/bot-message", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const r = await botMessage(req.params.guildId, String(req.query.link ?? ""));
+  if ("error" in r) return res.status(400).json({ error: r.error });
+  const bot = await import("@spartacus/bot");
+  const copies = await bot.broadcastCopies(r.guild.id, r.msg.id);
+  const e = r.msg.embeds[0];
+  res.json({
+    channelId: r.msg.channelId,
+    channelName: r.channelName,
+    messageId: r.msg.id,
+    content: r.msg.content,
+    embed: e
+      ? { title: e.title ?? "", description: e.description ?? "", color: e.hexColor ?? "#f97316", footer: e.footer?.text ?? "", image: e.image?.url ?? "", url: e.url ?? "" }
+      : null,
+    moreEmbeds: Math.max(0, r.msg.embeds.length - 1),
+    copies: copies.filter((c) => c.messageId !== r.msg.id).length,
+  });
+});
+
+router.put("/guilds/:guildId/bot-message", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const b = (req.body ?? {}) as { link?: unknown; content?: unknown; embed?: { title?: unknown; description?: unknown; color?: unknown; footer?: unknown; image?: unknown; url?: unknown } | null; markEdited?: unknown; allCopies?: unknown };
+  const r = await botMessage(req.params.guildId, String(b.link ?? ""));
+  if ("error" in r) return res.status(400).json({ error: r.error });
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  let content = s(b.content, 2000).replace(/\n-# ✏️ edited .*$/u, "");
+  if (b.markEdited === true) content = `${content}\n-# ✏️ edited ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`.slice(0, 2000);
+  const { EmbedBuilder } = await import("discord.js");
+  const embeds = [...r.msg.embeds.map((x) => EmbedBuilder.from(x))];
+  if (b.embed && typeof b.embed === "object") {
+    const e = new EmbedBuilder();
+    const title = s(b.embed.title, 256).trim();
+    const desc = s(b.embed.description, 4000).trim();
+    if (title) e.setTitle(title);
+    if (desc) e.setDescription(desc);
+    const color = s(b.embed.color, 7);
+    if (/^#[0-9a-f]{6}$/i.test(color)) e.setColor(parseInt(color.slice(1), 16));
+    const footer = s(b.embed.footer, 2048).trim();
+    if (footer) e.setFooter({ text: footer });
+    const image = s(b.embed.image, 500).trim();
+    if (/^https:\/\//.test(image)) e.setImage(image);
+    const url = s(b.embed.url, 500).trim();
+    if (/^https?:\/\//.test(url) && title) e.setURL(url);
+    // Keep the old fields, author and thumbnail.
+    const old = r.msg.embeds[0];
+    if (old?.fields.length) e.setFields(old.fields);
+    if (old?.author) e.setAuthor({ name: old.author.name, iconURL: old.author.iconURL ?? undefined, url: old.author.url ?? undefined });
+    if (old?.thumbnail) e.setThumbnail(old.thumbnail.url);
+    if (title || desc || image) embeds[0] = e;
+    else embeds.shift();
+  }
+  if (!content.trim() && !embeds.length && !r.msg.attachments.size) return res.status(400).json({ error: "A message needs some text or an embed." });
+  const targets = [r.msg];
+  if (b.allCopies === true) {
+    const bot = await import("@spartacus/bot");
+    for (const c of await bot.broadcastCopies(r.guild.id, r.msg.id)) {
+      if (c.messageId === r.msg.id) continue;
+      const ch = r.guild.channels.cache.get(c.channelId);
+      const m = ch && "messages" in ch ? await ch.messages.fetch(c.messageId).catch(() => null) : null;
+      if (m) targets.push(m);
+    }
+  }
+  let saved = 0;
+  for (const m of targets) if (await m.edit({ content: content.trim() ? content : null, embeds, allowedMentions: { parse: [] } }).then(() => true).catch(() => false)) saved++;
+  if (!saved) return res.status(400).json({ error: "Discord didn't accept that edit." });
+  res.json({ ok: true, saved });
+});
+
 // ---- Voice Tools page: the soundboard ----
 
 const soundView = (s: { soundId: string; name: string; volume: number; emoji: { id: string | null; name: string | null } | null; url: string; user: { username: string } | null; available: boolean }) => ({

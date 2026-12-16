@@ -716,6 +716,23 @@ model ToolSetting {
   @@unique([guildId, key])
   @@index([key])
 }
+// Every post in announcement channels, kept even if the message is deleted
+// (Announcement Tools → Announcement archive).
+model AnnouncementArchive {
+  id         String    @id @default(cuid())
+  guildId    String
+  channelId  String
+  messageId  String    @unique
+  authorId   String
+  authorName String
+  content    String
+  embeds     Json      @default("[]")
+  createdAt  DateTime  @default(now())
+  editedAt   DateTime?
+  deletedAt  DateTime?
+
+  @@index([guildId, createdAt])
+}
 model LogEntry {
   id         String   @id @default(cuid())
   guildId    String

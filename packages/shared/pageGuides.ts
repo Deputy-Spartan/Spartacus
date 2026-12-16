@@ -872,6 +872,19 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["Vote kick never works on staff.", "AFK auto-move only counts people who are both muted and deafened."],
   },
+  "/announcement-tools": {
+    title: "Announcement Tools",
+    purpose: "Helps staff post announcements: templates with blanks, approval before posting, posting to many channels, auto-publish, ping guard, Translate and 'I read this' buttons, an archive, and editing anything Spartacus posted.",
+    before: ["For approval: a staff-only review channel.", "For translation: AI must be set up for the bot."],
+    steps: [
+      "Switch on the tools you want.",
+      "Make templates with blanks in curly brackets, like {game}.",
+      "Staff use /announce template, draft, broadcast or schedule.",
+      "To fix a post later, paste its link into Edit a Spartacus message.",
+    ],
+    members: ["Tap 'I read this' under important posts.", "Tap Translate to read a post in your own language (only you see it)."],
+    tips: ["Ping guard never stops admins or the owner.", "The archive saves posts from the moment it's switched on."],
+  },
   "/server-guard": {
     title: "Server Guard",
     purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",

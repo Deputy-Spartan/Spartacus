@@ -58,6 +58,7 @@ import intel from "./community/intel";
 import apply from "./community/apply";
 import channels from "./utility/channels";
 import voice from "./utility/voice";
+import announce from "./utility/announce";
 
 export const commands = new Collection<string, CommandModule>();
 
@@ -120,6 +121,7 @@ for (const command of [
   apply,
   channels,
   voice,
+  announce,
 ]) {
   commands.set(command.data.name, command);
 }

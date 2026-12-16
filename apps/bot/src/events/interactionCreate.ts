@@ -188,6 +188,11 @@ async function route(interaction: Interaction) {
     await handleRestoreButton(interaction);
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("galt:")) {
+    const { handleAltButton } = await import("../modules/guard/altAlerts");
+    await handleAltButton(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId === "lockdown:end") {
     const { handleLockdownButton } = await import("../modules/security/lockdown");
     await handleLockdownButton(interaction);

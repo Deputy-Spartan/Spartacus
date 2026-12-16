@@ -44,6 +44,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/warn-escalation", label: "Warn Escalation", icon: "📈", moduleKey: "WARN_ESCALATION" },
       { href: "/appeals", label: "Appeals", icon: "🙏", moduleKey: "BAN_APPEALS" },
       { href: "/staff-tools", label: "Staff Tools", icon: "🗂️", moduleKey: "STAFF_TOOLS" },
+      { href: "/server-guard", label: "Server Guard", icon: "🧰", moduleKey: "MODERATION" },
       { href: "/mod-digest", label: "Weekly Staff Report", icon: "📋", moduleKey: "MOD_DIGEST" },
       { href: "/slow-mode", label: "Slow Mode", icon: "🐢", moduleKey: "SLOW_MODE" },
       { href: "/channel-locks", label: "Channel Locks", icon: "🔒", moduleKey: "CHANNEL_LOCKS" },

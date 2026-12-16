@@ -225,6 +225,16 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/server-guard": {
+    prepared: "Pick this channel as the staff alert channel on the Server Guard page.",
+    tryIt: [
+      "Turn on the scam link blocker, then have a test account post https://dlscord-gift.com: it should be deleted and show up here.",
+      "Turn on name cleanup and set a test account's nickname to !!!Test: it should become Test.",
+      "Run /ban on a test account with time:5m and invite_back:true, and check it's lifted within a few minutes.",
+      "Open Staff activity and Inactive member cleanup on the dashboard and check the lists.",
+    ],
+    needs: "Ban Members, Kick Members, Timeout Members, Manage Messages and Manage Nicknames, with Spartacus's role above members.",
+  },
   "/timers": {
     prepared: "Nothing is posted ahead of time. Timers you post from the dashboard show up here.",
     tryIt: [

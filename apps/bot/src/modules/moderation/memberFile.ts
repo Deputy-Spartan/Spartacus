@@ -93,18 +93,24 @@ async function bans(guild: Guild) {
 
 const days = (ms: number) => Math.floor(ms / 86_400_000);
 
-export async function altFlags(guild: Guild, user: User, joinedAt: Date | null): Promise<string[]> {
-  const flags: string[] = [];
+export interface AltCheck {
+  text: string;
+  strong: boolean; // ties them to a banned member, not just a new account
+  bannedId?: string;
+}
+
+export async function altChecks(guild: Guild, user: User, joinedAt: Date | null): Promise<AltCheck[]> {
+  const flags: AltCheck[] = [];
   const age = days(Date.now() - user.createdTimestamp);
-  if (age < 7) flags.push(`Brand-new account: made ${age === 0 ? "today" : `${age} day${age === 1 ? "" : "s"} ago`}.`);
-  else if (age < 30 && !user.avatar) flags.push(`New account (${age} days old) with no profile picture.`);
+  if (age < 7) flags.push({ text: `Brand-new account: made ${age === 0 ? "today" : `${age} day${age === 1 ? "" : "s"} ago`}.`, strong: false });
+  else if (age < 30 && !user.avatar) flags.push({ text: `New account (${age} days old) with no profile picture.`, strong: false });
 
   const banned = (await bans(guild)).filter((b) => b.id !== user.id);
   const sameAvatar = user.avatar ? banned.find((b) => b.avatar === user.avatar) : undefined;
-  if (sameAvatar) flags.push(`Same profile picture as banned member **${sameAvatar.username}** (<@${sameAvatar.id}>).`);
+  if (sameAvatar) flags.push({ text: `Same profile picture as banned member **${sameAvatar.username}** (<@${sameAvatar.id}>).`, strong: true, bannedId: sameAvatar.id });
   const mine = [user.username, user.globalName ?? ""].filter(Boolean);
   const lookAlike = banned.find((b) => b.id !== sameAvatar?.id && mine.some((n) => [b.username, b.globalName ?? ""].filter(Boolean).some((m) => namesLookAlike(n, m))));
-  if (lookAlike) flags.push(`Name looks like banned member **${lookAlike.username}** (<@${lookAlike.id}>).`);
+  if (lookAlike) flags.push({ text: `Name looks like banned member **${lookAlike.username}** (<@${lookAlike.id}>).`, strong: true, bannedId: lookAlike.id });
 
   if (joinedAt) {
     const recentBan = await prisma.moderationCase.findFirst({
@@ -113,12 +119,20 @@ export async function altFlags(guild: Guild, user: User, joinedAt: Date | null):
     });
     if (recentBan && age < 90) {
       const mins = Math.max(1, Math.round((joinedAt.getTime() - recentBan.createdAt.getTime()) / 60_000));
-      flags.push(`Joined ${mins} min after <@${recentBan.userId}> was banned, on a ${age}-day-old account.`);
+      flags.push({ text: `Joined ${mins} min after <@${recentBan.userId}> was banned, on a ${age}-day-old account.`, strong: true, bannedId: recentBan.userId });
     }
   }
   return flags;
 }
 
+export async function altFlags(guild: Guild, user: User, joinedAt: Date | null): Promise<string[]> {
+  return (await altChecks(guild, user, joinedAt)).map((f) => f.text);
+}
+
+// A ban just happened: forget the cached ban list so the next check sees it.
+export function forgetBans(guildId: string) {
+  banCache.delete(guildId);
+}
 // ---- The full file for the dashboard ----
 
 export async function memberFile(guild: Guild, userId: string) {

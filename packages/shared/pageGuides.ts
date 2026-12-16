@@ -839,6 +839,23 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["/lookup and /note are for members with Timeout Members permission by default. Change it in Server Settings → Integrations.", "The inbox updates itself every 2 minutes, or tap 🔄 Refresh."],
   },
+  "/server-guard": {
+    title: "Server Guard",
+    purpose: "Catches ban dodgers and scam links, keeps member names clean, shares bans between your servers, lifts timed bans by itself, shows what staff are doing, and clears out inactive members.",
+    before: ["A staff-only channel for alerts, like #staff-alerts.", "For name cleanup: Spartacus needs Manage Nicknames, with its role above members."],
+    steps: [
+      "Pick the staff alert channel.",
+      "Switch on what you want: alt alerts, the scam link blocker, name cleanup.",
+      "For shared bans, switch on the other servers. Do the same in those servers for bans to go both ways.",
+      "Staff use /ban with time (like 7d) for a ban that lifts itself.",
+    ],
+    members: [
+      "Scam links are deleted and the poster is timed out. A short note tells the channel why.",
+      "Names starting with ! or symbols lose them; fancy letters become normal ones.",
+      "Inactive members can get a DM first, with 3 days to come back before they're removed.",
+    ],
+    tips: ["Staff with Manage Messages are never blocked by the scam link blocker.", "Inactive cleanup always skips staff, boosters and bots, plus any roles you add to the keep list."],
+  },
   "/timers": {
     title: "Timers",
     purpose: "Post a countdown in a channel, like 'Movie night starts in 30 minutes'. It counts down by itself, and can post a message when time is up.",

@@ -932,6 +932,48 @@ export interface MemberFileData {
   channels: Record<string, string>;
   roleNames: Record<string, string>;
 }
+export interface ServerGuardSettings {
+  staffChannelId: string | null;
+  altAlerts: boolean;
+  scamBlock: boolean;
+  scamTimeoutMinutes: number;
+  nameCleanup: boolean;
+  nameFixSymbols: boolean;
+  nameFixFancy: boolean;
+  nameBlockedWords: string[];
+  sharedBanGuildIds: string[];
+  shareUnbans: boolean;
+  staffBoardChannelId: string | null;
+  inactiveExemptRoleIds: string[];
+}
+
+export interface ServerGuardView {
+  settings: ServerGuardSettings;
+  linkable: { id: string; name: string; icon: string | null; members: number | null }[];
+  botMissing: boolean;
+  tempBans: { id: string; userId: string; name: string; by: string; reason: string | null; until: string; dmInvite: boolean }[];
+}
+
+export interface InactiveView {
+  members: { id: string; name: string; avatar: string; lastSeen: string | null; joinedAt: string | null }[];
+  skipped: number;
+  unknown: number;
+  trackingSince: string | null;
+  total: number;
+}
+
+export interface StaffBoardRow {
+  userId: string;
+  name: string;
+  tickets: number;
+  warns: number;
+  cases: number;
+  reports: number;
+  apps: number;
+  lastAction: string | null;
+  lastSeen: string | null;
+  quiet: boolean;
+}
 export interface DiscordMemberOption {
   id: string;
   username: string;
@@ -3074,6 +3116,15 @@ export const api = {
     return request<LogHistoryPage>(`/guilds/${guildId}/logging/history?${p.toString()}`);
   },
 
+  getServerGuard: (guildId: string) => request<ServerGuardView>(`/guilds/${guildId}/server-guard`),
+  saveServerGuard: (guildId: string, s: ServerGuardSettings) => request<ServerGuardView>(`/guilds/${guildId}/server-guard`, { method: "PUT", body: JSON.stringify(s) }),
+  runNameCleanup: (guildId: string) => request<{ fixed: number; staff: number; checked: number }>(`/guilds/${guildId}/server-guard/names/run`, { method: "POST", body: "{}" }),
+  liftTempBan: (guildId: string, id: string) => request<ServerGuardView>(`/guilds/${guildId}/server-guard/temp-bans/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getInactive: (guildId: string, days: number) => request<InactiveView>(`/guilds/${guildId}/server-guard/inactive?days=${days}`),
+  startInactiveCleanup: (guildId: string, body: { userIds: string[]; days: number; dmFirst: boolean }) =>
+    request<{ message: string }>(`/guilds/${guildId}/server-guard/inactive`, { method: "POST", body: JSON.stringify(body) }),
+  getStaffBoard: (guildId: string, days: number) => request<StaffBoardRow[]>(`/guilds/${guildId}/server-guard/staff?days=${days}`),
+  postStaffBoard: (guildId: string) => request<{ ok: boolean }>(`/guilds/${guildId}/server-guard/staff/post`, { method: "POST", body: "{}" }),
   getLockdown: (guildId: string) => request<LockdownView>(`/guilds/${guildId}/lockdown`),
   startLockdown: (guildId: string, body: { reason: string; channelIds: string[]; pauseInvites: boolean; noticeChannelId: string | null }) =>
     request<{ ok: boolean; message: string; view: LockdownView }>(`/guilds/${guildId}/lockdown`, { method: "POST", body: JSON.stringify(body) }),

@@ -643,6 +643,67 @@ model DeletedThing {
   @@index([guildId, thingId])
 }
 
+// Server Guard page: alt alerts, scam links, name cleanup, shared bans,
+// staff board post and inactive cleanup (apps/bot/src/modules/guard/).
+model ServerGuardConfig {
+  id                    String    @id @default(cuid())
+  guildId               String    @unique
+  staffChannelId        String? // where alerts go
+  altAlerts             Boolean   @default(false)
+  scamBlock             Boolean   @default(false)
+  scamTimeoutMinutes    Int       @default(60)
+  nameCleanup           Boolean   @default(false)
+  nameFixSymbols        Boolean   @default(true)
+  nameFixFancy          Boolean   @default(true)
+  nameBlockedWords      String[]  @default([])
+  sharedBanGuildIds     String[]  @default([]) // bans here also go to these servers
+  shareUnbans           Boolean   @default(false)
+  staffBoardChannelId   String? // weekly staff activity post
+  staffBoardLastPost    DateTime?
+  inactiveExemptRoleIds String[]  @default([])
+}
+
+// /ban time:7d: lifted by itself when it's up.
+model TempBan {
+  id          String   @id @default(cuid())
+  guildId     String
+  userId      String
+  moderatorId String
+  reason      String?
+  until       DateTime
+  dmInvite    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([guildId, userId])
+  @@index([until])
+}
+
+// When each member last chatted or joined voice, for inactive cleanup.
+model MemberActivity {
+  id         String   @id @default(cuid())
+  guildId    String
+  userId     String
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@unique([guildId, userId])
+  @@index([guildId, lastSeenAt])
+}
+
+// Inactive cleanup with "DM them first": removed at removeAt unless they came back.
+model InactiveSweep {
+  id        String   @id @default(cuid())
+  guildId   String
+  userIds   String[]
+  days      Int
+  startedBy String
+  startedAt DateTime @default(now())
+  removeAt  DateTime
+  done      Boolean  @default(false)
+
+  @@index([done, removeAt])
+}
+
 model LogEntry {
   id         String   @id @default(cuid())
   guildId    String

@@ -59,6 +59,12 @@ import { startDailyPostsJob } from "./jobs/dailyPosts";
 import * as logger from "./modules/logging/logger";
 import * as auditLogs from "./modules/logging/auditLogs";
 import * as restore from "./modules/security/restore";
+import * as guardAlt from "./modules/guard/altAlerts";
+import * as guardNames from "./modules/guard/nameCleanup";
+import * as guardScam from "./modules/guard/scamLinks";
+import * as guardActivity from "./modules/guard/activity";
+import * as guardBans from "./modules/guard/bans";
+const guard = { alt: guardAlt, names: guardNames, scam: guardScam, activity: guardActivity, bans: guardBans };
 import * as antiRaid from "./modules/security/antiRaid";
 import * as antiNuke from "./modules/security/antiNuke";
 import * as permWatch from "./modules/security/permWatch";
@@ -239,6 +245,9 @@ export { forgetLoggingConfig } from "./modules/logging/logSink";
 export { startLockdown, endLockdown, lockdownState } from "./modules/security/lockdown";
 export { restoreThing } from "./modules/security/restore";
 export { memberFile, memberAction } from "./modules/moderation/memberFile";
+export { forgetGuardConfig } from "./modules/guard/config";
+export { runNameCleanup } from "./modules/guard/nameCleanup";
+export { inactiveList, startInactiveCleanup, staffBoard, staffBoardEmbed } from "./modules/guard/activity";
 export { refreshCommandList, buildCommandList, commandListPosts, commandListSections, COMMAND_SECTIONS, sectionOfCommand } from "./modules/utility/commandList";
 export { startBoardSeason, syncBoard } from "./modules/matches/leaderboard";
 export { postSocials, removeSocialsPost, buildSocialsPost } from "./modules/stream/socialsPost";
@@ -351,6 +360,10 @@ export function startBot() {
     startEconomyJobs(c);
     import("./modules/community/alertSnooze").then((m) => m.startSnoozeJob(c)).catch(() => null);
     import("./modules/moderation/staffTools").then((m) => m.startStaffInboxJob(c)).catch(() => null);
+    // Server Guard: temp bans, inactive cleanup, weekly staff board, scam list.
+    import("./modules/guard/bans").then((m) => m.startTempBanJob(c)).catch(() => null);
+    import("./modules/guard/activity").then((m) => { m.startInactiveJob(c); m.startStaffBoardJob(c); }).catch(() => null);
+    import("./modules/guard/scamLinks").then((m) => m.startScamListRefresh()).catch(() => null);
     import("./modules/community/gameIntel").then((m) => m.startGameIntelJobs(c)).catch(() => null);
 
     const { primeAllGuildInvites, loadLinkOwners, startInviteRewardJob } = await import("./modules/community/inviteTracking");
@@ -412,6 +425,16 @@ export function startBot() {
   client.on(Events.GuildMemberUpdate, logger.onMemberUpdate);
   client.on(Events.VoiceStateUpdate, logger.onVoiceStateUpdate);
   client.on(Events.UserUpdate, logger.onUserUpdate);
+  // Server Guard
+  client.on(Events.GuildMemberAdd, (m) => void guard.alt.onMemberJoinAlt(m).catch(() => null));
+  client.on(Events.GuildMemberAdd, (m) => void guard.names.onMemberNameJoin(m).catch(() => null));
+  client.on(Events.GuildMemberUpdate, (o, m) => void guard.names.onMemberNameUpdate(o, m).catch(() => null));
+  client.on(Events.UserUpdate, (o, u) => void guard.names.onUserNameUpdate(o, u).catch(() => null));
+  client.on(Events.MessageCreate, (msg) => void guard.scam.onMessageScam(msg).catch(() => null));
+  client.on(Events.MessageCreate, guard.activity.onMessageActivity);
+  client.on(Events.VoiceStateUpdate, guard.activity.onVoiceActivity);
+  client.on(Events.GuildBanAdd, (b) => void guard.bans.onBanAdd(b).catch(() => null));
+  client.on(Events.GuildBanRemove, (b) => void guard.bans.onBanRemove(b).catch(() => null));
   client.on(Events.ChannelUpdate, logger.onChannelUpdate);
   client.on(Events.MessageBulkDelete, logger.onMessageBulkDelete);
   client.on(Events.MessageCreate, (m) => void logger.onMessageCreate(m).catch(() => null));

@@ -121,6 +121,6 @@ test("a server set up under the 11 groups is moved into the 5, with nothing lost
   assert.equal(plan.channelsToCreate.length, 0, "every channel already exists, so none should be made");
   assert.deepEqual(plan.staleChannelLabels, [], "no channel should be deleted");
   assert.deepEqual(plan.duplicateChannelLabels, [], "no channel should be deleted as a duplicate");
-  assert.deepEqual([...plan.categoriesToCreate].sort(), ["Community", "Fun & Rewards", "Posts & Stats", "Safety"]);
+  assert.deepEqual([...plan.categoriesToCreate].sort(), ["Community", "Fun & Rewards", "Posts & Stats", "Safety", "Server Tools"]);
   assert.equal(plan.duplicateCategoryLabels.length, 10, "the 10 retired groups are removed once emptied");
 });

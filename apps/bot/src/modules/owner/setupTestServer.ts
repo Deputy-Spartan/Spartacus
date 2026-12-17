@@ -7,7 +7,7 @@ import {
   Guild,
   Message,
 } from "discord.js";
-import { EXTRAS_CATEGORY, MODULE_LABELS, NAV_SECTIONS, RETIRED_NAV_SECTIONS, slugifyModuleLabel, UNLISTED_MODULES, VOICE_MODULE_KEYS } from "@spartacus/shared";
+import { EXTRAS_CATEGORY, MODULE_LABELS, NAV_SECTIONS, RETIRED_NAV_SECTIONS, SERVER_TOOL_TABS, SERVER_TOOLS_SECTION, slugifyModuleLabel, UNLISTED_MODULES, VOICE_MODULE_KEYS } from "@spartacus/shared";
 import { isOwner } from "../../lib/owner";
 
 // Scaffolds one category per dashboard sidebar section and one channel per
@@ -72,6 +72,11 @@ export function buildLayout(): CategorySpec[] {
       ...(EXTRA_PAGE_CHANNELS[item.href] ?? []).map((name): ChannelSpec => ({ name, type: "text" })),
     ]),
   }));
+  // The Server Tools page's tabs were pages of their own: each keeps its channel.
+  layout.push({
+    name: SERVER_TOOLS_SECTION,
+    channels: SERVER_TOOL_TABS.filter((t) => t.page).map((t): ChannelSpec => ({ name: slugifyModuleLabel(t.label), type: "text" })),
+  });
   layout.push(EXTRAS);
   layout.push(EXTRA_VOICE_CATEGORY);
   return layout;

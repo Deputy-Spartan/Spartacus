@@ -20,6 +20,8 @@ import {
   MODULE_LABELS,
   NAV_SECTIONS,
   PAGE_GUIDES,
+  SERVER_TOOL_TABS,
+  SERVER_TOOLS_SECTION,
   STARTER_SHOP,
   TEST_AUTOMOD_WORD,
   TEST_GUIDES,
@@ -899,6 +901,21 @@ function buildTargets(): Target[] {
       };
     })
   );
+  const toolTabs = SERVER_TOOL_TABS.filter((t) => t.page).map((t): Target => {
+    const guide = PAGE_GUIDES[t.href];
+    return {
+      key: t.href,
+      title: guide?.title ?? t.label,
+      icon: t.icon,
+      purpose: guide?.purpose ?? "",
+      where: `Dashboard → Server Tools → ${t.tab} tab`,
+      guide: TEST_GUIDES[t.href],
+      categoryName: SERVER_TOOLS_SECTION,
+      channelName: slugifyModuleLabel(t.label),
+      seeder: SEEDERS[t.href],
+    };
+  });
+  pages.push(...toolTabs);
   const extras = UNLISTED_MODULES.map(({ key, description }): Target => {
     const guide = EXTRA_GUIDES[key];
     return {

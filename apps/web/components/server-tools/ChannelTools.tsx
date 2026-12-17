@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type ChannelToolsView } from "../../../../lib/api";
-import { combinedStatus, useTool } from "../../../../lib/useTool";
-import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
-import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
-import { SaveStatus } from "../../../../components/ui/SaveStatus";
-import { NumberInput, SettingRow, SettingsSection } from "../../../../components/ui/Settings";
-import { btnBlue, btnGhost, card, CommandList, DaysPicker, input, Msg, RemoveButton, TimeInput, ToolHeader, useChannelNames, ZoneSelect } from "../../../../components/tools/ToolBits";
+import { api, type ChannelToolsView } from "../../lib/api";
+import { combinedStatus, useTool } from "../../lib/useTool";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SaveStatus } from "../ui/SaveStatus";
+import { NumberInput, SettingRow, SettingsSection } from "../ui/Settings";
+import { btnBlue, btnGhost, card, CommandList, DaysPicker, input, Msg, RemoveButton, TimeInput, ToolHeader, useChannelNames, ZoneSelect } from "../tools/ToolBits";
 
 const ago = (iso: string) => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);

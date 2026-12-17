@@ -12,6 +12,14 @@ const router = Router();
 const restarting = { error: "The bot is restarting. Try again in a minute." };
 const ID = /^\d{15,21}$/;
 
+// Which tools are switched on, for the counts on the Server Tools tabs.
+router.get("/guilds/:guildId/tools-status", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  const rows = await prisma.toolSetting.findMany({ where: { guildId: req.params.guildId, key: { not: { startsWith: "state:" } } }, select: { key: true, value: true } });
+  const on: Record<string, boolean> = {};
+  for (const r of rows) if (isToolKey(r.key)) on[r.key] = (cleanTool(r.key, r.value) as { enabled?: unknown }).enabled === true;
+  res.json(on);
+});
+
 router.get("/guilds/:guildId/tools/:key", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
   const { guildId, key } = req.params;
   if (!isToolKey(key)) return res.status(404).json({ error: "Unknown tool." });

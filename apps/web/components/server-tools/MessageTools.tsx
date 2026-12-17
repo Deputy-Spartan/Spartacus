@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { combinedStatus, useTool } from "../../../../lib/useTool";
-import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
-import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
-import { SaveStatus } from "../../../../components/ui/SaveStatus";
-import { SettingRow, SettingsSection } from "../../../../components/ui/Settings";
-import { BotMessageEditor } from "../../../../components/tools/BotMessageEditor";
-import { btnGhost, card, CommandList, input, RemoveButton, ToolHeader } from "../../../../components/tools/ToolBits";
+import { combinedStatus, useTool } from "../../lib/useTool";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SaveStatus } from "../ui/SaveStatus";
+import { SettingRow, SettingsSection } from "../ui/Settings";
+import { BotMessageEditor } from "../tools/BotMessageEditor";
+import { btnGhost, card, CommandList, input, RemoveButton, ToolHeader } from "../tools/ToolBits";
 
 export default function MessageToolsPage({ params }: { params: { guildId: string } }) {
   const guildId = params.guildId;

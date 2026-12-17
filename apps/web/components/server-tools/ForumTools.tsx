@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { ForumRule } from "@spartacus/shared";
-import { api, type ForumTagView, type ForumView } from "../../../../lib/api";
-import { combinedStatus, useTool } from "../../../../lib/useTool";
-import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
-import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
-import { SaveStatus } from "../../../../components/ui/SaveStatus";
-import { SettingRow, SettingsSection } from "../../../../components/ui/Settings";
-import { btnBlue, btnGhost, card, CommandList, input, Msg, RemoveButton, TimeInput, ToolHeader } from "../../../../components/tools/ToolBits";
+import { api, type ForumTagView, type ForumView } from "../../lib/api";
+import { combinedStatus, useTool } from "../../lib/useTool";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SaveStatus } from "../ui/SaveStatus";
+import { SettingRow, SettingsSection } from "../ui/Settings";
+import { btnBlue, btnGhost, card, CommandList, input, Msg, RemoveButton, TimeInput, ToolHeader } from "../tools/ToolBits";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 

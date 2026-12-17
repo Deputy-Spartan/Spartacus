@@ -25,6 +25,18 @@ const nextConfig = {
       tab("economy/earning", "coins"),
       tab("economy/leaderboard", "stats"),
       tab("economy/analytics", "stats"),
+      // The tool pages are tabs of Server Tools now.
+      ...[
+        ["channel-tools", "channels"],
+        ["voice-tools", "voice"],
+        ["announcement-tools", "announce"],
+        ["forum-tools", "forums"],
+        ["role-tools", "roles"],
+        ["message-tools", "messages"],
+        ["poll-tools", "polls"],
+        ["command-rules", "commands"],
+        ["upkeep", "upkeep"],
+      ].map(([from, t]) => ({ source: `/dashboard/:guildId/${from}`, destination: `/dashboard/:guildId/server-tools?tab=${t}`, permanent: false })),
     ];
   },
   async rewrites() {

@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type RoleOrderRow } from "../../../../lib/api";
-import { combinedStatus, useTool } from "../../../../lib/useTool";
-import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
-import { RoleSelect } from "../../../../components/ui/RoleSelect";
-import { RolesPicker } from "../../../../components/ui/RolesPicker";
-import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
-import { SaveStatus } from "../../../../components/ui/SaveStatus";
-import { DragList } from "../../../../components/ui/DragList";
-import { SettingRow, SettingsSection } from "../../../../components/ui/Settings";
-import { btnBlue, btnGhost, card, CommandList, input, Msg, RemoveButton, ToolHeader } from "../../../../components/tools/ToolBits";
+import { api, type RoleOrderRow } from "../../lib/api";
+import { combinedStatus, useTool } from "../../lib/useTool";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { RoleSelect } from "../ui/RoleSelect";
+import { RolesPicker } from "../ui/RolesPicker";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SaveStatus } from "../ui/SaveStatus";
+import { DragList } from "../ui/DragList";
+import { SettingRow, SettingsSection } from "../ui/Settings";
+import { btnBlue, btnGhost, card, CommandList, input, Msg, RemoveButton, ToolHeader } from "../tools/ToolBits";
 
 const num = (v: string, min: number, max: number) => Math.max(min, Math.min(max, Math.round(Number(v)) || 0));
 

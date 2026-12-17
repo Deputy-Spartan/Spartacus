@@ -29,6 +29,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "", label: "Overview", icon: "📊" },
       { href: "/modules", label: "Modules", icon: "🧩" },
+      { href: "/server-tools", label: "Server Tools", icon: "🧰" },
       { href: "/plans", label: "Plans", icon: "⭐" },
       { href: "/errors", label: "Errors", icon: "⚠️" },
     ],
@@ -54,7 +55,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/perm-watch", label: "Perm Watch", icon: "🔍", moduleKey: "PERM_WATCH" },
       { href: "/honeypot", label: "Honeypot", icon: "🍯", moduleKey: "HONEYPOT" },
       { href: "/server-backup", label: "Server Backup", icon: "🗄️", moduleKey: "SERVER_BACKUP" },
-      { href: "/upkeep", label: "Server Upkeep", icon: "🧰" },
     ],
   },
   {
@@ -66,12 +66,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/verification", label: "Verification", icon: "✅", moduleKey: "VERIFICATION" },
       { href: "/rules-gate", label: "Rules", icon: "📜", moduleKey: "RULES_GATE" },
       { href: "/role-manager", label: "Role Manager", icon: "⚙️", moduleKey: "ROLE_MANAGER" },
-      { href: "/role-tools", label: "Role Tools", icon: "🎭" },
       { href: "/reaction-roles", label: "Reaction Roles", icon: "🎭", moduleKey: "REACTION_ROLES" },
       { href: "/temp-channels", label: "Temp Channels", icon: "🔊", moduleKey: "TEMP_CHANNELS" },
-      { href: "/channel-tools", label: "Channel Tools", icon: "🗂️" }, // no module toggle: each tool has its own switch
-      { href: "/voice-tools", label: "Voice Tools", icon: "🎙️" },
-      { href: "/forum-tools", label: "Forum Tools", icon: "🗂️" },
       { href: "/server-templates", label: "Server Config Templates", icon: "🖥️", moduleKey: "SERVER_TEMPLATES" },
       { href: "/partnerships", label: "Server Partnerships", icon: "🤝" }, // no module toggle of its own
       { href: "/tickets", label: "Tickets", icon: "🎟️", moduleKey: "TICKETS" },
@@ -104,7 +100,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/giveaways", label: "Giveaways", icon: "🎁", moduleKey: "GIVEAWAYS" },
       { href: "/invite-tracker", label: "Invite Tracker", icon: "📨", moduleKey: "INVITE_TRACKING" },
       { href: "/polls", label: "Polls", icon: "🗳️", moduleKey: "POLLS" },
-      { href: "/poll-tools", label: "Poll Tools", icon: "📊" },
       { href: "/economy-hub", label: "Economy Hub", icon: "💰", moduleKey: "ECONOMY" },
       { href: "/starboard", label: "Starboard", icon: "⭐", moduleKey: "STARBOARD" },
       { href: "/counting-game", label: "Counting Game", icon: "🔢", moduleKey: "COUNTING_GAME" },
@@ -126,13 +121,10 @@ export const NAV_SECTIONS: NavSection[] = [
     description: "Announcements, daily posts, custom commands, recaps and server stats.",
     items: [
       { href: "/announcements", label: "Announcements", icon: "📢", moduleKey: "ANNOUNCEMENTS" },
-      { href: "/announcement-tools", label: "Announcement Tools", icon: "📣" },
-      { href: "/message-tools", label: "Message Tools", icon: "✉️" },
       { href: "/quote-of-the-day", label: "Quote of the Day", icon: "💭", moduleKey: "QOTD" },
       { href: "/sticky-messages", label: "Sticky Messages", icon: "📌", moduleKey: "STICKY_MESSAGES" },
       { href: "/embed-creator", label: "Embed Creator", icon: "🧱", moduleKey: "EMBED_CREATOR" },
       { href: "/commands", label: "Custom Commands", icon: "💬", moduleKey: "CUSTOM_COMMANDS" },
-      { href: "/command-rules", label: "Command Rules", icon: "🎛️" },
       { href: "/bump-reminder", label: "Bump Reminder", icon: "⏰", moduleKey: "BUMP_REMINDER" },
       { href: "/timers", label: "Timers", icon: "⏳" }, // no module toggle of its own
       { href: "/info-board", label: "Info Board", icon: "📌" }, // no module toggle of its own
@@ -145,6 +137,34 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/status-channel", label: "Status Channel", icon: "🟢", moduleKey: "STATUS_CHANNEL" },
     ],
   },
+];
+
+// The Server Tools page (/server-tools): one page with a tab per group of
+// tools. Each tab used to be its own page; `href` is that old address, which
+// now redirects to the tab (next.config.js) and still keys its guide and test
+// card. `page` is false for a tab that shows part of a page that's still in
+// the menu (the Embeds tab is the Embed Creator's tools).
+export const SERVER_TOOLS_SECTION = "Server Tools";
+export interface ServerToolTab {
+  key: string;
+  tab: string; // the short name on the tab
+  label: string; // the old page's name: test channel and guide title
+  icon: string;
+  href: string;
+  page: boolean;
+  tools: string[]; // the tool settings (toolSettings.ts) whose switches it counts
+}
+export const SERVER_TOOL_TABS: ServerToolTab[] = [
+  { key: "channels", tab: "Channels", label: "Channel Tools", icon: "🗂️", href: "/channel-tools", page: true, tools: ["peakSlowmode", "autoArchive", "rotatingTopics", "autoThreads", "orderLock"] },
+  { key: "voice", tab: "Voice", label: "Voice Tools", icon: "🎙️", href: "/voice-tools", page: true, tools: ["voiceJoinLog", "afkMove", "inVoiceRole", "vipPass", "voiceHours", "voteKick"] },
+  { key: "announce", tab: "Announce", label: "Announcement Tools", icon: "📣", href: "/announcement-tools", page: true, tools: ["autoPublish", "announceTemplates", "pingGuard", "announceApproval", "announceArchive", "translate"] },
+  { key: "forums", tab: "Forums", label: "Forum Tools", icon: "💬", href: "/forum-tools", page: true, tools: ["forumTools", "forumDigest"] },
+  { key: "roles", tab: "Roles", label: "Role Tools", icon: "🎭", href: "/role-tools", page: true, tools: ["roleRequirements", "colorRoles", "linkedRoles", "pickOneGroups", "pingRequests", "timeRoles"] },
+  { key: "messages", tab: "Messages", label: "Message Tools", icon: "✉️", href: "/message-tools", page: true, tools: ["savedReplies", "pinArchive"] },
+  { key: "embeds", tab: "Embeds", label: "Embed Creator", icon: "🧱", href: "/embed-creator", page: false, tools: ["liveEmbeds"] },
+  { key: "polls", tab: "Polls", label: "Poll Tools", icon: "📊", href: "/poll-tools", page: true, tools: ["pollTools"] },
+  { key: "commands", tab: "Commands", label: "Command Rules", icon: "🎛️", href: "/command-rules", page: true, tools: ["cmdPause", "cmdChannels", "cmdCooldowns", "cmdAliases", "dutyMode", "tempPowers", "cmdApprovals"] },
+  { key: "upkeep", tab: "Upkeep", label: "Server Upkeep", icon: "🧹", href: "/upkeep", page: true, tools: ["categoryKits", "namingRules", "nightlyCleanup", "ownerReport"] },
 ];
 
 // Section names from before the pages were regrouped. !setup-test-server

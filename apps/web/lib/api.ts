@@ -3221,6 +3221,7 @@ export const api = {
     return request<LogHistoryPage>(`/guilds/${guildId}/logging/history?${p.toString()}`);
   },
 
+  getToolsStatus: (guildId: string) => request<Record<string, boolean>>(`/guilds/${guildId}/tools-status`),
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
   getRoleOrder: (guildId: string) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`),

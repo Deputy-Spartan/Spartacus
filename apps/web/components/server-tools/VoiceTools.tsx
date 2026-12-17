@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, type SoundboardSoundView } from "../../../../lib/api";
-import { combinedStatus, useTool } from "../../../../lib/useTool";
-import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
-import { RoleSelect } from "../../../../components/ui/RoleSelect";
-import { RolesPicker } from "../../../../components/ui/RolesPicker";
-import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
-import { SaveStatus } from "../../../../components/ui/SaveStatus";
-import { NumberInput, SettingRow, SettingsSection } from "../../../../components/ui/Settings";
-import { useConfirm } from "../../../../components/ui/ConfirmDialog";
-import { btnBlue, btnGhost, card, ChannelsPicker, CommandList, DaysPicker, input, Msg, RemoveButton, TimeInput, ToolHeader } from "../../../../components/tools/ToolBits";
+import { api, type SoundboardSoundView } from "../../lib/api";
+import { combinedStatus, useTool } from "../../lib/useTool";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { RoleSelect } from "../ui/RoleSelect";
+import { RolesPicker } from "../ui/RolesPicker";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SaveStatus } from "../ui/SaveStatus";
+import { NumberInput, SettingRow, SettingsSection } from "../ui/Settings";
+import { useConfirm } from "../ui/ConfirmDialog";
+import { btnBlue, btnGhost, card, ChannelsPicker, CommandList, DaysPicker, input, Msg, RemoveButton, TimeInput, ToolHeader } from "../tools/ToolBits";
 
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

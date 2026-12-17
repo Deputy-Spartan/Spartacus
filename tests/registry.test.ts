@@ -15,7 +15,9 @@ import {
   OWNER_NAV_SECTION,
   PAGE_GUIDES,
   RETIRED_NAV_SECTIONS,
+  SERVER_TOOL_TABS,
   TEST_GUIDES,
+  TOOL_SETTINGS,
   UNLISTED_MODULES,
   navSectionForPath,
   slugifyModuleLabel,
@@ -78,6 +80,21 @@ test("every page has a guide and a test card", () => {
   const noTest = pages.filter((i) => !TEST_GUIDES[i.href]).map((i) => i.href);
   assert.deepEqual(noGuide, [], "pages with no guide");
   assert.deepEqual(noTest, [], "pages with no test card");
+});
+
+test("every Server Tools tab has a panel, a guide, a test card and real tool switches", () => {
+  const panel = join(ROOT, "apps/web/app/dashboard/[guildId]/server-tools/page.tsx");
+  assert.ok(existsSync(panel), "the Server Tools page is missing");
+  const keys = SERVER_TOOL_TABS.map((t) => t.key);
+  assert.deepEqual(keys, [...new Set(keys)], "two tabs share a key");
+  for (const t of SERVER_TOOL_TABS) {
+    for (const k of t.tools) assert.ok(k in TOOL_SETTINGS, `${t.tab}: ${k} is not a tool setting`);
+    if (!t.page) continue;
+    assert.ok(PAGE_GUIDES[t.href], `${t.label} has no guide`);
+    assert.ok(TEST_GUIDES[t.href], `${t.label} has no test card`);
+    assert.ok(!everyItem.some((i) => i.href === t.href), `${t.label} is both a tab and a menu page`);
+    assert.match(slugifyModuleLabel(t.label), /^[a-z0-9-]{1,100}$/);
+  }
 });
 
 test("a page's path finds its group", () => {

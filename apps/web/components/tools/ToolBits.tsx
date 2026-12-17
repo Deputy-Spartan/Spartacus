@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { ChannelSelect } from "../ui/ChannelSelect";
+import { useEmbedded } from "../ui/EmbeddedPage";
 
 // Small shared pieces for the server tools pages.
 
@@ -101,6 +102,8 @@ export function CommandList({ items }: { items: { cmd: string; what: string }[] 
 }
 
 export function ToolHeader({ icon, title, description }: { icon: string; title: string; description: string }) {
+  // On a Server Tools tab the tab already names it: just say what's in it.
+  if (useEmbedded()) return <p className="text-slate-400 mb-5">{description}</p>;
   return (
     <div className="flex items-start gap-3.5 mb-6">
       <span className="text-4xl leading-none mt-0.5" aria-hidden="true">

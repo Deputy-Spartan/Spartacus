@@ -841,6 +841,18 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     ],
     tips: ["/lookup and /note are for members with Timeout Members permission by default. Change it in Server Settings → Integrations.", "The inbox updates itself every 2 minutes, or tap 🔄 Refresh."],
   },
+  "/server-tools": {
+    title: "Server Tools",
+    purpose: "All 100 server tools on one page, with a tab for each group: channels, voice, announcements, forums, roles, messages, embeds, polls, commands and upkeep.",
+    before: ["Each tool starts switched off. Nothing changes in your server until you turn one on."],
+    steps: [
+      "Pick a tab along the top. The number under each tab is how many of its tools are on.",
+      "Switch on the tools you want and fill in their settings. Changes save by themselves.",
+      "Tools that are commands (/channels, /voice, /poll, /health…) work in Discord without a switch.",
+    ],
+    members: ["Members only see what the tools you switch on do in Discord."],
+    tips: ["The link keeps the tab you're on (like ?tab=voice), so you can bookmark one.", "The time zone for timed tools is on the Channels tab."],
+  },
   "/channel-tools": {
     title: "Channel Tools",
     purpose: "Keeps text channels tidy: slow mode at busy times, quiet channels archived, rotating topics, a thread for every post, and channels that can't get dragged out of order.",

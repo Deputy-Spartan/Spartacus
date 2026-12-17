@@ -811,3 +811,25 @@ html[data-motion="reduce"] .sp-navbar { animation: none; }
 @media (prefers-reduced-motion: reduce) { .sp-navbar { animation: none; } }
 html[data-motion="reduce"] .sp-mark, html[data-motion="reduce"] .sp-mark *, html[data-motion="reduce"] .sp-mark-bar::after, html[data-motion="reduce"] .sp-skel { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .sp-mark, .sp-mark *, .sp-mark-bar::after, .sp-skel { animation: none !important; } }
+
+
+/* ---------------------------------------------------------------------------
+   Server Tools tabs: the highlight slides to the tab you pick, the tab's name
+   pops, and the tab's cards fade up one after another. */
+.sp-tab-slider { transition: left 0.4s cubic-bezier(0.3, 1.25, 0.4, 1); box-shadow: 0 0 18px rgb(var(--accent-rgb) / 0.22); }
+@keyframes sp-tab-pop { 0% { transform: scale(1); } 45% { transform: scale(1.1); } 100% { transform: scale(1); } }
+.sp-tab-pop { display: inline-block; animation: sp-tab-pop 0.32s ease-out; }
+@keyframes sp-tab-in { from { opacity: 0; transform: translateY(12px); } }
+.sp-tab-in { animation: sp-tab-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sp-tab-in > div > * { animation: sp-tab-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sp-tab-in > div > :nth-child(2) { animation-delay: 40ms; }
+.sp-tab-in > div > :nth-child(3) { animation-delay: 80ms; }
+.sp-tab-in > div > :nth-child(4) { animation-delay: 120ms; }
+.sp-tab-in > div > :nth-child(5) { animation-delay: 160ms; }
+.sp-tab-in > div > :nth-child(6) { animation-delay: 200ms; }
+.sp-tab-in > div > :nth-child(7) { animation-delay: 240ms; }
+.sp-tab-in > div > :nth-child(n + 8) { animation-delay: 280ms; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-tab-slider { transition: none; }
+  .sp-tab-pop, .sp-tab-in, .sp-tab-in > div > * { animation: none; }
+}

@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { templateBlanks } from "@spartacus/shared";
-import { api, type ArchivedAnnouncement } from "../../../../lib/api";
-import { combinedStatus, useTool } from "../../../../lib/useTool";
-import { ChannelSelect } from "../../../../components/ui/ChannelSelect";
-import { RoleSelect } from "../../../../components/ui/RoleSelect";
-import { RolesPicker } from "../../../../components/ui/RolesPicker";
-import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
-import { SaveStatus } from "../../../../components/ui/SaveStatus";
-import { NumberInput, SettingRow, SettingsSection } from "../../../../components/ui/Settings";
-import { BotMessageEditor } from "../../../../components/tools/BotMessageEditor";
-import { btnBlue, btnGhost, card, ChannelsPicker, CommandList, input, RemoveButton, ToolHeader } from "../../../../components/tools/ToolBits";
+import { api, type ArchivedAnnouncement } from "../../lib/api";
+import { combinedStatus, useTool } from "../../lib/useTool";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { RoleSelect } from "../ui/RoleSelect";
+import { RolesPicker } from "../ui/RolesPicker";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SaveStatus } from "../ui/SaveStatus";
+import { NumberInput, SettingRow, SettingsSection } from "../ui/Settings";
+import { BotMessageEditor } from "../tools/BotMessageEditor";
+import { btnBlue, btnGhost, card, ChannelsPicker, CommandList, input, RemoveButton, ToolHeader } from "../tools/ToolBits";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 

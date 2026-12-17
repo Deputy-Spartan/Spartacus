@@ -55,3 +55,4 @@ export * from "./robRunClan";
 export * from "./logGroups";
 export * from "./toolSettings";
 export * from "./setupProblems";
+export * from "./toolGuide";

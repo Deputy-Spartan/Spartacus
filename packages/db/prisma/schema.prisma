@@ -4204,6 +4204,50 @@ model QuestionnaireAnswer {
   @@index([questionnaireId, userId])
 }
 
+// Posts & Stats › Write-in Polls: members type (or pick a day and time for)
+// their own answer; one results embed counts matching answers together.
+model WriteInPoll {
+  id          String   @id @default(cuid())
+  guildId     String
+  title       String
+  question    String   @default("")
+  mode        String   @default("time") // time | text
+  button      String   @default("Add your answer")
+  color       String   @default("#f2b632")
+  channelId   String
+  messageId   String? // the poll post (question + results)
+  oneEach     Boolean  @default(true)
+  names       Boolean  @default(true)
+  live        Boolean  @default(true) // results update with every answer (off = only when staff press Update now)
+  hideResults Boolean  @default(false) // results hidden until it's closed
+  top         Int      @default(10)
+  open        Boolean  @default(true)
+  merges      Json     @default("{}") // { answerKey: mergedIntoKey }
+  pingRoleIds Json     @default("[]")
+  pingAll     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  votes WriteInVote[]
+
+  @@index([guildId, createdAt])
+}
+
+model WriteInVote {
+  id        String      @id @default(cuid())
+  pollId    String
+  poll      WriteInPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId    String
+  name      String
+  key       String // answers with the same key count together
+  label     String // what they typed, or "Friday 7 PM (Eastern (US))"
+  zone      String? // the time zone they picked (time polls)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([pollId, userId])
+}
+
 // Server info posts (Game Intel page): headings and the words under them.
 // Staff with a picked role tap ✏️ Update in Discord to change the words.
 model InfoPost {

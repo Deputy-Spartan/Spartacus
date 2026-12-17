@@ -315,6 +315,15 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "A second account, to see two people answer.",
   },
+  "/write-in-polls": {
+    prepared: "Nothing is posted ahead of time. Write-in polls you post from the dashboard show up here.",
+    tryIt: [
+      "Open Write-in Polls, keep Day & time, type a question, pick this channel and tap Post it.",
+      "Tap 🕒 Add your answer, pick a day, a time and your time zone, then Send. Watch the results count it.",
+      "Post a Free text poll, answer \"Friday 7pm\" from one account and \"friday 7 PM\" from another: they count as one answer.",
+    ],
+    needs: "A second account, to see two answers count together.",
+  },
   "/info-board": {
     prepared: "Nothing is posted ahead of time. Boards you post from the dashboard show up here.",
     tryIt: [

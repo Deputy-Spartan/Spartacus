@@ -173,6 +173,12 @@ async function route(interaction: Interaction) {
     await handleQuestionnaire(interaction);
     return;
   }
+  // Write-in Polls: the answer button, the text pop-up, and the day / time / time-zone picker.
+  if ((interaction.isButton() || interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith("wip:")) {
+    const { handleWriteInPoll } = await import("../modules/utility/writeInPolls");
+    await handleWriteInPoll(interaction);
+    return;
+  }
   if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("tmr:")) {
     const { handleTimerButton } = await import("../modules/utility/timerPosts");
     await handleTimerButton(interaction);

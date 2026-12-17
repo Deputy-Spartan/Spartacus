@@ -129,6 +129,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/timers", label: "Timers", icon: "⏳" }, // no module toggle of its own
       { href: "/info-board", label: "Info Board", icon: "📌" }, // no module toggle of its own
       { href: "/questionnaires", label: "Questionnaires", icon: "📋" }, // no module toggle of its own
+      { href: "/write-in-polls", label: "Write-in Polls", icon: "✍️" }, // no module toggle of its own
       { href: "/weekly-recap", label: "Weekly Recap", icon: "📊", moduleKey: "WEEKLY_RECAP" },
       { href: "/growth-analytics", label: "Growth Analytics", icon: "📉", moduleKey: "GROWTH_ANALYTICS" },
       { href: "/suggestion-analytics", label: "Suggestion Analytics", icon: "📥", moduleKey: "SUGGESTION_ANALYTICS" },

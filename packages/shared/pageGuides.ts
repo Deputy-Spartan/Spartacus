@@ -992,6 +992,25 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["Tap ✍️ Answer and fill in every question in a pop-up.", "See the answers under the questions when you show them to everyone, each with their @name."],
     tips: ["Lock answers means nobody can change theirs after sending.", "Live updates off: answers are saved, and the embeds change only when you tap 🔄 Update now.", "Hide, show, lock and stop any time from Your questionnaires. The same messages are edited."],
   },
+  "/write-in-polls": {
+    title: "Write-in Polls",
+    purpose: "Ask a question and let members type, or pick a day and time for, their own answer. One results embed under the question counts matching answers together and keeps updating.",
+    before: ["A channel to post in."],
+    steps: [
+      "Type a title and the question, then pick Day & time (best for things like when to start a wipe) or Free text.",
+      "Pick the channel and the switches (one answer each, show @names, live updates, hide results until it closes).",
+      "Tap Post it. Answers that mean the same thing can be merged from Your polls, and their votes add together.",
+    ],
+    members: [
+      "Day & time: tap the button, pick a day, a time and your own time zone, then Send. Everyone sees the winning times in their own time zone.",
+      "Free text: tap the button and type an answer. \"Friday 7pm\" and \"friday 7 PM\" count as the same answer.",
+    ],
+    tips: [
+      "Hide results until it closes, so early answers don't sway everyone else.",
+      "Merge answers like \"Fri 7pm EST\" and \"Friday 7pm\" so their votes count together. Undo merges puts them back.",
+      "Close the poll when you're done: the results stay, and the button stops taking answers.",
+    ],
+  },
   "/info-board": {
     title: "Info Board",
     purpose: "A post with headings and the words under them, like Server, Clan Name and Settlements, with an optional timer. People with the roles you pick update it right from Discord.",

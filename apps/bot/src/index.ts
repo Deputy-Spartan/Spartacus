@@ -249,6 +249,7 @@ export { robRunPlayers, robRunHeists, robRunServers } from "./lib/gameIntelData"
 export { postTimer, refreshTimer, stopTimer, clanServerStart } from "./modules/utility/timerPosts";
 export { syncInfoPost, removeInfoPost } from "./modules/utility/infoPosts";
 export { syncQuestionnaire, removeQuestionnaire } from "./modules/utility/questionnaires";
+export { syncWriteInPoll, removeWriteInPoll } from "./modules/utility/writeInPolls";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
 export { logDashboardChange } from "./modules/logging/logger";

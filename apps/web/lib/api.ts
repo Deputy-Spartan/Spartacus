@@ -2613,6 +2613,29 @@ export interface QnView {
   warning?: string;
   id?: string;
 }
+// Posts & Stats › Write-in Polls.
+export interface WipVote {
+  id: string;
+  userId: string;
+  name: string;
+  key: string;
+  label: string;
+  zone: string | null;
+  at: string;
+}
+export type WipRow = import("@spartacus/shared").WipInput & {
+  id: string;
+  open: boolean;
+  messageId: string | null;
+  merges: Record<string, string>;
+  createdAt: string;
+  votes: WipVote[];
+};
+export interface WipView {
+  polls: WipRow[];
+  warning?: string;
+  id?: string;
+}
 export type InfoPostRow = import("@spartacus/shared").InfoPostInput & {
   id: string;
   messageId: string | null;
@@ -2821,6 +2844,14 @@ export const api = {
     request<QnView>(`/guilds/${guildId}/questionnaires/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
   removeQuestionnaireAnswer: (guildId: string, id: string, answerId: string) => request<QnView>(`/guilds/${guildId}/questionnaires/${id}/answers/${answerId}`, { method: "DELETE" }),
   deleteQuestionnaire: (guildId: string, id: string) => request<QnView>(`/guilds/${guildId}/questionnaires/${id}`, { method: "DELETE" }),
+  getWriteInPolls: (guildId: string) => request<WipView>(`/guilds/${guildId}/write-in-polls`),
+  postWriteInPoll: (guildId: string, p: import("@spartacus/shared").WipInput) => request<WipView>(`/guilds/${guildId}/write-in-polls`, { method: "POST", body: JSON.stringify(p) }),
+  changeWriteInPoll: (guildId: string, id: string, p: { open?: boolean; hideResults?: boolean; live?: boolean; names?: boolean; top?: number }) =>
+    request<WipView>(`/guilds/${guildId}/write-in-polls/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
+  mergeWriteInAnswers: (guildId: string, id: string, keys: string[]) => request<WipView>(`/guilds/${guildId}/write-in-polls/${id}/merge`, { method: "POST", body: JSON.stringify({ keys }) }),
+  unmergeWriteInAnswers: (guildId: string, id: string) => request<WipView>(`/guilds/${guildId}/write-in-polls/${id}/merge`, { method: "DELETE" }),
+  removeWriteInVote: (guildId: string, id: string, voteId: string) => request<WipView>(`/guilds/${guildId}/write-in-polls/${id}/votes/${voteId}`, { method: "DELETE" }),
+  deleteWriteInPoll: (guildId: string, id: string) => request<WipView>(`/guilds/${guildId}/write-in-polls/${id}`, { method: "DELETE" }),
   postTimer: (guildId: string, t: import("@spartacus/shared").TimerInput) => request<TimersView>(`/guilds/${guildId}/timers`, { method: "POST", body: JSON.stringify(t) }),
   extendTimer: (guildId: string, id: string, minutes: number) => request<TimersView>(`/guilds/${guildId}/timers/${id}/extend`, { method: "POST", body: JSON.stringify({ minutes }) }),
   stopTimer: (guildId: string, id: string) => request<TimersView>(`/guilds/${guildId}/timers/${id}/stop`, { method: "POST", body: "{}" }),

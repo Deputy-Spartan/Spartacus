@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { SERVER_TOOL_TABS } from "@spartacus/shared";
+import { SERVER_TOOL_TABS, TOOL_NAMES } from "@spartacus/shared";
 import { api, type EmbedCreatorPresetRow } from "../../../../lib/api";
 import { EmbeddedPage } from "../../../../components/ui/EmbeddedPage";
 import { EmbedToolsTab } from "../../../../components/embedCreator/EmbedToolsTab";
@@ -58,15 +58,34 @@ export default function ServerToolsPage({ params }: Params) {
   const guildId = params.guildId;
   const [tab, setTabState] = useState(SERVER_TOOL_TABS[0].key);
   const [on, setOn] = useState<Record<string, boolean>>({});
+  const [needs, setNeeds] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
     if (t && SERVER_TOOL_TABS.some((x) => x.key === t)) setTabState(t);
   }, []);
-  // Counts of what's switched on, fresh each time a tab opens (so a switch
-  // flipped on one tab shows on its count after moving to another).
+  // What's switched on and what still needs setting up: fresh when a tab
+  // opens and shortly after any save, so the notes keep up as you fill things in.
   useEffect(() => {
-    api.getToolsStatus(guildId).then(setOn).catch(() => null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      api
+        .getToolsStatus(guildId)
+        .then((s) => {
+          setOn(s.on);
+          setNeeds(s.needs);
+        })
+        .catch(() => null);
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 800);
+    };
+    load();
+    window.addEventListener("spartacus:saved", soon);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("spartacus:saved", soon);
+    };
   }, [guildId, tab]);
 
   function setTab(t: string) {
@@ -79,6 +98,8 @@ export default function ServerToolsPage({ params }: Params) {
   const index = Math.max(0, SERVER_TOOL_TABS.findIndex((t) => t.key === tab));
   const Panel = PANELS[SERVER_TOOL_TABS[index].key];
   const count = (tools: string[]) => tools.filter((k) => on[k]).length;
+  const missing = (tools: string[]) => tools.filter((k) => needs[k]?.length);
+  const openNeeds = missing(SERVER_TOOL_TABS[index].tools);
   const total = SERVER_TOOL_TABS.reduce((n, t) => n + count(t.tools), 0);
 
   return (
@@ -107,6 +128,7 @@ export default function ServerToolsPage({ params }: Params) {
             {SERVER_TOOL_TABS.map((t) => {
               const active = t.key === tab;
               const n = count(t.tools);
+              const unset = missing(t.tools).length;
               return (
                 <button
                   key={t.key}
@@ -122,8 +144,8 @@ export default function ServerToolsPage({ params }: Params) {
                     <span aria-hidden="true">{t.icon}</span> {t.tab}
                   </span>
                   <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                    <span className={`h-1.5 w-1.5 rounded-full ${n ? "bg-emerald-400" : "bg-slate-600"}`} />
-                    {n} on
+                    <span className={`h-1.5 w-1.5 rounded-full ${unset ? "bg-amber-400" : n ? "bg-emerald-400" : "bg-slate-600"}`} />
+                    {unset ? `${n} on · ${unset} to fix` : `${n} on`}
                   </span>
                 </button>
               );
@@ -131,6 +153,21 @@ export default function ServerToolsPage({ params }: Params) {
           </div>
         </div>
       </div>
+
+      {openNeeds.length > 0 && (
+        <div role="status" className="mb-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+          <p className="text-sm font-semibold text-amber-300 mb-2">
+            {openNeeds.length === 1 ? "1 tool is switched on but can't work yet" : `${openNeeds.length} tools are switched on but can't work yet`}
+          </p>
+          <ul className="space-y-1 text-sm text-slate-200">
+            {openNeeds.map((k) => (
+              <li key={k}>
+                <b>{TOOL_NAMES[k] ?? k}:</b> {needs[k].join(" · ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div key={tab} id="server-tools-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="sp-tab-in">
         <EmbeddedPage>

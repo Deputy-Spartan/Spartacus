@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { ChannelType } from "discord.js";
 import { prisma, type Prisma } from "@spartacus/db";
-import { cleanTool, compareSnapshots, isToolKey, type Snapshot } from "@spartacus/shared";
+import { cleanTool, compareSnapshots, deadRefs, isToolKey, toolNeeds, type Snapshot } from "@spartacus/shared";
 import { requireAuth, type AuthedRequest } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 import { getBotClient } from "../lib/botClient";
@@ -12,12 +12,31 @@ const router = Router();
 const restarting = { error: "The bot is restarting. Try again in a minute." };
 const ID = /^\d{15,21}$/;
 
-// Which tools are switched on, for the counts on the Server Tools tabs.
+// Which tools are switched on, and what each switched-on tool still needs
+// (empty settings, or channels and roles that were deleted), for the Server
+// Tools tabs.
 router.get("/guilds/:guildId/tools-status", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
-  const rows = await prisma.toolSetting.findMany({ where: { guildId: req.params.guildId, key: { not: { startsWith: "state:" } } }, select: { key: true, value: true } });
+  const guildId = req.params.guildId;
+  const rows = await prisma.toolSetting.findMany({ where: { guildId, key: { not: { startsWith: "state:" } } }, select: { key: true, value: true } });
+  const guild = getBotClient()?.guilds.cache.get(guildId);
+  const channels = guild ? new Set(guild.channels.cache.keys()) : null;
+  const roles = guild ? new Set(guild.roles.cache.keys()) : null;
   const on: Record<string, boolean> = {};
-  for (const r of rows) if (isToolKey(r.key)) on[r.key] = (cleanTool(r.key, r.value) as { enabled?: unknown }).enabled === true;
-  res.json(on);
+  const needs: Record<string, string[]> = {};
+  for (const r of rows) {
+    if (!isToolKey(r.key)) continue;
+    const value = cleanTool(r.key, r.value) as { enabled?: unknown };
+    on[r.key] = value.enabled === true;
+    if (value.enabled !== true) continue;
+    const list = toolNeeds(r.key, value, guild ? { afkChannelId: guild.afkChannelId } : undefined);
+    if (channels && roles) {
+      const dead = deadRefs(value, channels, roles);
+      if (dead.some((d) => d.kind === "channel")) list.push("A channel it uses was deleted: pick a new one");
+      if (dead.some((d) => d.kind === "role")) list.push("A role it uses was deleted: pick a new one");
+    }
+    if (list.length) needs[r.key] = list;
+  }
+  res.json({ on, needs });
 });
 
 router.get("/guilds/:guildId/tools/:key", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {

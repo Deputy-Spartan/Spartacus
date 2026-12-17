@@ -2314,7 +2314,8 @@ export interface WeeklyRecapSettingsRow {
 
 export interface ErrorLogRow {
   id: string;
-  source: string;
+  guildId: string | null; // null: not tied to a server (only the bot's owner sees these)
+  source: string; // bot | api | dashboard | setup
   message: string;
   stack: string | null;
   createdAt: string;
@@ -3221,7 +3222,7 @@ export const api = {
     return request<LogHistoryPage>(`/guilds/${guildId}/logging/history?${p.toString()}`);
   },
 
-  getToolsStatus: (guildId: string) => request<Record<string, boolean>>(`/guilds/${guildId}/tools-status`),
+  getToolsStatus: (guildId: string) => request<{ on: Record<string, boolean>; needs: Record<string, string[]> }>(`/guilds/${guildId}/tools-status`),
   getToolSetting: <K extends ToolKey>(guildId: string, key: K) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`),
   saveToolSetting: <K extends ToolKey>(guildId: string, key: K, value: ToolValue<K>) => request<ToolValue<K>>(`/guilds/${guildId}/tools/${key}`, { method: "PUT", body: JSON.stringify(value) }),
   getRoleOrder: (guildId: string) => request<RoleOrderRow[]>(`/guilds/${guildId}/role-tools/order`),

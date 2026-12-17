@@ -98,3 +98,14 @@ export async function logError(source: "api" | "bot", error: unknown, guildId?: 
     console.error("[logError] failed to persist error log:", loggingError);
   }
 }
+
+// Something Spartacus couldn't do because of how the server is set up (a
+// missing permission, a deleted channel or role). Shown on the Errors page
+// under Setup problems, with how to fix it in place of a stack trace.
+export async function logSetupProblem(guildId: string, message: string, fix: string) {
+  try {
+    await prisma.errorLog.create({ data: { source: "setup", message: message.slice(0, 1000), stack: fix.slice(0, 2000), guildId } });
+  } catch (loggingError) {
+    console.error("[logSetupProblem] failed to persist:", loggingError);
+  }
+}

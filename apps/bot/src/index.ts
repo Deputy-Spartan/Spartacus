@@ -5,6 +5,7 @@ dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 import { ActivityType, Client, Events, GatewayIntentBits, Options, Partials, type PresenceStatusData } from "discord.js";
 import { logError, notifyStoreJoin, prisma, setGuildOwnerLookup } from "@spartacus/db";
 import { commands } from "./commands";
+import { watchSetupProblems } from "./lib/setupProblems";
 import { registerCommands } from "./lib/registerCommands";
 import { isLeader, startLeaderLoop, takeLeadership } from "./lib/leader";
 import * as interactionCreate from "./events/interactionCreate";
@@ -405,6 +406,8 @@ export function startBot() {
     setInterval(() => sendHeartbeat(c), 20_000);
   });
 
+  // Logs failed Discord actions caused by server setup (Errors page › Setup problems).
+  watchSetupProblems(client);
   client.on(interactionCreate.name, interactionCreate.execute);
   client.on(channelLocks.name, channelLocks.execute);
   // Keep Channel Lock AutoMod rules covering only their channel when channels change.

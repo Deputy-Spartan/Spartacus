@@ -1,21 +1,25 @@
 import { Router } from "express";
 import { prisma } from "@spartacus/db";
-import { requireAuth } from "../middleware/requireAuth";
+import { isOwner, requireAuth, type AuthedRequest } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
 
 const router = Router();
 
-router.get("/guilds/:guildId/errors", requireAuth, requireGuildPermission, async (req, res) => {
+// The bot's owner also sees errors that aren't tied to any server (a crash
+// in a background job, a failed login), marked as such on the page.
+const scope = (req: AuthedRequest) => (isOwner(req.user?.id) ? { OR: [{ guildId: req.params.guildId }, { guildId: null }] } : { guildId: req.params.guildId });
+
+router.get("/guilds/:guildId/errors", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
   const rows = await prisma.errorLog.findMany({
-    where: { guildId: req.params.guildId },
+    where: scope(req),
     orderBy: { createdAt: "desc" },
-    take: 100,
+    take: 200,
   });
   res.json(rows);
 });
 
-router.delete("/guilds/:guildId/errors", requireAuth, requireGuildPermission, async (req, res) => {
-  await prisma.errorLog.deleteMany({ where: { guildId: req.params.guildId } });
+router.delete("/guilds/:guildId/errors", requireAuth, requireGuildPermission, async (req: AuthedRequest, res) => {
+  await prisma.errorLog.deleteMany({ where: scope(req) });
   res.status(204).send();
 });
 

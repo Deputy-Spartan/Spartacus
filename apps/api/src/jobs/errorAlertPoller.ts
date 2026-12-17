@@ -54,7 +54,8 @@ export function startErrorAlertPoller() {
       lastAlertedAt.set(repeatKey, now);
 
       const mentions = [s.errorPingRoleId && `<@&${s.errorPingRoleId}>`, s.errorPingUserId && `<@${s.errorPingUserId}>`].filter(Boolean);
-      const stackPreview = err.stack?.split("\n").slice(1, 6).join("\n");
+      const setup = err.source === "setup";
+      const stackPreview = setup ? null : err.stack?.split("\n").slice(1, 6).join("\n");
       const errorsLink = dashboardUrl ? `[Open the Errors page](${dashboardUrl}/dashboard/${err.guildId}/errors)` : null;
 
       await postChannelMessage(s.errorChannelId, {
@@ -65,10 +66,11 @@ export function startErrorAlertPoller() {
         },
         embeds: [
           {
-            color: 0xef4444,
-            title: `⚠️ ${err.source === "bot" ? "Bot" : "Dashboard"} Error`,
+            color: setup ? 0xf59e0b : 0xef4444,
+            title: setup ? "🛠️ Setup problem" : `⚠️ ${err.source === "bot" ? "Bot" : "Dashboard"} Error`,
             description: [
               err.message.slice(0, 3000),
+              setup && err.stack && `\n**How to fix it**\n${err.stack.slice(0, 1500)}`,
               stackPreview && `\n**Where it happened**\n\`\`\`\n${stackPreview.slice(0, 700)}\n\`\`\``,
               errorsLink,
             ]

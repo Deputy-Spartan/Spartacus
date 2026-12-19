@@ -13,9 +13,9 @@ export default function CollectionCheckOwnerPage({ params }: { params: { guildId
       <span className="inline-flex items-center gap-1 bg-purple-500/15 text-purple-300 text-[10.5px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full mb-2">
         🔑 Owner only
       </span>
-      <h1 className="text-2xl font-bold mb-1">🎯 Collection Check</h1>
-      <p className="text-slate-400 mb-6 max-w-2xl">
-        The ROB RUN keep/sell overlay for Windows. Anyone can download it from{" "}
+      <h1 className="text-2xl font-bold mb-1">🎯 Collection Check control hub</h1>
+      <p className="text-slate-400 mb-6 max-w-3xl">
+        Who has the app, who's using it, downloads, speed and problems, plus controls for every copy. Anyone can download it from{" "}
         <a href="/collection-check" target="_blank" className="text-neon-blue hover:underline">
           spartc.us/collection-check
         </a>

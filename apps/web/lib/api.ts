@@ -2422,6 +2422,25 @@ export interface CcUserRow {
   lastSeenAt: string | null;
   appVersion: string | null;
   owner: boolean;
+  totalMinutes?: number;
+  totalScans?: number;
+  note?: string | null;
+  lastStats?: { at: string; readMs: number | null; openMs: number | null; ramMb: number; cpu: number; os: string | null; screen: string | null; scanOn: boolean; game: boolean } | null;
+}
+export interface CcHubUser extends CcUserRow {
+  month: { minutes: number; scans: number; days: number; readMs: number | null; openMs: number | null; ramMb: number; cpu: number; errors: number } | null;
+}
+export interface CcHubDay { day: string; people: number; minutes: number; scans: number; readMs: number | null; openMs: number | null; errors: number; downloads: number }
+export interface CcHubSettings { paused: boolean; pauseText: string | null; message: string | null; minVersion: string | null }
+export interface CcHub {
+  summary: { signedIn: number; approved: number; waiting: number; onlineNow: number; today: number; week: number; month: number; downloadsTotal: number; downloads30: number; minutes30: number; scans30: number; errors30: number };
+  github: { exe: number; updatedAt: string | null; version: string | null } | null;
+  latestVersion: string | null;
+  versions: Record<string, number>;
+  daily: CcHubDay[];
+  users: CcHubUser[];
+  events: Array<{ id: string; discordUserId: string; username: string; at: string; kind: string; text: string; version: string | null }>;
+  settings: CcHubSettings;
 }
 
 export interface AccessRequestRow {
@@ -2976,6 +2995,9 @@ export const api = {
   getCcUsers: () => request<CcUserRow[]>("/cc/users"),
   setCcUserApproved: (id: string, approved: boolean) => request<CcUserRow>(`/cc/users/${id}`, { method: "PATCH", body: JSON.stringify({ approved }) }),
   removeCcUser: (id: string) => request<void>(`/cc/users/${id}`, { method: "DELETE" }),
+  getCcHub: () => request<CcHub>("/cc/hub"),
+  setCcSettings: (body: Partial<CcHubSettings>) => request<CcHubSettings>("/cc/settings", { method: "PATCH", body: JSON.stringify(body) }),
+  setCcUserNote: (id: string, note: string | null) => request<CcUserRow>(`/cc/users/${id}`, { method: "PATCH", body: JSON.stringify({ note }) }),
   approveAccessRequest: (id: string) => request<DashboardAccessRow>(`/access-requests/${id}/approve`, { method: "POST" }),
   denyAccessRequest: (id: string) => request(`/access-requests/${id}/deny`, { method: "POST" }),
   getDashboardAccess: () => request<DashboardAccessRow[]>("/dashboard-access"),

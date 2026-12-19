@@ -9,8 +9,9 @@ export const metadata: Metadata = {
   description: "A ROB RUN overlay that labels what to keep for the Collection Table and what to sell.",
 };
 
-// The installer lives on a fixed GitHub release, replaced on each update.
-const DOWNLOAD = "https://github.com/Deputy-Spartan/Spartacus/releases/download/collection-check/Collection-Check-Setup.exe";
+// The installer lives on a fixed GitHub release, replaced on each update. The
+// link goes through the API first so the owner's control hub can count downloads.
+const DOWNLOAD = `${(process.env.NEXT_PUBLIC_API_URL ?? "https://api.spartc.us").replace(/\/+$/, "")}/cc/download`;
 
 const STEPS = [
   { t: "Download and run the installer", d: "Windows may show “Windows protected your PC”. Click More info, then Run anyway. The app isn't code-signed yet, that's all the warning means." },
@@ -58,6 +59,11 @@ export default function CollectionCheckDownload() {
           <p>
             Collection Check only looks at the game window to read item pictures. It doesn&apos;t touch the game&apos;s files or memory, and it
             never sends screenshots anywhere.
+          </p>
+          <p>
+            While it runs, the app sends a few numbers about itself every 5 minutes (minutes used, how many reads it did and how fast, its memory
+            and CPU use, the app version and any app errors) so problems can be found and fixed. Nothing about your game account or your PC&apos;s
+            files is sent.
           </p>
           <p>
             Item data from{" "}

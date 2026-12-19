@@ -4459,4 +4459,57 @@ model CcUser {
   approvedAt    DateTime?
   lastSeenAt    DateTime?
   appVersion    String?
+  // Control hub: running totals and the last report the app sent.
+  totalMinutes  Int       @default(0)
+  totalScans    Int       @default(0)
+  lastStats     Json?
+  note          String?
+}
+
+// One row per person per day (UTC) of Collection Check use, from the app's 5-minute reports.
+model CcDay {
+  id            String   @id @default(cuid())
+  discordUserId String
+  day           String   // YYYY-MM-DD
+  minutes       Int      @default(0)
+  scans         Int      @default(0)
+  readMsSum     Float    @default(0)
+  readCount     Int      @default(0)
+  openMsSum     Float    @default(0)
+  openCount     Int      @default(0)
+  ramMbMax      Int      @default(0)
+  cpuMax        Float    @default(0)
+  errors        Int      @default(0)
+  version       String?
+
+  @@unique([discordUserId, day])
+  @@index([day])
+}
+
+// Problems the app reported (newest kept, older trimmed).
+model CcEvent {
+  id            String   @id @default(cuid())
+  discordUserId String
+  at            DateTime @default(now())
+  kind          String   // error | update | install
+  text          String
+  version       String?
+
+  @@index([at])
+}
+
+// Downloads from the download page, per day.
+model CcDownloadDay {
+  day   String @id // YYYY-MM-DD
+  count Int    @default(0)
+}
+
+// Owner controls for every copy of the app (one row, id "main").
+model CcSetting {
+  id         String   @id @default("main")
+  paused     Boolean  @default(false)
+  pauseText  String?
+  message    String?
+  minVersion String?
+  updatedAt  DateTime @updatedAt
 }

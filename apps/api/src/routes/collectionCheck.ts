@@ -114,16 +114,112 @@ function requireCcUser(req: CcRequest, res: Response, next: NextFunction) {
   }
 }
 
+const appVersionOf = (req: Request) => String(req.headers["x-cc-version"] ?? "").slice(0, 20) || null;
+
 async function seen(req: CcRequest) {
-  const version = String(req.headers["x-cc-version"] ?? "").slice(0, 20) || null;
-  return prisma.ccUser.update({ where: { discordUserId: req.cc!.id }, data: { lastSeenAt: new Date(), appVersion: version } }).catch(() => null);
+  const version = appVersionOf(req);
+  const before = await prisma.ccUser.findUnique({ where: { discordUserId: req.cc!.id } });
+  if (!before) return null;
+  if (version && before.appVersion && version !== before.appVersion) {
+    prisma.ccEvent.create({ data: { discordUserId: before.discordUserId, kind: "update", text: `Updated ${before.appVersion} → ${version}`, version } }).catch(() => null);
+  }
+  return prisma.ccUser.update({ where: { id: before.id }, data: { lastSeenAt: new Date(), appVersion: version ?? before.appVersion } }).catch(() => null);
 }
+
+// Owner controls (pause everyone, message to every app, oldest version allowed). Cached for 30 s.
+let settingsCache: { at: number; row: { paused: boolean; pauseText: string | null; message: string | null; minVersion: string | null } } | null = null;
+async function ccSettings() {
+  if (settingsCache && Date.now() - settingsCache.at < 30e3) return settingsCache.row;
+  const row = (await prisma.ccSetting.findUnique({ where: { id: "main" } }).catch(() => null)) ?? { paused: false, pauseText: null, message: null, minVersion: null };
+  settingsCache = { at: Date.now(), row: { paused: row.paused, pauseText: row.pauseText, message: row.message, minVersion: row.minVersion } };
+  return settingsCache.row;
+}
+// "1.1.10" vs "1.1.9": -1, 0 or 1.
+export function cmpVersion(a: string, b: string) {
+  const pa = a.split(".").map((n) => parseInt(n, 10) || 0), pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+const tooOld = (version: string | null, min: string | null) => !!(min && version && cmpVersion(version, min) < 0);
 
 // Who am I, and am I allowed in?
 router.get("/cc/me", requireCcUser, async (req: CcRequest, res) => {
   const row = await seen(req);
   if (!row) return res.status(401).json({ error: "SIGNED_OUT" }); // removed by the owner: sign in again
-  res.json({ username: row.username, avatar: row.avatar, discordUserId: row.discordUserId, approved: row.approved || isOwner(row.discordUserId), owner: isOwner(row.discordUserId) });
+  const owner = isOwner(row.discordUserId);
+  const s = await ccSettings();
+  const paused = s.paused && !owner;
+  res.json({
+    username: row.username, avatar: row.avatar, discordUserId: row.discordUserId,
+    // Paused for everyone reads as "not switched on" to older app versions too.
+    approved: (row.approved || owner) && !paused,
+    owner,
+    paused, pauseText: paused ? s.pauseText : null,
+    message: s.message,
+    minVersion: s.minVersion,
+    mustUpdate: !owner && tooOld(appVersionOf(req), s.minVersion),
+  });
+});
+
+// ---- usage reports from the app (every 5 minutes while it runs) ----
+const dayOf = (d = new Date()) => d.toISOString().slice(0, 10);
+const num = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
+
+router.post("/cc/stats", requireCcUser, async (req: CcRequest, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const minutes = Math.round(num(b.minutes, 10));
+  const scans = Math.round(num(b.scans, 20000));
+  const readMs = num(b.readMs, 5000), readCount = Math.round(num(b.readCount, 20000));
+  const openMs = num(b.openMs, 10000), openCount = Math.round(num(b.openCount, 5000));
+  const ramMb = Math.round(num(b.ramMb, 64000)), cpu = num(b.cpu, 100);
+  const errs = Array.isArray(b.errors) ? b.errors.filter((e): e is string => typeof e === "string").slice(0, 5).map((e) => e.slice(0, 300)) : [];
+  const version = appVersionOf(req);
+  const id = req.cc!.id;
+  const user = await prisma.ccUser.findUnique({ where: { discordUserId: id } });
+  if (!user) return res.status(401).json({ error: "SIGNED_OUT" });
+
+  const day = dayOf();
+  await prisma.ccDay.upsert({
+    where: { discordUserId_day: { discordUserId: id, day } },
+    create: { discordUserId: id, day, minutes, scans, readMsSum: readMs * readCount, readCount, openMsSum: openMs * openCount, openCount, ramMbMax: ramMb, cpuMax: cpu, errors: errs.length, version },
+    update: {
+      minutes: { increment: minutes }, scans: { increment: scans },
+      readMsSum: { increment: readMs * readCount }, readCount: { increment: readCount },
+      openMsSum: { increment: openMs * openCount }, openCount: { increment: openCount },
+      errors: { increment: errs.length }, version,
+    },
+  });
+  // Keep the day's highest memory / CPU.
+  await prisma.ccDay.updateMany({ where: { discordUserId: id, day, ramMbMax: { lt: ramMb } }, data: { ramMbMax: ramMb } });
+  await prisma.ccDay.updateMany({ where: { discordUserId: id, day, cpuMax: { lt: cpu } }, data: { cpuMax: cpu } });
+
+  const lastStats = {
+    at: new Date().toISOString(), readMs: readCount ? readMs : null, openMs: openCount ? openMs : null, ramMb, cpu,
+    os: typeof b.os === "string" ? b.os.slice(0, 60) : null, screen: typeof b.screen === "string" ? b.screen.slice(0, 30) : null,
+    scanOn: b.scanOn === true, game: b.game === true,
+  };
+  await prisma.ccUser.update({
+    where: { id: user.id },
+    data: { lastSeenAt: new Date(), appVersion: version ?? user.appVersion, totalMinutes: { increment: minutes }, totalScans: { increment: scans }, lastStats },
+  });
+  if (errs.length) {
+    await prisma.ccEvent.createMany({ data: errs.map((text) => ({ discordUserId: id, kind: "error", text, version })) });
+    // Keep the newest 500 events.
+    const old = await prisma.ccEvent.findMany({ orderBy: { at: "desc" }, skip: 500, select: { id: true } });
+    if (old.length) await prisma.ccEvent.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
+  }
+  res.json({ ok: true });
+});
+
+// ---- counted download link (the download page points here) ----
+const INSTALLER = "https://github.com/Deputy-Spartan/Spartacus/releases/download/collection-check/Collection-Check-Setup.exe";
+router.get("/cc/download", async (_req, res) => {
+  const day = dayOf();
+  await prisma.ccDownloadDay.upsert({ where: { day }, create: { day, count: 1 }, update: { count: { increment: 1 } } }).catch(() => null);
+  res.redirect(302, INSTALLER);
 });
 
 // The app's data, only for people who are turned on. Fixed list of sources, cached for 6 hours.
@@ -140,6 +236,11 @@ router.get("/cc/source/:name", requireCcUser, async (req: CcRequest, res) => {
   const row = await prisma.ccUser.findUnique({ where: { discordUserId: req.cc!.id } });
   if (!row) return res.status(401).json({ error: "SIGNED_OUT" });
   if (!row.approved && !isOwner(row.discordUserId)) return res.status(403).json({ error: "NOT_APPROVED" });
+  if (!isOwner(row.discordUserId)) {
+    const s = await ccSettings();
+    if (s.paused) return res.status(403).json({ error: "PAUSED" });
+    if (tooOld(appVersionOf(req), s.minVersion)) return res.status(426).json({ error: "UPDATE_NEEDED", minVersion: s.minVersion });
+  }
 
   let hit = sourceCache.get(req.params.name);
   if (!hit || Date.now() - hit.at > 6 * 3600e3) {
@@ -161,11 +262,130 @@ router.get("/cc/users", requireAuthOnly, requireOwner, async (_req, res) => {
   res.json(rows.map((r) => ({ ...r, owner: isOwner(r.discordUserId) })));
 });
 
+// GitHub's own download count for the files on the release (resets when a new version is uploaded). Cached 10 min.
+let ghCache: { at: number; body: { exe: number; updatedAt: string | null; version: string | null } | null } | null = null;
+async function githubCounts() {
+  if (ghCache && Date.now() - ghCache.at < 10 * 60e3) return ghCache.body;
+  try {
+    const r = await fetch("https://api.github.com/repos/Deputy-Spartan/Spartacus/releases/tags/collection-check", { headers: { "User-Agent": "Spartacus", Accept: "application/vnd.github+json" } });
+    if (!r.ok) throw new Error(String(r.status));
+    const j = (await r.json()) as { assets: Array<{ name: string; download_count: number; updated_at: string }> };
+    const exe = j.assets.find((a) => a.name === "Collection-Check-Setup.exe");
+    let version: string | null = null;
+    const yml = j.assets.find((a) => a.name === "latest.yml");
+    if (yml) {
+      const t = await fetch("https://github.com/Deputy-Spartan/Spartacus/releases/download/collection-check/latest.yml").then((x) => (x.ok ? x.text() : "")).catch(() => "");
+      version = /^version:\s*(\S+)/m.exec(t)?.[1] ?? null;
+    }
+    ghCache = { at: Date.now(), body: { exe: exe?.download_count ?? 0, updatedAt: exe?.updated_at ?? null, version } };
+  } catch {
+    ghCache = { at: Date.now(), body: ghCache?.body ?? null };
+  }
+  return ghCache.body;
+}
+
+// Everything the control hub shows.
+router.get("/cc/hub", requireAuthOnly, requireOwner, async (_req, res) => {
+  const now = Date.now();
+  const since30 = dayOf(new Date(now - 29 * 86400e3));
+  const [users, days, downloads, events, settings, gh] = await Promise.all([
+    prisma.ccUser.findMany({ orderBy: [{ approved: "asc" }, { requestedAt: "desc" }] }),
+    prisma.ccDay.findMany({ where: { day: { gte: since30 } } }),
+    prisma.ccDownloadDay.findMany({ orderBy: { day: "asc" } }),
+    prisma.ccEvent.findMany({ orderBy: { at: "desc" }, take: 100 }),
+    prisma.ccSetting.findUnique({ where: { id: "main" } }),
+    githubCounts(),
+  ]);
+  const seenWithin = (ms: number) => users.filter((u) => u.lastSeenAt && now - u.lastSeenAt.getTime() < ms).length;
+
+  // Per day for 30 days: people who used it, minutes, scans, average speed, downloads.
+  const dl = new Map(downloads.map((d) => [d.day, d.count]));
+  const daily = Array.from({ length: 30 }, (_, i) => {
+    const day = dayOf(new Date(now - (29 - i) * 86400e3));
+    const rows = days.filter((d) => d.day === day);
+    const rc = rows.reduce((a, d) => a + d.readCount, 0), oc = rows.reduce((a, d) => a + d.openCount, 0);
+    return {
+      day,
+      people: rows.filter((d) => d.minutes > 0).length,
+      minutes: rows.reduce((a, d) => a + d.minutes, 0),
+      scans: rows.reduce((a, d) => a + d.scans, 0),
+      readMs: rc ? rows.reduce((a, d) => a + d.readMsSum, 0) / rc : null,
+      openMs: oc ? rows.reduce((a, d) => a + d.openMsSum, 0) / oc : null,
+      errors: rows.reduce((a, d) => a + d.errors, 0),
+      downloads: dl.get(day) ?? 0,
+    };
+  });
+
+  // Per person over 30 days.
+  const per = new Map<string, { minutes: number; scans: number; readSum: number; readCount: number; openSum: number; openCount: number; ram: number; cpu: number; errors: number; days: number }>();
+  for (const d of days) {
+    const p = per.get(d.discordUserId) ?? { minutes: 0, scans: 0, readSum: 0, readCount: 0, openSum: 0, openCount: 0, ram: 0, cpu: 0, errors: 0, days: 0 };
+    p.minutes += d.minutes; p.scans += d.scans; p.readSum += d.readMsSum; p.readCount += d.readCount; p.openSum += d.openMsSum; p.openCount += d.openCount;
+    p.ram = Math.max(p.ram, d.ramMbMax); p.cpu = Math.max(p.cpu, d.cpuMax); p.errors += d.errors; if (d.minutes > 0) p.days++;
+    per.set(d.discordUserId, p);
+  }
+
+  const versions: Record<string, number> = {};
+  for (const u of users) if (u.appVersion && u.lastSeenAt && now - u.lastSeenAt.getTime() < 30 * 86400e3) versions[u.appVersion] = (versions[u.appVersion] ?? 0) + 1;
+
+  const names = new Map(users.map((u) => [u.discordUserId, u.username]));
+  res.json({
+    summary: {
+      signedIn: users.length,
+      approved: users.filter((u) => u.approved || isOwner(u.discordUserId)).length,
+      waiting: users.filter((u) => !u.approved && !isOwner(u.discordUserId)).length,
+      onlineNow: seenWithin(12 * 60e3),
+      today: seenWithin(24 * 3600e3),
+      week: seenWithin(7 * 86400e3),
+      month: seenWithin(30 * 86400e3),
+      downloadsTotal: downloads.reduce((a, d) => a + d.count, 0),
+      downloads30: daily.reduce((a, d) => a + d.downloads, 0),
+      minutes30: daily.reduce((a, d) => a + d.minutes, 0),
+      scans30: daily.reduce((a, d) => a + d.scans, 0),
+      errors30: daily.reduce((a, d) => a + d.errors, 0),
+    },
+    github: gh,
+    latestVersion: gh?.version ?? null,
+    versions,
+    daily,
+    users: users.map((u) => {
+      const p = per.get(u.discordUserId);
+      return {
+        ...u, owner: isOwner(u.discordUserId),
+        month: p ? { minutes: p.minutes, scans: p.scans, days: p.days, readMs: p.readCount ? p.readSum / p.readCount : null, openMs: p.openCount ? p.openSum / p.openCount : null, ramMb: p.ram, cpu: p.cpu, errors: p.errors } : null,
+      };
+    }),
+    events: events.map((e) => ({ ...e, username: names.get(e.discordUserId) ?? e.discordUserId })),
+    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null },
+  });
+});
+
+router.patch("/cc/settings", requireAuthOnly, requireOwner, async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const data: { paused?: boolean; pauseText?: string | null; message?: string | null; minVersion?: string | null } = {};
+  if (typeof b.paused === "boolean") data.paused = b.paused;
+  if ("pauseText" in b) data.pauseText = text(b.pauseText, 300);
+  if ("message" in b) data.message = text(b.message, 500);
+  if ("minVersion" in b) {
+    const v = text(b.minVersion, 20);
+    if (v && !/^\d+\.\d+\.\d+$/.test(v)) return res.status(400).json({ error: "Version looks like 1.1.3" });
+    data.minVersion = v;
+  }
+  const row = await prisma.ccSetting.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
+  settingsCache = null;
+  res.json(row);
+});
+
 router.patch("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) => {
-  const { approved } = req.body as { approved?: boolean };
-  if (typeof approved !== "boolean") return res.status(400).json({ error: "approved must be true or false" });
+  const { approved, note } = req.body as { approved?: boolean; note?: string | null };
   const before = await prisma.ccUser.findUnique({ where: { id: req.params.id } });
   if (!before) return res.status(404).json({ error: "Not found" });
+  if (note !== undefined) {
+    const row = await prisma.ccUser.update({ where: { id: before.id }, data: { note: typeof note === "string" && note.trim() ? note.trim().slice(0, 300) : null } });
+    if (typeof approved !== "boolean") return res.json(row);
+  }
+  if (typeof approved !== "boolean") return res.status(400).json({ error: "approved must be true or false" });
   const row = await prisma.ccUser.update({ where: { id: before.id }, data: { approved, approvedAt: approved ? new Date() : null } });
   if (approved && !before.approved) {
     sendDirectMessage(row.discordUserId, {
@@ -176,7 +396,8 @@ router.patch("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) =>
 });
 
 router.delete("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) => {
-  await prisma.ccUser.delete({ where: { id: req.params.id } }).catch(() => null);
+  const row = await prisma.ccUser.delete({ where: { id: req.params.id } }).catch(() => null);
+  if (row) await prisma.ccDay.deleteMany({ where: { discordUserId: row.discordUserId } }).catch(() => null);
   res.status(204).send();
 });
 

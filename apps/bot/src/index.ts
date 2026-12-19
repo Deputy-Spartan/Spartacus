@@ -394,6 +394,7 @@ export function startBot() {
     import("./modules/guard/activity").then((m) => { m.startInactiveJob(c); m.startStaffBoardJob(c); }).catch(() => null);
     import("./modules/guard/scamLinks").then((m) => m.startScamListRefresh()).catch(() => null);
     import("./modules/community/gameIntel").then((m) => m.startGameIntelJobs(c)).catch(() => null);
+    import("./modules/community/tempChannels").then((m) => m.startTempChannelSweep(c)).catch(() => null);
 
     const { primeAllGuildInvites, loadLinkOwners, startInviteRewardJob } = await import("./modules/community/inviteTracking");
     await loadLinkOwners().catch(() => null);

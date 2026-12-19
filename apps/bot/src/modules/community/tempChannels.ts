@@ -1,4 +1,4 @@
-import { ChannelType, Events, VoiceState, type Guild, type GuildMember, type VoiceChannel } from "discord.js";
+import { ChannelType, Events, VoiceState, type Client, type Guild, type GuildMember, type VoiceChannel } from "discord.js";
 import type { TempChannelLobby } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
@@ -133,7 +133,9 @@ async function handleJoin(state: VoiceState) {
     where: { guildId: state.guild.id, lobbyChannelId: state.channelId as string },
   });
   if (!lobby || !lobby.joinToCreate || !state.member) return;
-  await createSquad(state.guild, state.member, lobby);
+  const squad = await createSquad(state.guild, state.member, lobby);
+  // Left while it was still being set up, before the bot knew it was a squad.
+  if (squad && squad.members.size === 0) await scheduleEmptyCheck(state.guild, squad.id);
 }
 
 // Deletes the squad channel after the lobby's wait if it's still empty, then
@@ -166,6 +168,31 @@ export async function scheduleEmptyCheck(guild: Guild, channelId: string, delayS
       await removeEmptyGameCategory(guild, parentId).catch(() => null);
     }, wait * 1000)
   );
+}
+
+// Delete timers live in memory, so a bot restart (or a leave missed while the
+// bot was offline) leaves empty squads behind. This finds them on start and
+// every few minutes after, and forgets squads whose channel was removed by hand.
+export function startTempChannelSweep(client: Client) {
+  const sweep = async () => {
+    const instances = await prisma.tempChannelInstance.findMany().catch(() => []);
+    for (const instance of instances) {
+      if (deleteTimers.has(instance.id)) continue;
+      const guild = client.guilds.cache.get(instance.guildId);
+      if (!guild) continue;
+      const channel = await guild.channels.fetch(instance.channelId).catch((err) => (err?.code === 10003 ? "gone" : null));
+      if (channel === "gone") {
+        await scheduleEmptyCheck(guild, instance.channelId, 0);
+        continue;
+      }
+      if (!channel || !channel.isVoiceBased() || channel.members.size > 0) continue;
+      // Just made from the panel: give the owner time to join first.
+      const age = (Date.now() - instance.createdAt.getTime()) / 1000;
+      await scheduleEmptyCheck(guild, instance.channelId, age < 120 ? 120 - age : undefined);
+    }
+  };
+  setTimeout(() => void sweep().catch(() => null), 15_000);
+  setInterval(() => void sweep().catch(() => null), 5 * 60_000);
 }
 
 async function handleLeaveCheck(state: VoiceState) {

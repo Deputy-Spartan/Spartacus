@@ -139,8 +139,14 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
       return void (await interaction.reply({ embeds: await tempGuideEmbeds(interaction.guild, lobby), ephemeral: true }));
     }
 
+    // Locking changes several permissions and the limit saves the channel, which can
+    // take longer than the 3 seconds Discord waits, so answer first and finish after.
+    const slow = (prefix === "tvc" && action === "lock") || (prefix === "tvcm" && action === "limit");
+    if (slow) await interaction.deferReply({ ephemeral: true });
+    const say = (content: string) => (interaction.deferred ? interaction.editReply(content) : interaction.reply({ content, ephemeral: true }));
+
     const channel = await ownedChannel(interaction, channelId);
-    if (typeof channel === "string") return void (await interaction.reply({ content: channel, ephemeral: true }));
+    if (typeof channel === "string") return void (await say(channel));
 
     if (prefix === "tvc" && action === "game" && interaction.isStringSelectMenu()) {
       const pick = interaction.values[0];
@@ -172,16 +178,17 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
         const locked = channel.permissionOverwrites.cache.get(everyone)?.deny.has("Connect");
         if (locked) {
           await channel.lockPermissions();
-          return void (await interaction.reply({ content: "🔓 Unlocked. Anyone who can see it can join.", ephemeral: true }));
+          return void (await say("🔓 Unlocked. Anyone who can see it can join."));
         }
         // Role allows beat an @everyone deny, so every role that can join is closed off,
         // and the people already inside get their own pass.
-        for (const o of channel.permissionOverwrites.cache.values()) {
-          if (o.type === OverwriteType.Role && (o.allow.has("Connect") || o.id === everyone)) await channel.permissionOverwrites.edit(o.id, { Connect: false });
-        }
-        if (!channel.permissionOverwrites.cache.has(everyone)) await channel.permissionOverwrites.edit(everyone, { Connect: false });
-        for (const member of channel.members.values()) await channel.permissionOverwrites.edit(member.id, { Connect: true });
-        return void (await interaction.reply({ content: "🔒 Locked. Only the people inside now can join.", ephemeral: true }));
+        const roles = [...channel.permissionOverwrites.cache.values()].filter((o) => o.type === OverwriteType.Role && (o.allow.has("Connect") || o.id === everyone)).map((o) => o.id);
+        if (!roles.includes(everyone)) roles.push(everyone);
+        await Promise.all([
+          ...roles.map((id) => channel.permissionOverwrites.edit(id, { Connect: false })),
+          ...[...channel.members.keys()].map((id) => channel.permissionOverwrites.edit(id, { Connect: true })),
+        ]);
+        return void (await say("🔒 Locked. Only the people inside now can join."));
       }
     }
 
@@ -196,9 +203,9 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
         return void (await interaction.editReply(done ? `✏️ Renamed to **${value.slice(0, 90)}**. Discord allows 2 renames every 10 minutes.` : `✏️ It will be **${value.slice(0, 90)}**. ${HELD}`));
       }
       const limit = Number(value);
-      if (!Number.isInteger(limit) || limit < 0 || limit > 99) return void (await interaction.reply({ content: "Pick a number from 0 to 99.", ephemeral: true }));
+      if (!Number.isInteger(limit) || limit < 0 || limit > 99) return void (await say("Pick a number from 0 to 99."));
       await channel.setUserLimit(limit);
-      return void (await interaction.reply({ content: limit ? `👥 Limit set to ${limit}.` : "👥 No limit.", ephemeral: true }));
+      return void (await say(limit ? `👥 Limit set to ${limit}.` : "👥 No limit."));
     }
   } catch (err) {
     logError("bot", err, interaction.guildId ?? undefined);

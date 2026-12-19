@@ -1121,6 +1121,12 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     steps: ["Use Bot Status for a manual override, with an optional message.", "Under Access Control, Approve or Deny pending requests.", "Revoke access under Active Access.", "Use + Grant Access to add someone by Discord ID.", "Check the Audit Log for recent activity."],
     tips: ["Read Danger zone actions carefully before using them."],
   },
+  "/collection-check": {
+    title: "Collection Check",
+    purpose: "Who can use the Collection Check desktop app (the ROB RUN keep/sell overlay). Only the owner can use this.",
+    steps: ["Send people the download page: spartc.us/collection-check.", "When they sign in, you get a Discord DM and they show under Waiting for access.", "Flip their switch on. The app starts for them and they get a DM.", "Flip it off to stop the app for them, or Remove them from the list."],
+    tips: ["Your own account is always let in."],
+  },
   "/whats-new": {
     title: "What's New",
     purpose: "Posts update notes for dashboard users. Only the owner can post.",

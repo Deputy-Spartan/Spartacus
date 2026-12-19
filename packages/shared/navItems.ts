@@ -204,6 +204,7 @@ export const OWNER_NAV_SECTION: NavSection = {
   items: [
     { href: "/bot-customization", label: "Bot Customization", icon: "🤖" },
     { href: "/owner-panel", label: "Command Center", icon: "🔑" },
+    { href: "/collection-check", label: "Collection Check", icon: "🎯" },
     { href: "/quick-links", label: "Quick Links", icon: "🔗" },
     { href: "/og-store", label: "Store", icon: "🛒" },
     { href: "/front-page", label: "Front Page", icon: "🏠" },

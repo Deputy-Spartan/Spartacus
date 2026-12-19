@@ -88,7 +88,7 @@ export async function ccLoginCallback(req: Request, res: Response, code: string,
       embeds: [{
         color: 0xf5b942,
         title: "🎯 New Collection Check sign-in",
-        description: `**${name}** (\`${user.id}\`) signed in to Collection Check and is waiting for access.\n\nTurn them on in the dashboard: **Command Center → Collection Check** tab${dash ? ` (${dash})` : ""}.`,
+        description: `**${name}** (\`${user.id}\`) signed in to Collection Check and is waiting for access.\n\nTurn them on in the dashboard: **Owner Only → Collection Check** page${dash ? ` (${dash})` : ""}.`,
         timestamp: new Date().toISOString(),
       }],
     }).catch(() => null);

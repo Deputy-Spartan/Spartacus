@@ -2410,6 +2410,20 @@ export interface AccessStatus {
   message: string | null;
 }
 
+// Collection Check desktop app users (owner turns each one on or off).
+export interface CcUserRow {
+  id: string;
+  discordUserId: string;
+  username: string;
+  avatar: string | null;
+  approved: boolean;
+  requestedAt: string;
+  approvedAt: string | null;
+  lastSeenAt: string | null;
+  appVersion: string | null;
+  owner: boolean;
+}
+
 export interface AccessRequestRow {
   id: string;
   discordUserId: string;
@@ -2959,6 +2973,9 @@ export const api = {
   requestAccess: (message?: string) =>
     request<AccessRequestRow>("/access-requests", { method: "POST", body: JSON.stringify({ message }) }),
   getAccessRequests: () => request<AccessRequestRow[]>("/access-requests"),
+  getCcUsers: () => request<CcUserRow[]>("/cc/users"),
+  setCcUserApproved: (id: string, approved: boolean) => request<CcUserRow>(`/cc/users/${id}`, { method: "PATCH", body: JSON.stringify({ approved }) }),
+  removeCcUser: (id: string) => request<void>(`/cc/users/${id}`, { method: "DELETE" }),
   approveAccessRequest: (id: string) => request<DashboardAccessRow>(`/access-requests/${id}/approve`, { method: "POST" }),
   denyAccessRequest: (id: string) => request(`/access-requests/${id}/deny`, { method: "POST" }),
   getDashboardAccess: () => request<DashboardAccessRow[]>("/dashboard-access"),

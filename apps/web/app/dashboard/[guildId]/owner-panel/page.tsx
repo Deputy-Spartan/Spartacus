@@ -8,9 +8,10 @@ import { FormError } from "../../../../components/ui/FormError";
 import { api, type AccessAuditEntryRow, type AccessRequestRow, type BotConfigRow, type DashboardAccessRow } from "../../../../lib/api";
 import { useOwnerGuard } from "../../../../lib/useOwnerGuard";
 import { AiUsagePanel } from "../../../../components/owner/AiUsagePanel";
+import { CollectionCheckPanel } from "../../../../components/owner/CollectionCheckPanel";
 import { useBotStatus, notifyBotStatusChanged } from "../../../../lib/useBotStatus";
 
-type Section = "access" | "status" | "ai";
+type Section = "access" | "status" | "ai" | "cc";
 type Tab = "active" | "grant" | "audit";
 
 type OverrideValue = "" | "ONLINE" | "OFFLINE" | "MAINTENANCE";
@@ -113,6 +114,10 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
   const ownerAccess = useOwnerGuard(params.guildId);
   const confirm = useConfirm();
   const [section, setSection] = useState<Section>("access");
+  // ?tab=collection-check opens that tab (the link in the new sign-in DM).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "collection-check") setSection("cc");
+  }, []);
   const [tab, setTab] = useState<Tab>("active");
   const [requests, setRequests] = useState<AccessRequestRow[] | null>(null);
   const [access, setAccess] = useState<DashboardAccessRow[] | null>(null);
@@ -243,6 +248,15 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
           ].join(" ")}
         >
           AI Usage
+        </button>
+        <button
+          onClick={() => setSection("cc")}
+          className={[
+            "px-4 py-2.5 text-sm font-medium border-b-2 transition-colors",
+            section === "cc" ? "border-neon-blue text-neon-blue" : "border-transparent text-slate-500 hover:text-slate-300",
+          ].join(" ")}
+        >
+          Collection Check
         </button>
       </div>
 
@@ -446,6 +460,7 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
 
       {section === "status" && <ManualOverrideCard />}
       {section === "ai" && <AiUsagePanel />}
+      {section === "cc" && <CollectionCheckPanel />}
     </div>
   );
 }

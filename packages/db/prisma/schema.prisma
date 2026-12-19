@@ -4445,3 +4445,18 @@ model CommandUse {
   @@unique([guildId, day, command, userId])
   @@index([guildId, day])
 }
+// ---- Collection Check (desktop app) ----
+// Everyone who signed in to the Collection Check app with Discord. Only the
+// owner can turn access on or off (Collection Check page on the dashboard);
+// the app's item data is only served to approved users.
+model CcUser {
+  id            String    @id @default(cuid())
+  discordUserId String    @unique
+  username      String
+  avatar        String?
+  approved      Boolean   @default(false)
+  requestedAt   DateTime  @default(now())
+  approvedAt    DateTime?
+  lastSeenAt    DateTime?
+  appVersion    String?
+}

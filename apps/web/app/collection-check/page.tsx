@@ -7,6 +7,12 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "ROB RUN Tool · free helper app for ROB RUN",
   description: "ROB RUN Tool: a free Windows helper for ROB RUN. Keep/sell labels, prison years, court ruling, stash and unlock tracking.",
+  icons: { icon: "/rob-run-tool.png", apple: "/rob-run-tool.png" },
+  openGraph: {
+    title: "ROB RUN Tool",
+    description: "Free Windows helper for ROB RUN: keep/sell labels, prison years, court ruling, stash and unlock tracking.",
+    images: [{ url: "/rob-run-tool.png", width: 512, height: 512, alt: "ROB RUN Tool logo" }],
+  },
 };
 
 // The installer lives on a fixed GitHub release, replaced on each update. The
@@ -29,7 +35,11 @@ export default function CollectionCheckDownload() {
             spartc.us
           </a>
         </p>
-        <h1 className="text-4xl font-bold text-white mt-3">ROB RUN Tool</h1>
+        <div className="mt-4 flex items-center gap-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/rob-run-tool.png" alt="ROB RUN Tool logo" width={96} height={96} className="h-24 w-24 shrink-0 drop-shadow-[0_8px_24px_rgba(242,179,61,0.35)]" />
+          <h1 className="text-4xl font-bold text-white">ROB RUN Tool</h1>
+        </div>
         <p className="text-lg text-slate-400 mt-2 max-w-2xl">
           A ROB RUN overlay that reads your inventory and labels every item: <span className="text-emerald-400 font-semibold">KEEP</span> what the
           Collection Table still needs, <span className="text-amber-400 font-semibold">SELL</span> the rest. It also tracks your prison

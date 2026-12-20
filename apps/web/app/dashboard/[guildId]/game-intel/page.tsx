@@ -532,7 +532,7 @@ export default function GameIntelPage({ params }: { params: { guildId: string } 
           {game?.id === "rob-run" && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">🎯 Collection Check: free ROB RUN overlay for Windows</p>
+                <p className="text-sm font-semibold">🎯 ROB RUN Tool: free ROB RUN helper app for Windows</p>
                 <p className="text-xs text-slate-400">Reads your inventory and labels each item KEEP (the Collection Table still needs it) or SELL. Members sign in with Discord and are let in by hand.</p>
               </div>
               <a href="/collection-check" target="_blank" rel="noreferrer" className="shrink-0 rounded-lg bg-amber-400 px-3.5 py-2 text-sm font-semibold text-slate-950 hover:brightness-110">

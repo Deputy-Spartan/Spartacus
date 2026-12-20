@@ -5,8 +5,8 @@ import type { Metadata } from "next";
 // switches the person on in Command Center → Collection Check.
 
 export const metadata: Metadata = {
-  title: "Collection Check · ROB RUN overlay",
-  description: "A ROB RUN overlay that labels what to keep for the Collection Table and what to sell.",
+  title: "ROB RUN Tool · free helper app for ROB RUN",
+  description: "ROB RUN Tool: a free Windows helper for ROB RUN. Keep/sell labels, prison years, court ruling, stash and unlock tracking.",
 };
 
 // The installer lives on a fixed GitHub release, replaced on each update. The
@@ -29,10 +29,11 @@ export default function CollectionCheckDownload() {
             spartc.us
           </a>
         </p>
-        <h1 className="text-4xl font-bold text-white mt-3">Collection Check</h1>
+        <h1 className="text-4xl font-bold text-white mt-3">ROB RUN Tool</h1>
         <p className="text-lg text-slate-400 mt-2 max-w-2xl">
           A ROB RUN overlay that reads your inventory and labels every item: <span className="text-emerald-400 font-semibold">KEEP</span> what the
-          Collection Table still needs, <span className="text-amber-400 font-semibold">SELL</span> the rest.
+          Collection Table still needs, <span className="text-amber-400 font-semibold">SELL</span> the rest. It also tracks your prison
+          years, court ruling, stash, bank and unlocks on its own, just by reading the screen.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -57,7 +58,7 @@ export default function CollectionCheckDownload() {
 
         <div className="mt-10 space-y-2 text-sm text-slate-500">
           <p>
-            Collection Check only looks at the game window to read item pictures. It doesn&apos;t touch the game&apos;s files or memory, and it
+            ROB RUN Tool only looks at the game window to read item pictures. It doesn&apos;t touch the game&apos;s files or memory, and it
             never sends screenshots anywhere.
           </p>
           <p>

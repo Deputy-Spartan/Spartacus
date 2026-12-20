@@ -256,7 +256,7 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
             section === "cc" ? "border-neon-blue text-neon-blue" : "border-transparent text-slate-500 hover:text-slate-300",
           ].join(" ")}
         >
-          Collection Check
+          ROB RUN Tool
         </button>
       </div>
 

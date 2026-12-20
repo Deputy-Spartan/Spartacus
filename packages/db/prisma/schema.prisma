@@ -4511,6 +4511,8 @@ model CcSetting {
   pauseText  String?
   message    String?
   minVersion String?
+  layout     String? // dashboard layout (JSON) the owner published to every app
+  layoutAt   DateTime?
   updatedAt  DateTime @updatedAt
 }
 

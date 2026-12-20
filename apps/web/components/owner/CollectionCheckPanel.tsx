@@ -244,7 +244,7 @@ export function CollectionCheckPanel() {
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
       {hub.settings.paused && (
-        <p className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">⏸ Collection Check is paused for everyone (except you). Turn it back on in Controls.</p>
+        <p className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">⏸ ROB RUN Tool is paused for everyone (except you). Turn it back on in Controls.</p>
       )}
 
       {tab === "overview" && (
@@ -407,12 +407,12 @@ export function CollectionCheckPanel() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="font-medium">Pause the app for everyone</p>
-                <p className="text-xs text-slate-500">Stops Collection Check for everyone but you, e.g. while a game update breaks it. People keep their access and it starts again by itself when you turn this off.</p>
+                <p className="text-xs text-slate-500">Stops ROB RUN Tool for everyone but you, e.g. while a game update breaks it. People keep their access and it starts again by itself when you turn this off.</p>
               </div>
               <ToggleSwitch
                 enabled={hub.settings.paused}
                 onChange={async (v) => {
-                  if (v && !(await confirm("Pause Collection Check for everyone (except you)?"))) return;
+                  if (v && !(await confirm("Pause ROB RUN Tool for everyone (except you)?"))) return;
                   saveSettings({ paused: v }, v ? "paused for everyone" : "running again");
                 }}
                 label="Pause for everyone"
@@ -424,7 +424,7 @@ export function CollectionCheckPanel() {
                 value={form.pauseText}
                 maxLength={300}
                 onChange={(e) => setForm({ ...form, pauseText: e.target.value })}
-                placeholder="Collection Check is paused for everyone right now. It starts again by itself when it's back on."
+                placeholder="ROB RUN Tool is paused for everyone right now. It starts again by itself when it's back on."
                 className="mt-1 w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-slate-200"
               />
             </label>
@@ -434,7 +434,7 @@ export function CollectionCheckPanel() {
           </NeonCard>
           <NeonCard>
             <p className="font-medium">Message to everyone</p>
-            <p className="text-xs text-slate-500 mb-2">Shows at the top of everyone's Collection Check dashboard (Home page). Leave empty to show nothing.</p>
+            <p className="text-xs text-slate-500 mb-2">Shows at the top of everyone's ROB RUN Tool dashboard (Home page). Leave empty to show nothing.</p>
             <textarea
               value={form.message}
               maxLength={500}

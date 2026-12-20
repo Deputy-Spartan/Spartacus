@@ -314,6 +314,26 @@ router.delete("/cc/items/:id", requireCcUser, async (req: CcRequest, res) => {
   res.json({ ok: true });
 });
 
+// ---- dashboard layout: the owner publishes one from the app, every app picks it up ----
+router.get("/cc/layout", requireCcUser, async (req: CcRequest, res) => {
+  if (!(await ccAllowed(req, res))) return;
+  const row = await prisma.ccSetting.findUnique({ where: { id: "main" }, select: { layout: true, layoutAt: true } }).catch(() => null);
+  let layout: unknown = null;
+  try { layout = row?.layout ? JSON.parse(row.layout) : null; } catch { layout = null; }
+  res.json({ layout, at: row?.layoutAt ?? null });
+});
+
+router.put("/cc/layout", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can publish a layout." });
+  const L = (req.body ?? {}).layout as { tabs?: unknown; items?: unknown } | null;
+  if (L !== null && (typeof L !== "object" || !Array.isArray(L.tabs) || !Array.isArray(L.items))) return res.status(400).json({ error: "That layout looks broken." });
+  const text = L === null ? null : JSON.stringify(L);
+  if (text && text.length > 60000) return res.status(400).json({ error: "That layout is too big." });
+  const data = { layout: text, layoutAt: new Date() };
+  await prisma.ccSetting.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
+  res.json({ ok: true });
+});
+
 // ---- owner (dashboard) ----
 
 router.get("/cc/users", requireAuthOnly, requireOwner, async (_req, res) => {

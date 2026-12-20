@@ -175,7 +175,7 @@ router.post("/cc/stats", requireCcUser, async (req: CcRequest, res) => {
   const readMs = num(b.readMs, 5000), readCount = Math.round(num(b.readCount, 20000));
   const openMs = num(b.openMs, 10000), openCount = Math.round(num(b.openCount, 5000));
   const ramMb = Math.round(num(b.ramMb, 64000)), cpu = num(b.cpu, 100);
-  const errs = Array.isArray(b.errors) ? b.errors.filter((e): e is string => typeof e === "string").slice(0, 5).map((e) => e.slice(0, 300)) : [];
+  const errs = Array.isArray(b.errors) ? b.errors.filter((e): e is string => typeof e === "string").slice(0, 10).map((e) => e.slice(0, 300)) : [];
   const version = appVersionOf(req);
   const id = req.cc!.id;
   const user = await prisma.ccUser.findUnique({ where: { discordUserId: id } });
@@ -253,6 +253,65 @@ router.get("/cc/source/:name", requireCcUser, async (req: CcRequest, res) => {
     sourceCache.set(req.params.name, hit);
   }
   res.type(src.type).send(hit.body);
+});
+
+// ---- items the owner taught in the app and shared with everyone ----
+// Every app downloads this list on start and every 30 minutes, and each picture once (again when its hash changes).
+async function ccAllowed(req: CcRequest, res: Response) {
+  const row = await prisma.ccUser.findUnique({ where: { discordUserId: req.cc!.id } });
+  if (!row) { res.status(401).json({ error: "SIGNED_OUT" }); return false; }
+  if (isOwner(row.discordUserId)) return true;
+  if (!row.approved) { res.status(403).json({ error: "NOT_APPROVED" }); return false; }
+  const s = await ccSettings();
+  if (s.paused) { res.status(403).json({ error: "PAUSED" }); return false; }
+  return true;
+}
+const ITEM_ID = /^[\w-]{4,40}$/;
+const ITEM_CATS = ["valuables", "weapons", "ammo-grenades", "armor-bags", "keys-tools", "drugs", "medicine", "car-upgrades", "base", "vehicles"];
+const itemFields = { id: true, name: true, size: true, sell: true, cat: true, type: true, rarity: true, hash: true, updatedAt: true } as const;
+
+router.get("/cc/items", requireCcUser, async (req: CcRequest, res) => {
+  if (!(await ccAllowed(req, res))) return;
+  const items = await prisma.ccItem.findMany({ select: itemFields, orderBy: { createdAt: "asc" } });
+  res.json({ items });
+});
+
+router.get("/cc/items/:id/png", requireCcUser, async (req: CcRequest, res) => {
+  if (!(await ccAllowed(req, res))) return;
+  const it = ITEM_ID.test(req.params.id) ? await prisma.ccItem.findUnique({ where: { id: req.params.id }, select: { png: true } }) : null;
+  if (!it) return res.status(404).json({ error: "No such item" });
+  res.json({ png: it.png });
+});
+
+// Sharing and taking back: the owner only, from the app.
+router.post("/cc/items", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can share items." });
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const id = String(b.id ?? ""), name = String(b.name ?? "").trim().slice(0, 60);
+  const sz = String(b.size ?? "").replace(/\s/g, "").match(/^([1-6])[x×]([1-6])$/i);
+  const png = String(b.png ?? "").replace(/^data:image\/png;base64,/, "");
+  const hash = String(b.hash ?? "");
+  if (!ITEM_ID.test(id) || !name || !sz) return res.status(400).json({ error: "The item needs an id, a name and a size." });
+  if (!/^[A-Za-z0-9+/=]+$/.test(png) || png.length < 200 || png.length > 2_000_000 || !Buffer.from(png.slice(0, 16), "base64").subarray(1, 4).equals(Buffer.from("PNG"))) {
+    return res.status(400).json({ error: "The picture must be a PNG under 1.5 MB." });
+  }
+  if (!/^[0-9a-f]{8,40}$/.test(hash)) return res.status(400).json({ error: "Missing picture hash." });
+  const data = {
+    name, size: `${sz[1]} × ${sz[2]}`,
+    sell: Math.max(0, Math.min(1e9, Math.round(Number(b.sell) || 0))),
+    cat: ITEM_CATS.includes(String(b.cat)) ? String(b.cat) : "valuables",
+    type: String(b.type ?? "").trim().slice(0, 40) || "Custom",
+    rarity: Number.isInteger(Number(b.rarity)) && Number(b.rarity) >= 0 && Number(b.rarity) <= 6 ? Number(b.rarity) : 0,
+    hash, png, by: req.cc!.id,
+  };
+  await prisma.ccItem.upsert({ where: { id }, create: { id, ...data }, update: data });
+  res.json({ ok: true });
+});
+
+router.delete("/cc/items/:id", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can take items back." });
+  if (ITEM_ID.test(req.params.id)) await prisma.ccItem.deleteMany({ where: { id: req.params.id } });
+  res.json({ ok: true });
 });
 
 // ---- owner (dashboard) ----
@@ -398,6 +457,17 @@ router.patch("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) =>
 router.delete("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) => {
   const row = await prisma.ccUser.delete({ where: { id: req.params.id } }).catch(() => null);
   if (row) await prisma.ccDay.deleteMany({ where: { discordUserId: row.discordUserId } }).catch(() => null);
+  res.status(204).send();
+});
+
+// Shared items on the control hub: see them with their pictures, take one back.
+router.get("/cc/hub/items", requireAuthOnly, requireOwner, async (_req, res) => {
+  const rows = await prisma.ccItem.findMany({ orderBy: { createdAt: "desc" } });
+  res.json(rows.map(({ by: _by, ...r }) => r));
+});
+
+router.delete("/cc/hub/items/:id", requireAuthOnly, requireOwner, async (req, res) => {
+  await prisma.ccItem.deleteMany({ where: { id: req.params.id } });
   res.status(204).send();
 });
 

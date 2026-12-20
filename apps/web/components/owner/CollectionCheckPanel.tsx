@@ -5,7 +5,7 @@ import { NeonCard } from "../ui/NeonCard";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { DiscordAvatar } from "../ui/DiscordUser";
 import { useConfirm } from "../ui/ConfirmDialog";
-import { api, type CcHub, type CcHubDay, type CcHubUser } from "../../lib/api";
+import { api, type CcHub, type CcHubDay, type CcHubUser, type CcSharedItem } from "../../lib/api";
 
 // Owner: the Collection Check control hub. Who has the app, who uses it,
 // downloads, speed, problems, and controls for every copy of the app.
@@ -29,7 +29,7 @@ const cmp = (a: string, b: string) => {
   return 0;
 };
 
-type Tab = "overview" | "people" | "speed" | "controls";
+type Tab = "overview" | "people" | "speed" | "items" | "controls";
 
 // One-series bar chart: rounded tops on a baseline, 2px gaps, hover shows the day and value.
 function Bars({ days, value, fmt, label }: { days: CcHubDay[]; value: (d: CcHubDay) => number | null; fmt: (v: number) => string; label: string }) {
@@ -84,6 +84,18 @@ export function CollectionCheckPanel() {
   const [form, setForm] = useState({ message: "", pauseText: "", minVersion: "" });
   const [open, setOpen] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
+  const [items, setItems] = useState<CcSharedItem[] | null>(null);
+  const loadItems = () => api.getCcItems().then(setItems).catch(() => setError("Could not load the shared items."));
+  useEffect(() => {
+    if (tab === "items" && !items) loadItems();
+  }, [tab]);
+  async function takeBack(it: CcSharedItem) {
+    if (!(await confirm(`Take ${it.name} back from everyone? Every app drops this picture within 30 minutes.`))) return;
+    setBusy(it.id);
+    await api.removeCcItem(it.id).catch(() => setError(`Could not remove ${it.name}.`));
+    setBusy(null);
+    loadItems();
+  }
 
   const load = () =>
     api
@@ -153,6 +165,7 @@ export function CollectionCheckPanel() {
     ["overview", "Overview"],
     ["people", `People (${hub.users.length})`],
     ["speed", "Speed & problems"],
+    ["items", `Shared items${items ? ` (${items.length})` : ""}`],
     ["controls", "Controls"],
   ];
 
@@ -353,6 +366,38 @@ export function CollectionCheckPanel() {
             )}
           </NeonCard>
         </>
+      )}
+
+      {tab === "items" && (
+        <NeonCard>
+          <p className="font-medium">Items shared with everyone</p>
+          <p className="text-xs text-slate-500 mb-3">
+            Teach an item in your own app (Collection Check › Add &amp; fix items), then switch on <b>Shared with everyone</b> next to it. Every app downloads it within 30 minutes, or right away with <b>Get the owner&apos;s items now</b>.
+          </p>
+          {!items ? (
+            <p className="text-xs text-slate-500">Loading…</p>
+          ) : items.length === 0 ? (
+            <p className="text-xs text-slate-500">Nothing shared yet.</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {items.map((it) => (
+                <div key={it.id} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[.03] p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`data:image/png;base64,${it.png}`} alt="" className="h-14 w-24 object-contain rounded bg-black/30" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-white truncate">{it.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {it.size} · ${nf(it.sell)} · {it.cat} · shared {ago(it.updatedAt)}
+                    </p>
+                  </div>
+                  <button disabled={busy === it.id} onClick={() => takeBack(it)} className="text-xs px-2.5 py-1 rounded-md bg-white/10 hover:bg-red-500/20 hover:text-red-200 disabled:opacity-50">
+                    Take back
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </NeonCard>
       )}
 
       {tab === "controls" && (

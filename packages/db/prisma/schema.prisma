@@ -4513,3 +4513,19 @@ model CcSetting {
   minVersion String?
   updatedAt  DateTime @updatedAt
 }
+
+// Items the owner taught in the app and shared with every copy (a picture cut from the game + name/size/price).
+model CcItem {
+  id        String   @id // the app's own id for the item
+  name      String
+  size      String   // "4 × 2"
+  sell      Int      @default(0)
+  cat       String
+  type      String
+  rarity    Int      @default(0)
+  hash      String   // first 16 hex of the picture's sha1: apps re-download when it changes
+  png       String   // base64 PNG
+  by        String   // Discord id of who shared it
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

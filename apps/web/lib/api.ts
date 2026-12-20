@@ -2431,6 +2431,7 @@ export interface CcHubUser extends CcUserRow {
   month: { minutes: number; scans: number; days: number; readMs: number | null; openMs: number | null; ramMb: number; cpu: number; errors: number } | null;
 }
 export interface CcHubDay { day: string; people: number; minutes: number; scans: number; readMs: number | null; openMs: number | null; errors: number; downloads: number }
+export interface CcSharedItem { id: string; name: string; size: string; sell: number; cat: string; type: string; rarity: number; hash: string; png: string; createdAt: string; updatedAt: string }
 export interface CcHubSettings { paused: boolean; pauseText: string | null; message: string | null; minVersion: string | null }
 export interface CcHub {
   summary: { signedIn: number; approved: number; waiting: number; onlineNow: number; today: number; week: number; month: number; downloadsTotal: number; downloads30: number; minutes30: number; scans30: number; errors30: number };
@@ -2997,6 +2998,8 @@ export const api = {
   removeCcUser: (id: string) => request<void>(`/cc/users/${id}`, { method: "DELETE" }),
   getCcHub: () => request<CcHub>("/cc/hub"),
   setCcSettings: (body: Partial<CcHubSettings>) => request<CcHubSettings>("/cc/settings", { method: "PATCH", body: JSON.stringify(body) }),
+  getCcItems: () => request<CcSharedItem[]>("/cc/hub/items"),
+  removeCcItem: (id: string) => request<void>(`/cc/hub/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
   setCcUserNote: (id: string, note: string | null) => request<CcUserRow>(`/cc/users/${id}`, { method: "PATCH", body: JSON.stringify({ note }) }),
   approveAccessRequest: (id: string) => request<DashboardAccessRow>(`/access-requests/${id}/approve`, { method: "POST" }),
   denyAccessRequest: (id: string) => request(`/access-requests/${id}/deny`, { method: "POST" }),

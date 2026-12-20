@@ -481,8 +481,8 @@ export function CollectionCheckPanel() {
             <p className="font-medium mb-1">Links</p>
             <p className="text-xs text-slate-400">
               Download page to send people:{" "}
-              <a className="text-neon-blue hover:underline" href="/collection-check" target="_blank">
-                spartc.us/collection-check
+              <a className="text-neon-blue hover:underline" href="/rob-run-tool" target="_blank">
+                spartc.us/rob-run-tool
               </a>{" "}
               (downloads from it are counted here).
             </p>

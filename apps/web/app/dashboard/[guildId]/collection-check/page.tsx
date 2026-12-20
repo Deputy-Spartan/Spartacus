@@ -16,8 +16,8 @@ export default function CollectionCheckOwnerPage({ params }: { params: { guildId
       <h1 className="text-2xl font-bold mb-1">🎯 ROB RUN Tool control hub</h1>
       <p className="text-slate-400 mb-6 max-w-3xl">
         Who has the app, who's using it, downloads, speed and problems, plus controls for every copy. Anyone can download it from{" "}
-        <a href="/collection-check" target="_blank" className="text-neon-blue hover:underline">
-          spartc.us/collection-check
+        <a href="/rob-run-tool" target="_blank" className="text-neon-blue hover:underline">
+          spartc.us/rob-run-tool
         </a>
         , but it only works for people you switch on here.
       </p>

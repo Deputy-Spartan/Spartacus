@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-// Public download page for the Collection Check desktop app (ROB RUN keep/sell
-// overlay). Anyone can download it; the app itself only works after the owner
+// Public download page for the ROB RUN Tool desktop app (was Collection Check,
+// at /collection-check, which now redirects here). Anyone can download it; the app itself only works after the owner
 // switches the person on in Command Center → Collection Check.
 
 export const metadata: Metadata = {
@@ -26,7 +26,7 @@ const STEPS = [
   { t: "Play", d: "Open your inventory in ROB RUN. Items you still need for the Collection Table say KEEP; the rest say SELL. Ctrl+Shift+D opens the settings." },
 ];
 
-export default function CollectionCheckDownload() {
+export default function RobRunToolDownload() {
   return (
     <main className="min-h-screen bg-base-950 text-slate-300 px-5 py-12">
       <div className="mx-auto max-w-3xl">

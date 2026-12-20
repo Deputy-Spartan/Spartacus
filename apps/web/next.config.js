@@ -14,6 +14,8 @@ const nextConfig = {
   async redirects() {
     const tab = (from, t) => ({ source: `/dashboard/:guildId/${from}`, destination: `/dashboard/:guildId/economy-hub?tab=${t}`, permanent: false });
     return [
+      // The ROB RUN Tool download page used to be /collection-check; old links and posts still work.
+      { source: "/collection-check", destination: "/rob-run-tool", permanent: true },
       tab("leveling", "levels"),
       tab("level-roles", "roles"),
       tab("prestige", "boosts"),

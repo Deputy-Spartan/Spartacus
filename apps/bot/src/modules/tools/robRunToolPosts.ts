@@ -53,7 +53,7 @@ async function releaseNotes() {
   return j?.body?.trim() || null;
 }
 
-export function updatePost(version: string, notes: string | null, pingRoleId: string | null) {
+export function updatePost(version: string, notes: string | null, pingRoleId: string | null, suggestChannelId: string | null = null) {
   const embed = new EmbedBuilder()
     .setColor(GOLD)
     .setTitle(`🚀 ROB RUN Tool v${version} is out`)
@@ -66,7 +66,8 @@ export function updatePost(version: string, notes: string | null, pingRoleId: st
         "**Already have it?** It updates by itself. Open the app and restart it when it asks.",
         "**New here?** Press **Download** below. It's free while it's in testing.",
         "",
-        "-# Got an idea or found a problem? Press **💡 Suggest an idea**.",
+        "**💡 Got an idea or found a problem?**",
+        `Press **Suggest an idea** below, fill in the short form and send it. Your idea is posted${suggestChannelId ? ` in <#${suggestChannelId}>` : ""} where everyone can vote 👍 or 👎. The most-wanted ideas get built first.`,
       ].join("\n"),
     )
     .setFooter({ text: "ROB RUN Tool · fan-made helper for ROB RUN" })
@@ -139,6 +140,36 @@ async function afterPost(client: Client, forumPost: boolean, id: string, message
   return note;
 }
 
+// In a forum, keep ONE ROB RUN Tool post: edit it to the new version, rename it,
+// and add a short reply so it jumps to the top of the forum and followers get
+// a ping. Returns null when there's no earlier post of ours to reuse.
+async function reuseForumPost(client: Client, threadId: string, forumId: string, version: string, payload: ReturnType<typeof updatePost>) {
+  const thread = await client.channels.fetch(threadId).catch(() => null);
+  if (!thread?.isThread() || thread.parentId !== forumId) return null;
+  if (thread.archived) await thread.setArchived(false, "ROB RUN Tool update").catch(() => null);
+  const starter = await thread.fetchStarterMessage().catch(() => null);
+  if (!starter || starter.author.id !== client.user?.id) return null;
+  const edited = await starter.edit({ content: null, embeds: payload.embeds, components: payload.components }).catch(() => null);
+  if (!edited) return null;
+  await thread.setName(`ROB RUN Tool v${version} is out`.slice(0, 100), "ROB RUN Tool update").catch(() => null);
+  await thread
+    .send({ content: `🚀 **v${version} is out.** What's new is at the top of this post.${payload.content ? ` ${payload.content}` : ""}`, allowedMentions: payload.allowedMentions })
+    .catch(() => null);
+  return { message: edited, where: thread.id } as { message: Message | null; where: string; error?: string };
+}
+
+// Our own ROB RUN Tool post in a forum (for posts made before we remembered the id).
+async function findOurForumPost(client: Client, forumId: string) {
+  const forum = await client.channels.fetch(forumId).catch(() => null);
+  if (!forum || (forum.type !== ChannelType.GuildForum && forum.type !== ChannelType.GuildMedia)) return null;
+  const ours = (t: { ownerId: string | null; name: string }) => t.ownerId === client.user?.id && t.name.startsWith("ROB RUN Tool");
+  const active = await forum.threads.fetchActive().catch(() => null);
+  const hit = active?.threads.find(ours);
+  if (hit) return hit.id;
+  const archived = await forum.threads.fetchArchived({ limit: 50 }).catch(() => null);
+  return archived?.threads.find(ours)?.id ?? null;
+}
+
 let running = false;
 export async function checkForUpdatePost(client: Client) {
   if (running || !isLeader()) return;
@@ -157,7 +188,10 @@ export async function checkForUpdatePost(client: Client) {
 
     // A new version uses the hub's notes, else the GitHub release notes; a repost reuses the last notes.
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
-    const r = await postIn(client, s.announceChannelId, updatePost(version, notes, s.announcePingRoleId), `ROB RUN Tool v${version} is out`);
+    const payload = updatePost(version, notes, s.announcePingRoleId, s.suggestChannelId);
+    const lastId = s.announcePostLink ? null : s.lastPostId || (await findOurForumPost(client, s.announceChannelId));
+    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, version, payload) : null;
+    const r = reused ?? (await postIn(client, s.announceChannelId, payload, `ROB RUN Tool v${version} is out`));
     if (r.error) logError("bot", new Error(`ROB RUN Tool update post: ${r.error}`), s.announceGuildId ?? undefined);
     const forumPost = r.where !== s.announceChannelId;
     const note = r.error ? null : await afterPost(client, forumPost, r.where, r.message, s.announcePin, s.lastPostId).catch(() => null);

@@ -4524,6 +4524,7 @@ model CcSetting {
   lastAnnounced      String? // version last posted
   lastAnnouncedAt    DateTime?
   announceNow        Boolean   @default(false) // owner pressed "Post now"
+  announceError      String? // why the last post failed (shown in the control hub)
   updatedAt  DateTime @updatedAt
 }
 

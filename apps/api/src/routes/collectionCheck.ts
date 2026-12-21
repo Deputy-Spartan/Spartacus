@@ -435,7 +435,7 @@ router.get("/cc/hub", requireAuthOnly, requireOwner, async (_req, res) => {
       };
     }),
     events: events.map((e) => ({ ...e, username: names.get(e.discordUserId) ?? e.discordUserId })),
-    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null, announceOn: false, announceGuildId: null, announceChannelId: null, announcePingRoleId: null, suggestChannelId: null, whatsNew: null, lastNotes: null, lastAnnounced: null, lastAnnouncedAt: null, announceNow: false },
+    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null, announceOn: false, announceGuildId: null, announceChannelId: null, announcePingRoleId: null, suggestChannelId: null, whatsNew: null, lastNotes: null, lastAnnounced: null, lastAnnouncedAt: null, announceNow: false, announceError: null },
   });
 });
 
@@ -459,7 +459,10 @@ router.patch("/cc/settings", requireAuthOnly, requireOwner, async (req, res) => 
   if ("announcePingRoleId" in b) post.announcePingRoleId = snow(b.announcePingRoleId);
   if ("suggestChannelId" in b) post.suggestChannelId = snow(b.suggestChannelId);
   if ("whatsNew" in b) post.whatsNew = text(b.whatsNew, 1500);
-  if (b.announceNow === true) post.announceNow = true;
+  if (typeof b.announceNow === "boolean") {
+    post.announceNow = b.announceNow;
+    if (b.announceNow) post.announceError = null;
+  }
   if (typeof b.announceOn === "boolean") {
     post.announceOn = b.announceOn;
     // Turning it on doesn't re-post the version that's already out.

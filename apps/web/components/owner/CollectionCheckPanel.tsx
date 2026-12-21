@@ -434,7 +434,7 @@ export function CollectionCheckPanel({ guildId }: { guildId: string }) {
               Save pause message
             </button>
           </NeonCard>
-          <UpdatePostCard guildId={guildId} settings={hub.settings} latest={latest} save={saveSettings} />
+          <UpdatePostCard guildId={guildId} settings={hub.settings} latest={latest} save={saveSettings} reload={load} />
           <NeonCard>
             <p className="font-medium">Message to everyone</p>
             <p className="text-xs text-slate-500 mb-2">Shows at the top of everyone's ROB RUN Tool dashboard (Home page). Leave empty to show nothing.</p>
@@ -503,13 +503,21 @@ function UpdatePostCard({
   settings: s,
   latest,
   save,
+  reload,
 }: {
   guildId: string;
   settings: CcHubSettings;
   latest: string | null;
   save: (body: Partial<CcHubSettings>, what: string) => Promise<void>;
+  reload: () => unknown;
 }) {
   const confirm = useConfirm();
+  // While a post is waiting, check every 10 s so it flips to "Last posted" quickly.
+  useEffect(() => {
+    if (!s.announceNow) return;
+    const t = setInterval(reload, 10e3);
+    return () => clearInterval(t);
+  }, [s.announceNow]);
   const [notes, setNotes] = useState(s.whatsNew ?? "");
   useEffect(() => setNotes(s.whatsNew ?? ""), [s.whatsNew]);
   const otherServer = !!s.announceGuildId && s.announceGuildId !== guildId;
@@ -576,10 +584,16 @@ function UpdatePostCard({
         >
           {s.announceNow ? "Posting…" : `Post v${latest ?? "latest"} now`}
         </button>
+        {s.announceNow && (
+          <button className="text-xs px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/15" onClick={() => save({ announceNow: false }, "post cancelled")}>
+            Cancel
+          </button>
+        )}
         <span className="text-xs text-slate-500">
-          {s.lastAnnounced ? `Last posted: v${s.lastAnnounced}${s.lastAnnouncedAt ? ` · ${ago(s.lastAnnouncedAt)}` : ""}` : "Nothing posted yet."}
+          {s.announceNow ? "Spartacus checks every 2 minutes. If this sits here longer than 5 minutes, the bot may be restarting: press Cancel and try again." : s.lastAnnounced ? `Last posted: v${s.lastAnnounced}${s.lastAnnouncedAt ? ` · ${ago(s.lastAnnouncedAt)}` : ""}` : "Nothing posted yet."}
         </span>
       </div>
+      {s.announceError && !s.announceNow && <p className="mt-2 text-xs text-red-400">⚠️ Last try didn't post: {s.announceError}</p>}
     </NeonCard>
   );
 }

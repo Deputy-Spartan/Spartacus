@@ -14,6 +14,7 @@ import {
 import { logError } from "@spartacus/db";
 import { prisma } from "../../lib/prisma";
 import { isSendableChannel } from "../../lib/channels";
+import { isLeader } from "../../lib/leader";
 
 // ROB RUN Tool update posts. When a new version is uploaded to the GitHub
 // release, Spartacus posts it in the channel picked in the control hub, with a
@@ -36,7 +37,7 @@ export function cmpVersion(a: string, b: string) {
 let versionCache: { at: number; v: string | null } | null = null;
 async function latestVersion(fresh: boolean) {
   if (!fresh && versionCache && Date.now() - versionCache.at < 4 * 60e3) return versionCache.v;
-  const t = await fetch(RELEASE, { headers: { "User-Agent": "Spartacus" } }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const t = await fetch(RELEASE, { headers: { "User-Agent": "Spartacus" }, signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
   const v = /^version:\s*['"]?(\d+\.\d+\.\d+)/m.exec(t)?.[1] ?? null;
   versionCache = { at: Date.now(), v: v ?? versionCache?.v ?? null };
   return versionCache.v;
@@ -44,7 +45,7 @@ async function latestVersion(fresh: boolean) {
 
 // Notes written on the GitHub release itself (used when the control hub box is empty).
 async function releaseNotes() {
-  const j = (await fetch(RELEASE_API, { headers: { "User-Agent": "Spartacus", Accept: "application/vnd.github+json" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { body?: string | null } | null;
+  const j = (await fetch(RELEASE_API, { headers: { "User-Agent": "Spartacus", Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { body?: string | null } | null;
   return j?.body?.trim() || null;
 }
 
@@ -80,33 +81,39 @@ export function updatePost(version: string, notes: string | null, pingRoleId: st
 
 let running = false;
 export async function checkForUpdatePost(client: Client) {
-  if (running) return;
+  if (running || !isLeader()) return;
   running = true;
   try {
     const s = await prisma.ccSetting.findUnique({ where: { id: "main" } });
     if (!s || !s.announceChannelId || (!s.announceOn && !s.announceNow)) return;
+    const fail = (why: string) => prisma.ccSetting.update({ where: { id: "main" }, data: { announceNow: false, announceError: why } });
     const version = await latestVersion(s.announceNow);
-    if (!version) return;
+    if (!version) {
+      if (s.announceNow) await fail("Couldn't read the newest version from GitHub. Try again in a minute.");
+      return;
+    }
     const isNew = s.announceOn && (!s.lastAnnounced || cmpVersion(version, s.lastAnnounced) > 0);
     if (!isNew && !s.announceNow) return;
 
     const channel = await client.channels.fetch(s.announceChannelId).catch(() => null);
     if (!isSendableChannel(channel)) {
-      await prisma.ccSetting.update({ where: { id: "main" }, data: { announceNow: false } });
+      await fail("Spartacus can't see or post in that channel. Check its View Channel and Send Messages permissions there.");
       logError("bot", new Error("ROB RUN Tool update post: channel missing or Spartacus can't post there"), s.announceGuildId ?? undefined);
       return;
     }
     // A new version uses the hub's notes, else the GitHub release notes; a repost reuses the last notes.
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
+    let why = "";
     const sent = await channel.send(updatePost(version, notes, s.announcePingRoleId)).catch((err) => {
+      why = err instanceof Error ? err.message : String(err);
       logError("bot", err, s.announceGuildId ?? undefined);
       return null;
     });
     await prisma.ccSetting.update({
       where: { id: "main" },
       data: sent
-        ? { announceNow: false, lastAnnounced: version, lastAnnouncedAt: new Date(), lastNotes: notes, ...(isNew ? { whatsNew: null } : {}) }
-        : { announceNow: false },
+        ? { announceNow: false, announceError: null, lastAnnounced: version, lastAnnouncedAt: new Date(), lastNotes: notes, ...(isNew ? { whatsNew: null } : {}) }
+        : { announceNow: false, announceError: `Discord refused the post: ${why}`.slice(0, 300) },
     });
   } catch (err) {
     logError("bot", err);

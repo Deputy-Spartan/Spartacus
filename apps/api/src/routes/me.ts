@@ -18,7 +18,8 @@ router.get("/me", requireAuthOnly, (req: AuthedRequest, res) => {
 // Paid themes: only for people with a paid subscription (keep in step with
 // the web app's lib/themeScript.ts PAID_THEMES). Someone whose plan ends
 // goes back to Studio.
-const PAID_THEMES: string[] = ["frost", "vault", "ember", "arcade", "aurora", "ops", "blood", "synth", "carbon", "toxic", "arctic"];
+const PAID_THEMES: string[] = ["frost", "vault", "ember", "arcade", "aurora", "ops", "blood", "synth", "carbon", "toxic", "arctic",
+  "spartan", "galaxy", "storm", "matrix", "sakura", "ocean", "desert", "lava", "spooky", "holiday"];
 const THEMES: string[] = ["studio", "glass", "daylight", "steel", "midnight", "dusk", "jackpot", "clean", ...PAID_THEMES];
 const theme = (t: string) => (THEMES.includes(t) ? t : "studio");
 

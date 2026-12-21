@@ -30,6 +30,16 @@ export const THEMES: ThemeInfo[] = [
   { id: "carbon", name: "Carbon Racing", blurb: "Carbon fiber weave, racing red and speed lines streaking past.", accent: "#ff2d2d", paid: true },
   { id: "toxic", name: "Toxic", blurb: "Black and acid green, bubbles rising and a glitchy page title.", accent: "#7dff3a", paid: true },
   { id: "arctic", name: "Arctic Day", blurb: "A bright icy light theme with soft blue shadows and gentle snow, for daytime.", accent: "#2f7cf6", paid: true },
+  { id: "spartan", name: "Spartan Bronze", blurb: "Bronze and deep crimson with old-style headings. Embers drift up like a camp fire.", accent: "#d79a4a", paid: true },
+  { id: "galaxy", name: "Galaxy", blurb: "A purple-blue nebula with twinkling stars and a shooting star every few seconds.", accent: "#8f7bff", paid: true },
+  { id: "storm", name: "Thunderstorm", blurb: "Dark slate with rain falling and a lightning flash now and then.", accent: "#9fd2ff", paid: true },
+  { id: "matrix", name: "Code Rain", blurb: "Pitch black with green code streaming down behind your cards.", accent: "#33ff66", paid: true },
+  { id: "sakura", name: "Sakura Night", blurb: "Dark plum with pink cherry blossom petals drifting down.", accent: "#ff8fc4", paid: true },
+  { id: "ocean", name: "Deep Ocean", blurb: "Navy and teal with light rays from the surface and bubbles rising.", accent: "#3fd6ff", paid: true },
+  { id: "desert", name: "Desert Storm", blurb: "Warm sand and rust with dust blowing sideways across the page.", accent: "#e8a85a", paid: true },
+  { id: "lava", name: "Lava Lamp", blurb: "Big soft glowing blobs slowly drifting and melting together.", accent: "#ff6a3d", paid: true },
+  { id: "spooky", name: "Haunted", blurb: "Black and pumpkin orange with a bat flying across and a foggy glow.", accent: "#ff8a1f", paid: true },
+  { id: "holiday", name: "Holiday Lights", blurb: "Deep green and red with twinkling lights along the top and snow.", accent: "#ff4d5e", paid: true },
   ...FORGED.map((t) => ({ id: t[0], name: t[1], blurb: t[2], accent: t[10], colors: t })),
 ];
 // A theme that's no longer offered (Forged A–Z, the gladiator six…) falls back to Studio.

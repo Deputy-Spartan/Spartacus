@@ -14,7 +14,8 @@ export const DEFAULT_THEME = "studio";
 
 // Paid themes: they share the Frost look (html[data-plook] in globals.css)
 // and are only for paid subscribers (the API checks: apps/api routes/me.ts).
-export const PAID_THEMES: string[] = ["frost", "vault", "ember", "arcade", "aurora", "ops", "blood", "synth", "carbon", "toxic", "arctic"];
+export const PAID_THEMES: string[] = ["frost", "vault", "ember", "arcade", "aurora", "ops", "blood", "synth", "carbon", "toxic", "arctic",
+  "spartan", "galaxy", "storm", "matrix", "sakura", "ocean", "desert", "lava", "spooky", "holiday"];
 
 // The original themes, then the paid ones.
 export const THEME_IDS: string[] = ["studio", "glass", "daylight", "steel", "midnight", "dusk", "jackpot", "clean", ...PAID_THEMES, ...FORGED.map((t) => t[0])];

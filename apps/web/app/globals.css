@@ -1018,6 +1018,236 @@ html[data-theme="arctic"] .sp-shell::after { opacity: calc(0.5 * var(--fk)); bac
     radial-gradient(1.7px 1.7px at 90% 30%, rgb(47 124 246 / 0.8), transparent 60%),
     radial-gradient(1.1px 1.1px at 66% 10%, rgb(47 124 246 / 1), transparent 60%); filter: none; animation-name: plook-fall; animation-duration: 40s; }
 
+/* Paid themes, second batch (gen-themes2.js). */
+@keyframes plook-shoot { 0%, 80% { opacity: 0; transform: translate(0, 0) rotate(20deg); } 82% { opacity: 1; } 92% { opacity: 0; transform: translate(520px, 190px) rotate(20deg); } 100% { opacity: 0; } }
+@keyframes plook-flash { 0%, 88%, 92%, 100% { opacity: 1; filter: none; } 89%, 91% { opacity: 1; filter: brightness(4); } 90% { filter: brightness(1.5); } }
+@keyframes plook-petals { to { background-position: 140px var(--p-tile-h, 600px); } }
+@keyframes plook-wind { to { background-position: var(--p-tile-w, 500px) 0; } }
+@keyframes plook-lava { 50% { transform: translate(4%, -8%) scale(1.1); } 100% { transform: translate(-5%, 6%) scale(0.95); } }
+@keyframes plook-bat { 0% { transform: translate(0, 0); } 25% { transform: translate(30vw, -40px); } 50% { transform: translate(60vw, 30px); } 75% { transform: translate(90vw, -20px); } 100% { transform: translate(115vw, 10px); } }
+@keyframes plook-blink { 50% { filter: drop-shadow(0 0 2px rgb(255 220 150 / 0.4)) brightness(0.6); } }
+
+/* Spartan Bronze */
+html[data-theme="spartan"] {
+  --accent-rgb: 215 154 74; --accent2-rgb: 156 42 28;
+  --t-page: #120e0b; --t-950: #140f0b; --t-900: #17120e; --t-800: #251d16; --t-700: #3a2c20;
+  --t-card: #1d1712; --t-card-hi: #251d16; --t-line: #3a2c20; --t-side: rgba(23, 18, 14, 0.95); --t-header: rgba(18, 14, 11, 0.82);
+  --m-top: #251d16; --m-bot: #1d1712; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #bfae97; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f2e8dc; --p-head: "Cinzel", serif; --p-hw: 700; --p-onacc: #1a0d04; --p-btncase: none; --p-track: normal; --p-r: 8px;
+}
+html[data-theme="spartan"] .sp-shell::before { background: radial-gradient(1000px 400px at 50% 115%, rgb(156 42 28 / calc(0.28 * var(--fk))), transparent 70%), radial-gradient(700px 400px at 85% -10%, rgb(215 154 74 / calc(0.1 * var(--fk))), transparent 70%); }
+html[data-theme="spartan"] .sp-shell::after {
+  --p-tile-h: 480px; opacity: calc(0.75 * var(--fk));
+  background-image:
+    radial-gradient(1.5px 4px at 8% 30%, rgb(240 170 80 / 1), transparent 60%),
+    radial-gradient(1.2px 3.5px at 27% 80%, rgb(240 170 80 / 1), transparent 60%),
+    radial-gradient(2px 5px at 46% 50%, rgb(240 170 80 / 0.9), transparent 60%),
+    radial-gradient(1.2px 3px at 63% 15%, rgb(240 170 80 / 1), transparent 60%),
+    radial-gradient(1.6px 4.5px at 81% 70%, rgb(240 170 80 / 1), transparent 60%),
+    radial-gradient(1.1px 3px at 94% 40%, rgb(240 170 80 / 0.8), transparent 60%);
+  background-size: 440px 480px; filter: drop-shadow(0 0 4px rgb(240 140 60 / 0.9)); animation-duration: 14s;
+}
+
+/* Galaxy */
+html[data-theme="galaxy"] {
+  --accent-rgb: 143 123 255; --accent2-rgb: 63 182 255;
+  --t-page: #070814; --t-950: #0a0b1c; --t-900: #0c0d22; --t-800: #16183a; --t-700: #272a5a;
+  --t-card: #101128; --t-card-hi: #16183a; --t-line: #272a5a; --t-side: rgba(10, 11, 28, 0.9); --t-header: rgba(7, 8, 20, 0.8);
+  --m-top: #16183a; --m-bot: #101128; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #b4b8e2; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #eceeff; --p-head: "Orbitron", sans-serif; --p-hw: 800; --p-onacc: #0a0820; --p-btncase: none; --p-track: normal; --p-r: 12px;
+}
+html[data-theme="galaxy"] .sp-shell::before { background: radial-gradient(700px 380px at 20% 20%, rgb(143 123 255 / calc(0.22 * var(--fk))), transparent 70%), radial-gradient(600px 340px at 85% 75%, rgb(63 182 255 / calc(0.16 * var(--fk))), transparent 70%), radial-gradient(400px 260px at 60% 40%, rgb(255 110 200 / calc(0.07 * var(--fk))), transparent 70%); }
+html[data-theme="galaxy"] .sp-shell::after {
+  opacity: calc(0.9 * var(--fk));
+  background-image: radial-gradient(1.4px 1.4px at 8% 14%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1px 1px at 22% 64%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.8px 1.8px at 37% 32%, rgb(255 255 255 / 0.9), transparent 60%),
+    radial-gradient(1.1px 1.1px at 51% 82%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.5px 1.5px at 67% 18%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.2px 1.2px at 80% 55%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.7px 1.7px at 93% 88%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1px 1px at 44% 6%, rgb(255 255 255 / 1), transparent 60%);
+  background-size: 380px 420px; filter: none; animation: plook-twinkle 3.2s ease-in-out infinite alternate;
+}
+html[data-theme="galaxy"] body::after {
+  content: ""; position: fixed; z-index: 1; pointer-events: none; top: 8%; left: 12%; width: 140px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #fff); transform: rotate(20deg); opacity: 0;
+  animation: plook-shoot 7s ease-in infinite;
+}
+
+/* Thunderstorm */
+html[data-theme="storm"] {
+  --accent-rgb: 159 210 255; --accent2-rgb: 92 143 214;
+  --t-page: #0c1015; --t-950: #0f141a; --t-900: #10151b; --t-800: #1b232d; --t-700: #28323e;
+  --t-card: #141a22; --t-card-hi: #1b232d; --t-line: #28323e; --t-side: rgba(16, 21, 27, 0.94); --t-header: rgba(12, 16, 21, 0.82);
+  --m-top: #1b232d; --m-bot: #141a22; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #a7b2bf; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #e4eaf1; --p-head: "Rajdhani", sans-serif; --p-hw: 700; --p-onacc: #08121e; --p-btncase: none; --p-track: normal; --p-r: 10px;
+}
+html[data-theme="storm"] .sp-shell::before { background: linear-gradient(180deg, rgb(150 180 220 / 0.18), transparent 55%); animation: plook-flash 9s linear infinite; }
+html[data-theme="storm"] .sp-shell::after {
+  --p-tile-h: 180px; opacity: calc(0.45 * var(--fk));
+  background-image: linear-gradient(100deg, transparent 0 48%, rgb(170 200 230 / 0.7) 49% 50%, transparent 51%);
+  background-size: 26px 180px; filter: none; animation: plook-fall 0.5s linear infinite;
+}
+
+/* Code Rain */
+html[data-theme="matrix"] {
+  --accent-rgb: 51 255 102; --accent2-rgb: 17 168 58;
+  --t-page: #030603; --t-950: #050a05; --t-900: #051005; --t-800: #0b1e0c; --t-700: #123a14;
+  --t-card: #06100a; --t-card-hi: #0b1e0c; --t-line: #123a14; --t-side: rgba(4, 10, 4, 0.92); --t-header: rgba(3, 6, 3, 0.84);
+  --m-top: #0b1e0c; --m-bot: #06100a; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #8fc98a; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #d8ffd6; --p-head: "Orbitron", sans-serif; --p-hw: 800; --p-onacc: #021004; --p-btncase: uppercase; --p-track: normal; --p-r: 4px;
+}
+html[data-theme="matrix"] .sp-shell::before { background: radial-gradient(900px 500px at 50% 0%, rgb(51 255 102 / calc(0.07 * var(--fk))), transparent 70%); animation: none; }
+html[data-theme="matrix"] .sp-shell::after {
+  --p-tile-h: 420px; opacity: calc(0.4 * var(--fk));
+  background-image:
+    linear-gradient(180deg, transparent 0 55%, rgb(51 255 102 / 0.5) 85%, rgb(200 255 210) 86% 87%, transparent 87.5%),
+    repeating-linear-gradient(180deg, rgb(51 255 102 / 0.35) 0 6px, transparent 6px 14px);
+  background-size: 18px 420px, 18px 14px; -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 18px); mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 18px);
+  filter: drop-shadow(0 0 3px rgb(51 255 102 / 0.8)); animation: plook-fall 2.4s linear infinite;
+}
+
+/* Sakura Night */
+html[data-theme="sakura"] {
+  --accent-rgb: 255 143 196; --accent2-rgb: 214 90 156;
+  --t-page: #160d15; --t-950: #191019; --t-900: #1b111a; --t-800: #2b1b28; --t-700: #40283c;
+  --t-card: #21151f; --t-card-hi: #2b1b28; --t-line: #40283c; --t-side: rgba(27, 17, 26, 0.94); --t-header: rgba(22, 13, 21, 0.82);
+  --m-top: #2b1b28; --m-bot: #21151f; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #c9adc0; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #fbeef6; --p-head: "Cinzel", serif; --p-hw: 700; --p-onacc: #2a0a1a; --p-btncase: none; --p-track: normal; --p-r: 14px;
+}
+html[data-theme="sakura"] .sp-shell::before { background: radial-gradient(800px 420px at 85% -10%, rgb(255 143 196 / calc(0.16 * var(--fk))), transparent 70%); }
+html[data-theme="sakura"] .sp-shell::after {
+  --p-tile-h: 600px; opacity: calc(0.75 * var(--fk));
+  background-image: radial-gradient(7px 4px at 10% 22%, rgb(255 170 210 / 1), transparent 60%),
+    radial-gradient(6px 3.5px at 30% 72%, rgb(255 170 210 / 0.8), transparent 60%),
+    radial-gradient(8px 4.5px at 52% 42%, rgb(255 170 210 / 1), transparent 60%),
+    radial-gradient(6px 3.5px at 74% 86%, rgb(255 170 210 / 0.7), transparent 60%),
+    radial-gradient(7px 4px at 90% 16%, rgb(255 170 210 / 0.9), transparent 60%),
+    radial-gradient(5px 3px at 64% 60%, rgb(255 170 210 / 0.7), transparent 60%);
+  background-size: 560px 600px; filter: none; animation: plook-petals 26s linear infinite;
+}
+
+/* Deep Ocean */
+html[data-theme="ocean"] {
+  --accent-rgb: 63 214 255; --accent2-rgb: 27 143 208;
+  --t-page: #04121c; --t-950: #061724; --t-900: #061a28; --t-800: #0c2a3e; --t-700: #164058;
+  --t-card: #08202f; --t-card-hi: #0c2a3e; --t-line: #164058; --t-side: rgba(5, 22, 34, 0.92); --t-header: rgba(4, 18, 28, 0.82);
+  --m-top: #0c2a3e; --m-bot: #08202f; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #9ec2d6; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #e1f4ff; --p-head: "Rajdhani", sans-serif; --p-hw: 700; --p-onacc: #03141f; --p-btncase: none; --p-track: normal; --p-r: 14px;
+}
+html[data-theme="ocean"] .sp-shell::before {
+  background: repeating-linear-gradient(105deg, transparent 0 70px, rgb(140 230 255 / calc(0.09 * var(--fk))) 70px 110px, transparent 110px 200px);
+  background-size: 300% 100%; -webkit-mask: linear-gradient(180deg, #000, transparent 70%); mask: linear-gradient(180deg, #000, transparent 70%);
+  animation: plook-aurora 14s ease-in-out infinite alternate;
+}
+html[data-theme="ocean"] .sp-shell::after {
+  --p-tile-h: 560px; opacity: calc(0.6 * var(--fk));
+  background-image: radial-gradient(circle at 10% 30%, transparent 3px, rgb(140 230 255 / 0.7) 3.6px, transparent 4.6px),
+    radial-gradient(circle at 33% 75%, transparent 4px, rgb(140 230 255 / 0.7) 4.6px, transparent 5.6px),
+    radial-gradient(circle at 56% 45%, transparent 5px, rgb(140 230 255 / 0.7) 5.6px, transparent 6.6px),
+    radial-gradient(circle at 79% 88%, transparent 3px, rgb(140 230 255 / 0.7) 3.6px, transparent 4.6px),
+    radial-gradient(circle at 92% 15%, transparent 4px, rgb(140 230 255 / 0.7) 4.6px, transparent 5.6px),
+    radial-gradient(circle at 66% 62%, transparent 5px, rgb(140 230 255 / 0.7) 5.6px, transparent 6.6px);
+  background-size: 460px 560px; filter: none; animation-duration: 20s;
+}
+
+/* Desert Storm */
+html[data-theme="desert"] {
+  --accent-rgb: 232 168 90; --accent2-rgb: 180 100 44;
+  --t-page: #17130e; --t-950: #1a1510; --t-900: #1c1711; --t-800: #2b241a; --t-700: #3f3426;
+  --t-card: #221c15; --t-card-hi: #2b241a; --t-line: #3f3426; --t-side: rgba(28, 23, 17, 0.95); --t-header: rgba(23, 19, 14, 0.82);
+  --m-top: #2b241a; --m-bot: #221c15; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #c2b294; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f4ead9; --p-head: "Black Ops One", sans-serif; --p-hw: 400; --p-onacc: #1c0f04; --p-btncase: uppercase; --p-track: 0.04em; --p-r: 6px;
+}
+html[data-theme="desert"] .sp-shell::before { background: radial-gradient(900px 420px at 0% 50%, rgb(232 168 90 / calc(0.12 * var(--fk))), transparent 70%), radial-gradient(700px 300px at 100% 110%, rgb(180 100 44 / calc(0.12 * var(--fk))), transparent 70%); }
+html[data-theme="desert"] .sp-shell::after {
+  --p-tile-w: 500px; opacity: calc(0.55 * var(--fk));
+  background-image: radial-gradient(4px 1.4px at 8% 20%, rgb(232 190 130 / 1), transparent 60%),
+    radial-gradient(3px 1.2px at 26% 64%, rgb(232 190 130 / 0.8), transparent 60%),
+    radial-gradient(5px 1.6px at 44% 38%, rgb(232 190 130 / 1), transparent 60%),
+    radial-gradient(3px 1.2px at 62% 86%, rgb(232 190 130 / 0.7), transparent 60%),
+    radial-gradient(4px 1.4px at 79% 12%, rgb(232 190 130 / 1), transparent 60%),
+    radial-gradient(3px 1px at 93% 52%, rgb(232 190 130 / 0.8), transparent 60%),
+    radial-gradient(5px 1.5px at 35% 92%, rgb(232 190 130 / 0.6), transparent 60%);
+  background-size: 500px 460px; filter: none; animation: plook-wind 3s linear infinite;
+}
+
+/* Lava Lamp */
+html[data-theme="lava"] {
+  --accent-rgb: 255 106 61; --accent2-rgb: 224 40 122;
+  --t-page: #140a14; --t-950: #180c18; --t-900: #1c0d1c; --t-800: #2c1530; --t-700: #4a2048;
+  --t-card: #1e0e1e; --t-card-hi: #2c1530; --t-line: #4a2048; --t-side: rgba(24, 10, 24, 0.9); --t-header: rgba(20, 10, 20, 0.8);
+  --m-top: #2c1530; --m-bot: #1e0e1e; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #d1adc9; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #ffeefb; --p-head: "Bungee", sans-serif; --p-hw: 400; --p-onacc: #200606; --p-btncase: none; --p-track: normal; --p-r: 16px;
+}
+html[data-theme="lava"] .sp-shell::before {
+  inset: -20%; filter: blur(40px); opacity: calc(0.55 * var(--fk));
+  background: radial-gradient(220px 220px at 20% 70%, rgb(255 106 61), transparent 70%), radial-gradient(260px 260px at 75% 30%, rgb(224 40 122), transparent 70%), radial-gradient(180px 180px at 55% 85%, rgb(255 160 60), transparent 70%);
+  animation: plook-lava 22s ease-in-out infinite alternate;
+}
+html[data-theme="lava"] .sp-shell::after {
+  inset: -20%; filter: blur(44px); opacity: calc(0.45 * var(--fk));
+  background: radial-gradient(200px 200px at 80% 80%, rgb(255 106 61), transparent 70%), radial-gradient(240px 240px at 30% 20%, rgb(224 40 122), transparent 70%);
+  animation: plook-lava 28s ease-in-out infinite alternate-reverse;
+}
+
+/* Haunted */
+html[data-theme="spooky"] {
+  --accent-rgb: 255 138 31; --accent2-rgb: 184 74 12;
+  --t-page: #0c0a08; --t-950: #0f0c09; --t-900: #120f0b; --t-800: #211b13; --t-700: #33281a;
+  --t-card: #17130e; --t-card-hi: #211b13; --t-line: #33281a; --t-side: rgba(18, 15, 11, 0.95); --t-header: rgba(12, 10, 8, 0.82);
+  --m-top: #211b13; --m-bot: #17130e; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #bba78c; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f6eadb; --p-head: "Cinzel", serif; --p-hw: 700; --p-onacc: #1a0a00; --p-btncase: none; --p-track: normal; --p-r: 8px;
+}
+html[data-theme="spooky"] .sp-shell::before { background: radial-gradient(1000px 320px at 50% 112%, rgb(200 200 210 / calc(0.12 * var(--fk))), transparent 70%), radial-gradient(220px 220px at 86% 14%, rgb(255 230 180 / calc(0.2 * var(--fk))), transparent 70%); }
+html[data-theme="spooky"] .sp-shell::after { opacity: calc(0.4 * var(--fk)); background-image: radial-gradient(1.6px 1.6px at 12% 20%, rgb(255 138 31 / 1), transparent 60%),
+    radial-gradient(1.2px 1.2px at 32% 70%, rgb(255 138 31 / 1), transparent 60%),
+    radial-gradient(2px 2px at 55% 40%, rgb(255 138 31 / 0.8), transparent 60%),
+    radial-gradient(1.3px 1.3px at 78% 85%, rgb(255 138 31 / 1), transparent 60%),
+    radial-gradient(1.7px 1.7px at 90% 30%, rgb(255 138 31 / 0.8), transparent 60%),
+    radial-gradient(1.1px 1.1px at 66% 10%, rgb(255 138 31 / 1), transparent 60%); filter: none; animation-duration: 60s; }
+html[data-theme="spooky"] body::after {
+  content: "🦇"; position: fixed; z-index: 1; pointer-events: none; top: 18%; left: -60px; font-size: 26px; filter: brightness(0.25) drop-shadow(0 0 6px rgb(255 138 31 / 0.6));
+  animation: plook-bat 16s linear infinite;
+}
+
+/* Holiday Lights */
+html[data-theme="holiday"] {
+  --accent-rgb: 255 77 94; --accent2-rgb: 195 22 43;
+  --t-page: #0a1410; --t-950: #0c1813; --t-900: #0d1914; --t-800: #172b21; --t-700: #21402f;
+  --t-card: #112019; --t-card-hi: #172b21; --t-line: #21402f; --t-side: rgba(13, 25, 20, 0.94); --t-header: rgba(10, 20, 16, 0.82);
+  --m-top: #172b21; --m-bot: #112019; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #adc6b5; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f1f7f2; --p-head: "Cinzel", serif; --p-hw: 700; --p-onacc: #ffffff; --p-btncase: none; --p-track: normal; --p-r: 12px;
+}
+html[data-theme="holiday"] .sp-shell::before {
+  inset: 0 0 auto 0; height: 46px;
+  background:
+    radial-gradient(5px 7px at 10px 26px, #ff4d5e, transparent 70%), radial-gradient(5px 7px at 56px 30px, #5fe08a, transparent 70%),
+    radial-gradient(5px 7px at 102px 26px, #ffd166, transparent 70%), radial-gradient(5px 7px at 148px 30px, #5cc8ff, transparent 70%);
+  background-size: 184px 46px; background-repeat: repeat-x;
+  filter: drop-shadow(0 0 6px rgb(255 220 150 / 0.9)); animation: plook-blink 1.6s steps(2) infinite;
+}
+html[data-theme="holiday"] .sp-shell::after { opacity: calc(0.6 * var(--fk)); background-image: radial-gradient(1.6px 1.6px at 12% 20%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.2px 1.2px at 32% 70%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(2px 2px at 55% 40%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.3px 1.3px at 78% 85%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.7px 1.7px at 90% 30%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.1px 1.1px at 66% 10%, rgb(255 255 255 / 1), transparent 60%); filter: none; animation-name: plook-fall; animation-duration: 40s; }
+
+/* Reduce motion also stops the flying extras (shooting star, bat). */
+html[data-plook][data-motion="reduce"] body::after { animation: none !important; opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { html[data-plook] body::after { animation: none !important; opacity: 0 !important; } }
 /* ---------------------------------------------------------------------------
    Forged themes (A–Z): on top of the dark rules above, cards get a metal edge
    that catches light, a glowing line across the top and a brushed texture;

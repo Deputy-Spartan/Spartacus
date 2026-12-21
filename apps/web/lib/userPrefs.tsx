@@ -18,6 +18,7 @@ export const THEMES: ThemeInfo[] = [
   { id: "dusk", name: "Dusk", blurb: "Soft purple-gray, calm for late nights. Matches the purple group icons.", accent: "#b9a2ff" },
   { id: "jackpot", name: "Jackpot", blurb: "Charcoal and gold, like the stream counters: chunky headings, bold bordered buttons that press in.", accent: "#f9c933" },
   { id: "clean", name: "Clean", blurb: "Like the test pages: near-black, flat cards, solid blue buttons, no glow.", accent: "#4a95ff" },
+  { id: "frost", name: "Frost", blurb: "Cool blue-gray with an icy glow and fun motion: floating specks, cards that light up, buttons and switches that press in.", accent: "#7cc4ff" },
   ...FORGED.map((t) => ({ id: t[0], name: t[1], blurb: t[2], accent: t[10], colors: t })),
 ];
 // A theme that's no longer offered (Forged A–Z, the gladiator six…) falls back to Studio.

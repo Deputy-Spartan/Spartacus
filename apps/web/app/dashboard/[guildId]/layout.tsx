@@ -20,6 +20,7 @@ import { rememberLastGuild } from "../../../lib/lastGuild";
 import { SpartacusLoader } from "../../../components/ui/SpartacusLoader";
 import { PageGate } from "../../../components/nav/PageGate";
 import { PlanGate } from "../../../components/nav/PlanGate";
+import { PageFade } from "../../../components/nav/PageFade";
 import { preloadGuild } from "../../../lib/prefetch";
 import { UserPrefsProvider } from "../../../lib/userPrefs";
 import { PhoneTabBar } from "../../../components/nav/PhoneTabBar";
@@ -165,7 +166,7 @@ export default function DashboardLayout({
             <HubTabs guildId={params.guildId} />
             <PageGuideButton guildId={params.guildId} />
             <PageGate>
-              <PlanGate guildId={params.guildId} isOwner={isOwner}>{children}</PlanGate>
+              <PlanGate guildId={params.guildId} isOwner={isOwner}><PageFade>{children}</PageFade></PlanGate>
             </PageGate>
           </main>
         </div>

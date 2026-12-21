@@ -509,38 +509,38 @@ html[data-theme="dusk"] {
   --t-card: #2a2534; --t-card-hi: #312b3d; --t-line: #3b3448; --t-side: #211d29; --t-header: rgba(29, 26, 36, 0.88);
   --m-top: #3d3550; --m-bot: #272233; --m-light: rgba(255, 255, 255, 0.09); --m-hl: rgba(255, 255, 255, 0.05); --m-dark: rgba(0, 0, 0, 0.5); --m-text: #d8d1e6;
 }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) body { background: var(--t-page); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) :is(.sp-shell, .sp-login) { background-color: var(--t-page) !important; }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) select,
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) select option { background-color: var(--t-900); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) :is(.bg-base-950, .bg-base-950\/90, .bg-base-950\/80, .bg-base-950\/60, .bg-base-950\/50, .bg-base-950\/40, .bg-base-950\/20):not([class*="bg-[#"] *) { background-color: var(--t-950); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) :is(.bg-base-900, .bg-base-900\/50):not([class*="bg-[#"] *) { background-color: var(--t-900); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) :is(.bg-base-800, .bg-base-800\/60, .bg-base-800\/40):not([class*="bg-[#"] *) { background-color: var(--t-800); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) :is(.hover\:bg-base-800\/60, .hover\:bg-base-800):hover:not([class*="bg-[#"] *) { background-color: var(--t-800); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .bg-base-700:not([class*="bg-[#"] *) { background-color: var(--t-700); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .neon-card {
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) body { background: var(--t-page); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.sp-shell, .sp-login) { background-color: var(--t-page) !important; }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) select,
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) select option { background-color: var(--t-900); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.bg-base-950, .bg-base-950\/90, .bg-base-950\/80, .bg-base-950\/60, .bg-base-950\/50, .bg-base-950\/40, .bg-base-950\/20):not([class*="bg-[#"] *) { background-color: var(--t-950); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.bg-base-900, .bg-base-900\/50):not([class*="bg-[#"] *) { background-color: var(--t-900); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.bg-base-800, .bg-base-800\/60, .bg-base-800\/40):not([class*="bg-[#"] *) { background-color: var(--t-800); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.hover\:bg-base-800\/60, .hover\:bg-base-800):hover:not([class*="bg-[#"] *) { background-color: var(--t-800); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .bg-base-700:not([class*="bg-[#"] *) { background-color: var(--t-700); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-card {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 40%), var(--t-card);
   border-color: var(--t-line);
   border-radius: 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.45); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgb(var(--accent-rgb) / 0.16); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .sp-sidebar { background: var(--t-side); border-color: var(--t-line); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .sp-header { background: var(--t-header); border-color: var(--t-line); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .sp-tabbar { background: var(--t-header); border-color: var(--t-line); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .sp-hubtab-on { background: var(--t-800); color: rgb(var(--accent-rgb)); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .neon-button,
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .neon-button-sm { background: rgb(var(--accent-rgb)); color: #0a0c10; font-weight: 700; box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.35); transition: background-color 0.15s, box-shadow 0.15s; }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .neon-button:hover,
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .neon-button-sm:hover { background: color-mix(in srgb, rgb(var(--accent-rgb)) 85%, #fff); box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.5); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .sp-card-link:hover {
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.45); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgb(var(--accent-rgb) / 0.16); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-sidebar { background: var(--t-side); border-color: var(--t-line); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-header { background: var(--t-header); border-color: var(--t-line); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-tabbar { background: var(--t-header); border-color: var(--t-line); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-hubtab-on { background: var(--t-800); color: rgb(var(--accent-rgb)); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button,
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button-sm { background: rgb(var(--accent-rgb)); color: #0a0c10; font-weight: 700; box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.35); transition: background-color 0.15s, box-shadow 0.15s; }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button:hover,
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button-sm:hover { background: color-mix(in srgb, rgb(var(--accent-rgb)) 85%, #fff); box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.5); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-card-link:hover {
   transform: translateY(-3px);
   border-color: rgb(var(--accent-rgb) / 0.7);
   background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.08), transparent 45%), var(--t-card-hi);
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55), 0 0 30px rgb(var(--accent-rgb) / 0.28);
 }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-look="forged"]) .sp-card-link:hover .sp-card-icon { transform: scale(1.07); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-card-link:hover .sp-card-icon { transform: scale(1.07); }
 /* Midnight's glow is a little stronger, since it sits on pure black. */
 html[data-theme="midnight"] .sp-card-link:hover { box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.35), 0 0 40px rgb(var(--accent-rgb) / 0.35); }
 
@@ -649,6 +649,148 @@ html[data-theme="clean"] .sp-shell main :is(input, textarea, select):focus { bor
 /* The cards you click to open a module: a blue edge, no lift or glow. */
 html[data-theme="clean"] .sp-card-link:hover { transform: none; border-color: rgb(var(--accent-rgb) / 0.7); background: var(--t-card-hi); box-shadow: none; }
 html[data-theme="clean"] .sp-card-link:hover .sp-card-icon { transform: none; }
+
+/* ---------------------------------------------------------------------------
+   Frost: cool blue-gray with an icy glow and playful motion (from the
+   "Blue gray glow" test page). Slate panels, soft blue light drifting behind
+   the page, glowing specks floating up, cards that lift with a light running
+   round their edge, buttons with an edge underneath that push down when
+   clicked, and switches that sink in when pressed and bounce across.
+   It uses the shared dark-theme rules above (--t-*), plus its own below.
+   The accent picker changes the glow color (ice blue by default).
+   Account settings → Reduce motion stops every animation here.
+   ------------------------------------------------------------------------- */
+@property --frost-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+html[data-theme="frost"] {
+  --accent-rgb: 124 196 255; --accent2-rgb: 79 141 255; --fk: 1;
+  --t-page: #0b1018; --t-950: #0f1622; --t-900: #121a26; --t-800: #1a2433; --t-700: #26344a;
+  --t-card: #151d2a; --t-card-hi: #1a2433; --t-line: #26344a; --t-side: rgba(13, 19, 29, 0.94); --t-header: rgba(15, 22, 34, 0.78);
+  --m-top: #1a2433; --m-bot: #151d2a; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #a9b6c9; --m-text-hi: #eef6ff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+}
+html[data-theme="frost"][data-glow="strong"] { --fk: 1.7; }
+html[data-theme="frost"][data-glow="off"] { --fk: 0.35; }
+html[data-theme="frost"] body { color: #dce6f3; }
+
+/* Soft blue light drifting behind everything, and specks floating up. */
+html[data-theme="frost"] .sp-shell { position: relative; isolation: isolate; }
+html[data-theme="frost"] .sp-shell::before,
+html[data-theme="frost"] .sp-shell::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+html[data-theme="frost"] .sp-shell::before {
+  background:
+    radial-gradient(900px 500px at 75% -10%, rgb(var(--accent-rgb) / calc(0.11 * var(--fk))), transparent 70%),
+    radial-gradient(700px 500px at -5% 105%, rgb(var(--accent2-rgb) / calc(0.09 * var(--fk))), transparent 70%);
+  animation: frost-drift 14s ease-in-out infinite alternate;
+}
+html[data-theme="frost"] .sp-shell::after {
+  opacity: calc(0.55 * var(--fk));
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 20%, rgb(var(--accent-rgb)), transparent 60%),
+    radial-gradient(1.2px 1.2px at 32% 70%, rgb(var(--accent-rgb)), transparent 60%),
+    radial-gradient(2px 2px at 55% 40%, rgb(var(--accent-rgb) / 0.8), transparent 60%),
+    radial-gradient(1.3px 1.3px at 78% 85%, rgb(var(--accent-rgb)), transparent 60%),
+    radial-gradient(1.7px 1.7px at 90% 30%, rgb(var(--accent-rgb) / 0.8), transparent 60%),
+    radial-gradient(1.1px 1.1px at 66% 10%, #ffffff, transparent 60%);
+  background-size: 520px 620px;
+  filter: drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.9));
+  animation: frost-float 38s linear infinite;
+}
+@keyframes frost-drift { to { transform: translate(-30px, 20px) scale(1.05); } }
+@keyframes frost-float { to { background-position: 0 -620px; } }
+
+/* Pages fade and slide in. */
+html[data-theme="frost"] .sp-page-in { animation: frost-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+html[data-theme="frost"] .sp-page-in .neon-card { animation: frost-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s backwards; }
+@keyframes frost-in { from { opacity: 0; transform: translateY(12px); filter: blur(3px); } }
+html[data-theme="frost"] .sp-shell main h1 { font-weight: 700; letter-spacing: 0.01em; text-shadow: 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.35 * var(--fk))); }
+
+/* Cards: slate panels with a blue rim; hover lifts them and a light runs round the edge. */
+html[data-theme="frost"] .neon-card {
+  position: relative;
+  background: linear-gradient(180deg, var(--t-card-hi), var(--t-card));
+  border: 1px solid var(--t-line); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 calc(26px * var(--fk)) rgb(var(--accent-rgb) / calc(0.06 * var(--fk)));
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+}
+html[data-theme="frost"] .neon-card::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--frost-a), transparent 0 70%, rgb(var(--accent-rgb) / calc(0.85 * var(--fk))) 85%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity 0.3s;
+}
+html[data-theme="frost"] .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.3); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 calc(32px * var(--fk)) rgb(var(--accent-rgb) / calc(0.15 * var(--fk))); }
+html[data-theme="frost"] .neon-card:hover::before { opacity: 1; animation: frost-spin 3s linear infinite; }
+@keyframes frost-spin { to { --frost-a: 360deg; } }
+
+/* Menu buttons: slide over a touch on hover, press in when clicked; the open one glows. */
+html[data-theme="frost"] .sp-metal { background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--m-text); transition: transform 0.12s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; }
+html[data-theme="frost"] .sp-metal:hover { background: var(--t-800); transform: translateX(3px); filter: none; box-shadow: none; color: var(--m-text-hi); }
+html[data-theme="frost"] .sp-metal:active { transform: scale(0.96); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
+html[data-theme="frost"] :is(.sp-metal.is-active, .sp-metal.is-active:hover) {
+  transform: none; color: #eaf4ff; border-color: rgb(var(--accent-rgb) / 0.35);
+  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.18), rgb(var(--accent-rgb) / 0.04));
+  box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)), 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.2 * var(--fk)));
+}
+html[data-theme="frost"] .sp-hubtab-on { background: rgb(var(--accent-rgb) / 0.14); color: rgb(var(--accent-rgb)); box-shadow: 0 0 calc(12px * var(--fk)) rgb(var(--accent-rgb) / calc(0.25 * var(--fk))); }
+html[data-theme="frost"] .sp-sidebar .bg-base-800.text-neon-blue { background: rgb(var(--accent-rgb) / 0.14); color: rgb(var(--accent-rgb)); box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)); }
+
+/* Main buttons: glowing blue with an edge underneath; they push down when clicked. */
+html[data-theme="frost"] :is(.neon-button, .neon-button-sm) {
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), rgb(var(--accent2-rgb))); color: #06101c; font-weight: 700; border: 0; border-radius: 11px;
+  box-shadow: 0 4px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(18px * var(--fk)) rgb(var(--accent-rgb) / calc(0.45 * var(--fk)));
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
+}
+html[data-theme="frost"] .neon-button-sm { box-shadow: 0 3px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(12px * var(--fk)) rgb(var(--accent-rgb) / calc(0.4 * var(--fk))); }
+html[data-theme="frost"] :is(.neon-button, .neon-button-sm):hover { filter: brightness(1.08); box-shadow: 0 4px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(28px * var(--fk)) rgb(var(--accent-rgb) / calc(0.7 * var(--fk))); }
+html[data-theme="frost"] :is(.neon-button, .neon-button-sm):active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35), 0 0 calc(10px * var(--fk)) rgb(var(--accent-rgb) / calc(0.4 * var(--fk))); }
+html[data-theme="frost"] .neon-button-sm:active:not(:disabled) { transform: translateY(3px); }
+
+/* Every other button presses in. Picked choices glow. */
+html[data-theme="frost"] .sp-shell main button:not(.neon-button):not(.neon-button-sm):not([role="switch"]) { transition: transform 0.08s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+html[data-theme="frost"] .sp-shell main button:not(.neon-button):not(.neon-button-sm):not([role="switch"]):not(:disabled):active { transform: scale(0.95); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
+html[data-theme="frost"] .sp-shell main button[aria-pressed="true"] { border-color: rgb(var(--accent-rgb) / 0.6) !important; background-color: rgb(var(--accent-rgb) / 0.14) !important; box-shadow: 0 0 calc(10px * var(--fk)) rgb(var(--accent-rgb) / calc(0.3 * var(--fk))); }
+html[data-theme="frost"] .sp-shell main button.border:not(.neon-button):hover:not(:disabled) { background-color: var(--t-800); border-color: rgb(var(--accent-rgb) / 0.4); }
+
+/* Switches: a sunken track; the knob stretches while pressed and bounces across. */
+html[data-theme="frost"] button[role="switch"] {
+  background-color: #1c2636; border: 1px solid #33445d;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+  transition: background 0.25s, box-shadow 0.25s, transform 0.1s;
+}
+html[data-theme="frost"] button[role="switch"] > span { background: linear-gradient(180deg, #c4d1e3, #8d9db5); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); transition: transform 0.3s cubic-bezier(0.5, 1.7, 0.4, 1), width 0.15s, background 0.25s; }
+html[data-theme="frost"] button[role="switch"]:not(:disabled):active { transform: scale(0.9); box-shadow: inset 0 4px 9px rgba(0, 0, 0, 0.75); }
+html[data-theme="frost"] button[role="switch"]:not(:disabled):active > span { width: 1.35rem; }
+html[data-theme="frost"] .neon-toggle-on {
+  background: linear-gradient(90deg, rgb(var(--accent2-rgb)), rgb(var(--accent-rgb))); border-color: transparent;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.3), 0 0 calc(14px * var(--fk)) rgb(var(--accent-rgb) / calc(0.6 * var(--fk)));
+  animation: frost-pulse 0.5s ease-out;
+}
+html[data-theme="frost"] .neon-toggle-on > span { background: linear-gradient(180deg, #ffffff, #dbe8f7); }
+@keyframes frost-pulse { from { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.7); } to { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.3), 0 0 0 12px rgb(var(--accent-rgb) / 0); } }
+
+/* Fields: dark wells with a glowing blue focus ring. */
+html[data-theme="frost"] .sp-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) { border-radius: 10px; transition: border-color 0.2s, box-shadow 0.2s; }
+html[data-theme="frost"] .sp-shell main :is(input, textarea, select):focus { border-color: rgb(var(--accent-rgb) / 0.7); outline: none; box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.15), 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.3 * var(--fk))); }
+
+/* The cards you click to open a module: lift, glow, and the icon gives a little wiggle. */
+html[data-theme="frost"] .sp-card-link:hover {
+  transform: translateY(-4px); border-color: rgb(var(--accent-rgb) / 0.6);
+  background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.08), transparent 45%), var(--t-card-hi);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5), 0 0 calc(30px * var(--fk)) rgb(var(--accent-rgb) / calc(0.28 * var(--fk)));
+}
+html[data-theme="frost"] .sp-card-link:active { transform: translateY(-1px) scale(0.98); }
+html[data-theme="frost"] .sp-card-link:hover .sp-card-icon { animation: frost-wiggle 0.5s ease; transform: scale(1.08); }
+@keyframes frost-wiggle { 30% { transform: scale(1.12) rotate(-7deg); } 60% { transform: scale(1.1) rotate(5deg); } }
+
+/* Reduce motion (the account switch or the device setting): no animations here. */
+html[data-theme="frost"][data-motion="reduce"] :is(.sp-shell, .sp-shell *) { animation: none !important; }
+html[data-theme="frost"][data-motion="reduce"] .sp-shell::before, html[data-theme="frost"][data-motion="reduce"] .sp-shell::after, html[data-theme="frost"][data-motion="reduce"] .sp-shell *::before { animation: none !important; }
+html[data-theme="frost"][data-motion="reduce"] :is(.neon-card:hover, .sp-card-link:hover, .sp-metal:hover) { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="frost"] :is(.sp-shell, .sp-shell *) { animation: none !important; }
+  html[data-theme="frost"] .sp-shell::before, html[data-theme="frost"] .sp-shell::after, html[data-theme="frost"] .sp-shell *::before { animation: none !important; }
+  html[data-theme="frost"] :is(.neon-card:hover, .sp-card-link:hover, .sp-metal:hover, button:active) { transform: none !important; }
+}
 
 /* ---------------------------------------------------------------------------
    Forged themes (A–Z): on top of the dark rules above, cards get a metal edge

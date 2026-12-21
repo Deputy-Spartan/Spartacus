@@ -4528,6 +4528,8 @@ model CcSetting {
   announcePin        Boolean   @default(false) // pin the newest update post (unpins the last one)
   lastPostId         String? // last update post: forum thread id, or message id in a text channel
   announcePostLink   String? // set when updates go inside an existing forum post (announceChannelId = that post)
+  announceNoReplies  Boolean  @default(false) // delete members' replies in the update post (staff + bots stay)
+  announceReplyDm    Boolean  @default(true)  // DM the member (once a day) when their reply is deleted
   updatedAt  DateTime @updatedAt
 }
 

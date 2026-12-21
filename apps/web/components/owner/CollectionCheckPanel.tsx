@@ -604,6 +604,24 @@ function UpdatePostCard({
         </div>
         <ToggleSwitch enabled={s.announcePin} onChange={(v) => save({ announcePin: v }, v ? "pin newest update on" : "pin off")} label="Pin the newest update" />
       </div>
+      <div className="flex items-center justify-between gap-4 mt-3">
+        <div>
+          <p className="text-sm text-slate-200">Delete member replies in the update post</p>
+          <p className="text-xs text-slate-500">
+            Keeps the post clean while the buttons still work. Staff (anyone with Manage Messages) and bots can still reply. Spartacus needs Manage Messages there. Takes up to a minute to start.
+          </p>
+        </div>
+        <ToggleSwitch enabled={s.announceNoReplies} onChange={(v) => save({ announceNoReplies: v }, v ? "member replies deleted" : "member replies allowed")} label="Delete member replies in the update post" />
+      </div>
+      {s.announceNoReplies && (
+        <div className="flex items-center justify-between gap-4 mt-3 pl-4 border-l border-white/10">
+          <div>
+            <p className="text-sm text-slate-200">Tell them why in a DM</p>
+            <p className="text-xs text-slate-500">Sends a short DM pointing them to Suggest an idea. At most once a day per person.</p>
+          </div>
+          <ToggleSwitch enabled={s.announceReplyDm} onChange={(v) => save({ announceReplyDm: v }, v ? "DM on" : "DM off")} label="Tell them why in a DM" />
+        </div>
+      )}
       <label className="block mt-3 text-xs text-slate-400">
         What's new in the next version (optional)
         <textarea

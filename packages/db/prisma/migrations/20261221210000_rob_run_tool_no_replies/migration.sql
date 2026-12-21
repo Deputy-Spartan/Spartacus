@@ -1,0 +1,2 @@
+ALTER TABLE "CcSetting" ADD COLUMN "announceNoReplies" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "CcSetting" ADD COLUMN "announceReplyDm" BOOLEAN NOT NULL DEFAULT true;

@@ -31,6 +31,12 @@ export async function execute(message: Message) {
   recentlyProcessed.add(message.id);
   setTimeout(() => recentlyProcessed.delete(message.id), DEDUPE_MS);
 
+  // Members' replies in the ROB RUN Tool update post (when that switch is on).
+  if (message.channel.isThread()) {
+    const { guardUpdatePostReply } = await import("../modules/tools/robRunToolPosts");
+    if (await guardUpdatePostReply(message)) return;
+  }
+
   // Never registered with Discord (see setupTestServer.ts for why) — the
   // only way this is ever reachable at all is typing the exact phrase, and
   // it only does anything for the owner's own account.

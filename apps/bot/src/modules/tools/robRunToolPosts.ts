@@ -9,6 +9,7 @@ import {
   type Message,
   type MessageCreateOptions,
   ModalBuilder,
+  PermissionFlagsBits,
   TextInputBuilder,
   TextInputStyle,
   type ButtonInteraction,
@@ -212,6 +213,52 @@ export async function checkForUpdatePost(client: Client) {
 
 export function startRobRunToolPostJob(client: Client) {
   cron.schedule("*/2 * * * *", () => void checkForUpdatePost(client));
+}
+
+// ---- No replies in the update post ----
+// The post stays unlocked (locked posts switch off the buttons for members),
+// so when the switch is on, members' replies are deleted. Staff (Manage
+// Messages) and bots stay. Settings are cached so normal chat costs nothing.
+
+let guardCache: { at: number; ids: Set<string>; dm: boolean; suggest: string | null } | null = null;
+const lastReplyDm = new Map<string, number>();
+let lastDeleteWarn = 0;
+
+async function guardSettings() {
+  if (guardCache && Date.now() - guardCache.at < 60e3) return guardCache;
+  const s = await prisma.ccSetting.findUnique({ where: { id: "main" } }).catch(() => null);
+  const ids = new Set<string>();
+  if (s?.announceNoReplies) {
+    if (s.lastPostId) ids.add(s.lastPostId);
+    if (s.announcePostLink && s.announceChannelId) ids.add(s.announceChannelId);
+  }
+  guardCache = { at: Date.now(), ids, dm: s?.announceReplyDm ?? true, suggest: s?.suggestChannelId ?? null };
+  return guardCache;
+}
+
+/** True when the message was a member's reply in the update post and got deleted. */
+export async function guardUpdatePostReply(message: Message) {
+  if (message.author.bot || !message.inGuild() || !message.channel.isThread()) return false;
+  const g = await guardSettings();
+  if (!g.ids.has(message.channelId)) return false;
+  if (!isLeader()) return true; // the active copy deletes it
+  const member = message.member ?? (await message.guild.members.fetch(message.author.id).catch(() => null));
+  if (member?.permissionsIn(message.channel).has(PermissionFlagsBits.ManageMessages)) return false;
+  const gone = await message.delete().then(() => true).catch(() => false);
+  if (!gone) {
+    if (Date.now() - lastDeleteWarn > 3600e3) {
+      lastDeleteWarn = Date.now();
+      await prisma.ccSetting.update({ where: { id: "main" }, data: { announceError: "Couldn't delete a member's reply in the update post. Give Spartacus Manage Messages in that forum." } }).catch(() => null);
+    }
+    return false;
+  }
+  if (g.dm && Date.now() - (lastReplyDm.get(message.author.id) ?? 0) > 24 * 3600e3) {
+    lastReplyDm.set(message.author.id, Date.now());
+    await message.author
+      .send(`Replies are turned off in the **ROB RUN Tool** update post. Press **💡 Suggest an idea** on that post to send an idea${g.suggest ? `, or post it in <#${g.suggest}>` : ""}. Thanks!`)
+      .catch(() => null);
+  }
+  return true;
 }
 
 // ---- Suggest an idea ----

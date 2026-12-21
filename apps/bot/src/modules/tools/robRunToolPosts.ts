@@ -143,7 +143,7 @@ async function afterPost(client: Client, forumPost: boolean, id: string, message
 // In a forum, keep ONE ROB RUN Tool post: edit it to the new version, rename it,
 // and add a short reply so it jumps to the top of the forum and followers get
 // a ping. Returns null when there's no earlier post of ours to reuse.
-async function reuseForumPost(client: Client, threadId: string, forumId: string, version: string, payload: ReturnType<typeof updatePost>) {
+async function reuseForumPost(client: Client, threadId: string, forumId: string, version: string, payload: ReturnType<typeof updatePost>, bump: boolean) {
   const thread = await client.channels.fetch(threadId).catch(() => null);
   if (!thread?.isThread() || thread.parentId !== forumId) return null;
   if (thread.archived) await thread.setArchived(false, "ROB RUN Tool update").catch(() => null);
@@ -152,7 +152,8 @@ async function reuseForumPost(client: Client, threadId: string, forumId: string,
   const edited = await starter.edit({ content: null, embeds: payload.embeds, components: payload.components }).catch(() => null);
   if (!edited) return null;
   await thread.setName(`ROB RUN Tool v${version} is out`.slice(0, 100), "ROB RUN Tool update").catch(() => null);
-  await thread
+  if (bump)
+    await thread
     .send({ content: `🚀 **v${version} is out.** What's new is at the top of this post.${payload.content ? ` ${payload.content}` : ""}`, allowedMentions: payload.allowedMentions })
     .catch(() => null);
   return { message: edited, where: thread.id } as { message: Message | null; where: string; error?: string };
@@ -190,7 +191,7 @@ export async function checkForUpdatePost(client: Client) {
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
     const payload = updatePost(version, notes, s.announcePingRoleId, s.suggestChannelId);
     const lastId = s.announcePostLink ? null : s.lastPostId || (await findOurForumPost(client, s.announceChannelId));
-    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, version, payload) : null;
+    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, version, payload, isNew || version !== s.lastAnnounced) : null;
     const r = reused ?? (await postIn(client, s.announceChannelId, payload, `ROB RUN Tool v${version} is out`));
     if (r.error) logError("bot", new Error(`ROB RUN Tool update post: ${r.error}`), s.announceGuildId ?? undefined);
     const forumPost = r.where !== s.announceChannelId;

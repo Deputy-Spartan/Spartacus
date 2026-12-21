@@ -3,8 +3,9 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useUserPrefs } from "../../lib/userPrefs";
+import { PAID_THEMES } from "../../lib/themeScript";
 
-// The Frost theme's extras (a paid theme), on top of its CSS in globals.css:
+// The paid themes' extras (Frost and the others), on top of their CSS in globals.css:
 // - a ripple spreads from where you click a button
 // - big numbers count up when a page opens
 // - line charts draw themselves in
@@ -13,7 +14,7 @@ import { useUserPrefs } from "../../lib/userPrefs";
 export function FrostFx() {
   const { prefs } = useUserPrefs();
   const pathname = usePathname();
-  const on = prefs.theme === "frost" && !prefs.reduceMotion;
+  const on = PAID_THEMES.includes(prefs.theme) && !prefs.reduceMotion;
 
   // Ripples and confetti.
   useEffect(() => {

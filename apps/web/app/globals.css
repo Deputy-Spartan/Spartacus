@@ -1,5 +1,5 @@
 /* Lilita One: the Jackpot theme's headings; Inter Tight: Clean's (an @import has to come first). */
-@import url("https://fonts.googleapis.com/css2?family=Lilita+One&family=Inter+Tight:wght@700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Lilita+One&family=Inter+Tight:wght@700&family=Rajdhani:wght@700&family=Teko:wght@600&family=Bungee&family=Black+Ops+One&family=Cinzel:wght@700&family=Orbitron:wght@800&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -509,38 +509,38 @@ html[data-theme="dusk"] {
   --t-card: #2a2534; --t-card-hi: #312b3d; --t-line: #3b3448; --t-side: #211d29; --t-header: rgba(29, 26, 36, 0.88);
   --m-top: #3d3550; --m-bot: #272233; --m-light: rgba(255, 255, 255, 0.09); --m-hl: rgba(255, 255, 255, 0.05); --m-dark: rgba(0, 0, 0, 0.5); --m-text: #d8d1e6;
 }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) body { background: var(--t-page); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.sp-shell, .sp-login) { background-color: var(--t-page) !important; }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) select,
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) select option { background-color: var(--t-900); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.bg-base-950, .bg-base-950\/90, .bg-base-950\/80, .bg-base-950\/60, .bg-base-950\/50, .bg-base-950\/40, .bg-base-950\/20):not([class*="bg-[#"] *) { background-color: var(--t-950); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.bg-base-900, .bg-base-900\/50):not([class*="bg-[#"] *) { background-color: var(--t-900); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.bg-base-800, .bg-base-800\/60, .bg-base-800\/40):not([class*="bg-[#"] *) { background-color: var(--t-800); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) :is(.hover\:bg-base-800\/60, .hover\:bg-base-800):hover:not([class*="bg-[#"] *) { background-color: var(--t-800); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .bg-base-700:not([class*="bg-[#"] *) { background-color: var(--t-700); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-card {
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) body { background: var(--t-page); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) :is(.sp-shell, .sp-login) { background-color: var(--t-page) !important; }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) select,
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) select option { background-color: var(--t-900); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) :is(.bg-base-950, .bg-base-950\/90, .bg-base-950\/80, .bg-base-950\/60, .bg-base-950\/50, .bg-base-950\/40, .bg-base-950\/20):not([class*="bg-[#"] *) { background-color: var(--t-950); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) :is(.bg-base-900, .bg-base-900\/50):not([class*="bg-[#"] *) { background-color: var(--t-900); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) :is(.bg-base-800, .bg-base-800\/60, .bg-base-800\/40):not([class*="bg-[#"] *) { background-color: var(--t-800); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) :is(.hover\:bg-base-800\/60, .hover\:bg-base-800):hover:not([class*="bg-[#"] *) { background-color: var(--t-800); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .bg-base-700:not([class*="bg-[#"] *) { background-color: var(--t-700); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .neon-card {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 40%), var(--t-card);
   border-color: var(--t-line);
   border-radius: 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.45); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgb(var(--accent-rgb) / 0.16); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-sidebar { background: var(--t-side); border-color: var(--t-line); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-header { background: var(--t-header); border-color: var(--t-line); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-tabbar { background: var(--t-header); border-color: var(--t-line); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-hubtab-on { background: var(--t-800); color: rgb(var(--accent-rgb)); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button,
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button-sm { background: rgb(var(--accent-rgb)); color: #0a0c10; font-weight: 700; box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.35); transition: background-color 0.15s, box-shadow 0.15s; }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button:hover,
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .neon-button-sm:hover { background: color-mix(in srgb, rgb(var(--accent-rgb)) 85%, #fff); box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.5); }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-card-link:hover {
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.45); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgb(var(--accent-rgb) / 0.16); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .sp-sidebar { background: var(--t-side); border-color: var(--t-line); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .sp-header { background: var(--t-header); border-color: var(--t-line); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .sp-tabbar { background: var(--t-header); border-color: var(--t-line); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .sp-hubtab-on { background: var(--t-800); color: rgb(var(--accent-rgb)); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .neon-button,
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .neon-button-sm { background: rgb(var(--accent-rgb)); color: #0a0c10; font-weight: 700; box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.35); transition: background-color 0.15s, box-shadow 0.15s; }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .neon-button:hover,
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .neon-button-sm:hover { background: color-mix(in srgb, rgb(var(--accent-rgb)) 85%, #fff); box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.5); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .sp-card-link:hover {
   transform: translateY(-3px);
   border-color: rgb(var(--accent-rgb) / 0.7);
   background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.08), transparent 45%), var(--t-card-hi);
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55), 0 0 30px rgb(var(--accent-rgb) / 0.28);
 }
-html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-theme="frost"], [data-look="forged"]) .sp-card-link:hover .sp-card-icon { transform: scale(1.07); }
+html:is([data-theme="steel"], [data-theme="midnight"], [data-theme="dusk"], [data-theme="jackpot"], [data-theme="clean"], [data-plook]:not([data-tone="light"]), [data-look="forged"]) .sp-card-link:hover .sp-card-icon { transform: scale(1.07); }
 /* Midnight's glow is a little stronger, since it sits on pure black. */
 html[data-theme="midnight"] .sp-card-link:hover { box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.35), 0 0 40px rgb(var(--accent-rgb) / 0.35); }
 
@@ -661,28 +661,29 @@ html[data-theme="clean"] .sp-card-link:hover .sp-card-icon { transform: none; }
    Account settings → Reduce motion stops every animation here.
    ------------------------------------------------------------------------- */
 @property --frost-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+html[data-plook] { --fk: 1; }
 html[data-theme="frost"] {
-  --accent-rgb: 124 196 255; --accent2-rgb: 79 141 255; --fk: 1;
+  --accent-rgb: 124 196 255; --accent2-rgb: 79 141 255;
   --t-page: #0b1018; --t-950: #0f1622; --t-900: #121a26; --t-800: #1a2433; --t-700: #26344a;
   --t-card: #151d2a; --t-card-hi: #1a2433; --t-line: #26344a; --t-side: rgba(13, 19, 29, 0.94); --t-header: rgba(15, 22, 34, 0.78);
   --m-top: #1a2433; --m-bot: #151d2a; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
   --m-text: #a9b6c9; --m-text-hi: #eef6ff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
 }
-html[data-theme="frost"][data-glow="strong"] { --fk: 1.7; }
-html[data-theme="frost"][data-glow="off"] { --fk: 0.35; }
-html[data-theme="frost"] body { color: #dce6f3; }
+html[data-plook][data-glow="strong"] { --fk: 1.7; }
+html[data-plook][data-glow="off"] { --fk: 0.35; }
+html[data-plook] body { color: var(--p-ink, #dce6f3); }
 
 /* Soft blue light drifting behind everything, and specks floating up. */
-html[data-theme="frost"] .sp-shell { position: relative; isolation: isolate; }
-html[data-theme="frost"] .sp-shell::before,
-html[data-theme="frost"] .sp-shell::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
-html[data-theme="frost"] .sp-shell::before {
+html[data-plook] .sp-shell { position: relative; isolation: isolate; }
+html[data-plook] .sp-shell::before,
+html[data-plook] .sp-shell::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+html[data-plook] .sp-shell::before {
   background:
     radial-gradient(900px 500px at 75% -10%, rgb(var(--accent-rgb) / calc(0.11 * var(--fk))), transparent 70%),
     radial-gradient(700px 500px at -5% 105%, rgb(var(--accent2-rgb) / calc(0.09 * var(--fk))), transparent 70%);
   animation: frost-drift 14s ease-in-out infinite alternate;
 }
-html[data-theme="frost"] .sp-shell::after {
+html[data-plook] .sp-shell::after {
   opacity: calc(0.55 * var(--fk));
   background-image:
     radial-gradient(1.6px 1.6px at 12% 20%, rgb(var(--accent-rgb)), transparent 60%),
@@ -696,90 +697,90 @@ html[data-theme="frost"] .sp-shell::after {
   animation: frost-float 38s linear infinite;
 }
 @keyframes frost-drift { to { transform: translate(-30px, 20px) scale(1.05); } }
-@keyframes frost-float { to { background-position: 0 -620px; } }
+@keyframes frost-float { to { background-position: 0 calc(var(--p-tile-h, 620px) * -1); } }
 
 /* Pages fade and slide in. */
-html[data-theme="frost"] .sp-page-in { animation: frost-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-html[data-theme="frost"] .sp-page-in .neon-card { animation: frost-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s backwards; }
+html[data-plook] .sp-page-in { animation: frost-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+html[data-plook] .sp-page-in .neon-card { animation: frost-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s backwards; }
 @keyframes frost-in { from { opacity: 0; transform: translateY(12px); filter: blur(3px); } }
-html[data-theme="frost"] .sp-shell main h1 { font-weight: 700; letter-spacing: 0.01em; text-shadow: 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.35 * var(--fk))); }
+html[data-plook] .sp-shell main h1 { font-family: var(--p-head, inherit); font-weight: var(--p-hw, 700); letter-spacing: 0.01em; text-shadow: 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.35 * var(--fk))); }
 
 /* Cards: slate panels with a blue rim; hover lifts them and a light runs round the edge. */
-html[data-theme="frost"] .neon-card {
+html[data-plook] .neon-card {
   position: relative;
   background: linear-gradient(180deg, var(--t-card-hi), var(--t-card));
   border: 1px solid var(--t-line); border-radius: 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 calc(26px * var(--fk)) rgb(var(--accent-rgb) / calc(0.06 * var(--fk)));
   transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
 }
-html[data-theme="frost"] .neon-card::before {
+html[data-plook] .neon-card::before {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
   background: conic-gradient(from var(--frost-a), transparent 0 70%, rgb(var(--accent-rgb) / calc(0.85 * var(--fk))) 85%, transparent 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
   opacity: 0; transition: opacity 0.3s;
 }
-html[data-theme="frost"] .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.3); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 calc(32px * var(--fk)) rgb(var(--accent-rgb) / calc(0.15 * var(--fk))); }
-html[data-theme="frost"] .neon-card:hover::before { opacity: 1; animation: frost-spin 3s linear infinite; }
+html[data-plook] .neon-card:hover { border-color: rgb(var(--accent-rgb) / 0.3); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 calc(32px * var(--fk)) rgb(var(--accent-rgb) / calc(0.15 * var(--fk))); }
+html[data-plook] .neon-card:hover::before { opacity: 1; animation: frost-spin 3s linear infinite; }
 @keyframes frost-spin { to { --frost-a: 360deg; } }
 
 /* Menu buttons: slide over a touch on hover, press in when clicked; the open one glows. */
-html[data-theme="frost"] .sp-metal { background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--m-text); transition: transform 0.12s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; }
-html[data-theme="frost"] .sp-metal:hover { background: var(--t-800); transform: translateX(3px); filter: none; box-shadow: none; color: var(--m-text-hi); }
-html[data-theme="frost"] .sp-metal:active { transform: scale(0.96); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
-html[data-theme="frost"] :is(.sp-metal.is-active, .sp-metal.is-active:hover) {
+html[data-plook] .sp-metal { background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--m-text); transition: transform 0.12s, background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; }
+html[data-plook] .sp-metal:hover { background: var(--t-800); transform: translateX(3px); filter: none; box-shadow: none; color: var(--m-text-hi); }
+html[data-plook] .sp-metal:active { transform: scale(0.96); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
+html[data-plook] :is(.sp-metal.is-active, .sp-metal.is-active:hover) {
   transform: none; color: #eaf4ff; border-color: rgb(var(--accent-rgb) / 0.35);
   background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.18), rgb(var(--accent-rgb) / 0.04));
   box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)), 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.2 * var(--fk)));
 }
-html[data-theme="frost"] .sp-hubtab-on { background: rgb(var(--accent-rgb) / 0.14); color: rgb(var(--accent-rgb)); box-shadow: 0 0 calc(12px * var(--fk)) rgb(var(--accent-rgb) / calc(0.25 * var(--fk))); }
-html[data-theme="frost"] .sp-sidebar .bg-base-800.text-neon-blue { background: rgb(var(--accent-rgb) / 0.14); color: rgb(var(--accent-rgb)); box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)); }
+html[data-plook] .sp-hubtab-on { background: rgb(var(--accent-rgb) / 0.14); color: rgb(var(--accent-rgb)); box-shadow: 0 0 calc(12px * var(--fk)) rgb(var(--accent-rgb) / calc(0.25 * var(--fk))); }
+html[data-plook] .sp-sidebar .bg-base-800.text-neon-blue { background: rgb(var(--accent-rgb) / 0.14); color: rgb(var(--accent-rgb)); box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)); }
 
 /* Main buttons: glowing blue with an edge underneath; they push down when clicked. */
-html[data-theme="frost"] :is(.neon-button, .neon-button-sm) {
-  background: linear-gradient(135deg, rgb(var(--accent-rgb)), rgb(var(--accent2-rgb))); color: #06101c; font-weight: 700; border: 0; border-radius: 11px;
+html[data-plook] :is(.neon-button, .neon-button-sm) {
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), rgb(var(--accent2-rgb))); color: var(--p-onacc, #06101c); font-weight: 700; border: 0; border-radius: var(--p-r, 11px); text-transform: var(--p-btncase, none); letter-spacing: var(--p-track, normal);
   box-shadow: 0 4px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(18px * var(--fk)) rgb(var(--accent-rgb) / calc(0.45 * var(--fk)));
   transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
 }
-html[data-theme="frost"] .neon-button-sm { box-shadow: 0 3px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(12px * var(--fk)) rgb(var(--accent-rgb) / calc(0.4 * var(--fk))); }
-html[data-theme="frost"] :is(.neon-button, .neon-button-sm):hover { filter: brightness(1.08); box-shadow: 0 4px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(28px * var(--fk)) rgb(var(--accent-rgb) / calc(0.7 * var(--fk))); }
-html[data-theme="frost"] :is(.neon-button, .neon-button-sm):active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35), 0 0 calc(10px * var(--fk)) rgb(var(--accent-rgb) / calc(0.4 * var(--fk))); }
-html[data-theme="frost"] .neon-button-sm:active:not(:disabled) { transform: translateY(3px); }
+html[data-plook] .neon-button-sm { box-shadow: 0 3px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(12px * var(--fk)) rgb(var(--accent-rgb) / calc(0.4 * var(--fk))); }
+html[data-plook] :is(.neon-button, .neon-button-sm):hover { filter: brightness(1.08); box-shadow: 0 4px 0 color-mix(in srgb, rgb(var(--accent2-rgb)) 45%, #000), 0 0 calc(28px * var(--fk)) rgb(var(--accent-rgb) / calc(0.7 * var(--fk))); }
+html[data-plook] :is(.neon-button, .neon-button-sm):active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35), 0 0 calc(10px * var(--fk)) rgb(var(--accent-rgb) / calc(0.4 * var(--fk))); }
+html[data-plook] .neon-button-sm:active:not(:disabled) { transform: translateY(3px); }
 
 /* Every other button presses in. Picked choices glow. */
-html[data-theme="frost"] .sp-shell main button:not(.neon-button):not(.neon-button-sm):not([role="switch"]) { transition: transform 0.08s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
-html[data-theme="frost"] .sp-shell main button:not(.neon-button):not(.neon-button-sm):not([role="switch"]):not(:disabled):active { transform: scale(0.95); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
-html[data-theme="frost"] .sp-shell main button[aria-pressed="true"] { border-color: rgb(var(--accent-rgb) / 0.6) !important; background-color: rgb(var(--accent-rgb) / 0.14) !important; box-shadow: 0 0 calc(10px * var(--fk)) rgb(var(--accent-rgb) / calc(0.3 * var(--fk))); }
-html[data-theme="frost"] .sp-shell main button.border:not(.neon-button):hover:not(:disabled) { background-color: var(--t-800); border-color: rgb(var(--accent-rgb) / 0.4); }
+html[data-plook] .sp-shell main button:not(.neon-button):not(.neon-button-sm):not([role="switch"]) { transition: transform 0.08s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+html[data-plook] .sp-shell main button:not(.neon-button):not(.neon-button-sm):not([role="switch"]):not(:disabled):active { transform: scale(0.95); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
+html[data-plook] .sp-shell main button[aria-pressed="true"] { border-color: rgb(var(--accent-rgb) / 0.6) !important; background-color: rgb(var(--accent-rgb) / 0.14) !important; box-shadow: 0 0 calc(10px * var(--fk)) rgb(var(--accent-rgb) / calc(0.3 * var(--fk))); }
+html[data-plook] .sp-shell main button.border:not(.neon-button):hover:not(:disabled) { background-color: var(--t-800); border-color: rgb(var(--accent-rgb) / 0.4); }
 
 /* Switches: a sunken track; the knob stretches while pressed and bounces across. */
-html[data-theme="frost"] button[role="switch"] {
+html[data-plook] button[role="switch"] {
   background-color: #1c2636; border: 1px solid #33445d;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
   transition: background 0.25s, box-shadow 0.25s, transform 0.1s;
 }
-html[data-theme="frost"] button[role="switch"] > span { background: linear-gradient(180deg, #c4d1e3, #8d9db5); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); transition: transform 0.3s cubic-bezier(0.5, 1.7, 0.4, 1), width 0.15s, background 0.25s; }
-html[data-theme="frost"] button[role="switch"]:not(:disabled):active { transform: scale(0.9); box-shadow: inset 0 4px 9px rgba(0, 0, 0, 0.75); }
-html[data-theme="frost"] button[role="switch"]:not(:disabled):active > span { width: 1.35rem; }
-html[data-theme="frost"] .neon-toggle-on {
+html[data-plook] button[role="switch"] > span { background: linear-gradient(180deg, #c4d1e3, #8d9db5); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); transition: transform 0.3s cubic-bezier(0.5, 1.7, 0.4, 1), width 0.15s, background 0.25s; }
+html[data-plook] button[role="switch"]:not(:disabled):active { transform: scale(0.9); box-shadow: inset 0 4px 9px rgba(0, 0, 0, 0.75); }
+html[data-plook] button[role="switch"]:not(:disabled):active > span { width: 1.35rem; }
+html[data-plook] .neon-toggle-on {
   background: linear-gradient(90deg, rgb(var(--accent2-rgb)), rgb(var(--accent-rgb))); border-color: transparent;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.3), 0 0 calc(14px * var(--fk)) rgb(var(--accent-rgb) / calc(0.6 * var(--fk)));
   animation: frost-pulse 0.5s ease-out;
 }
-html[data-theme="frost"] .neon-toggle-on > span { background: linear-gradient(180deg, #ffffff, #dbe8f7); }
+html[data-plook] .neon-toggle-on > span { background: linear-gradient(180deg, #ffffff, #dbe8f7); }
 @keyframes frost-pulse { from { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.7); } to { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.3), 0 0 0 12px rgb(var(--accent-rgb) / 0); } }
 
 /* Fields: dark wells with a glowing blue focus ring. */
-html[data-theme="frost"] .sp-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) { border-radius: 10px; transition: border-color 0.2s, box-shadow 0.2s; }
-html[data-theme="frost"] .sp-shell main :is(input, textarea, select):focus { border-color: rgb(var(--accent-rgb) / 0.7); outline: none; box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.15), 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.3 * var(--fk))); }
+html[data-plook] .sp-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) { border-radius: 10px; transition: border-color 0.2s, box-shadow 0.2s; }
+html[data-plook] .sp-shell main :is(input, textarea, select):focus { border-color: rgb(var(--accent-rgb) / 0.7); outline: none; box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.15), 0 0 calc(16px * var(--fk)) rgb(var(--accent-rgb) / calc(0.3 * var(--fk))); }
 
 /* The cards you click to open a module: lift, glow, and the icon gives a little wiggle. */
-html[data-theme="frost"] .sp-card-link:hover {
+html[data-plook] .sp-card-link:hover {
   transform: translateY(-4px); border-color: rgb(var(--accent-rgb) / 0.6);
   background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.08), transparent 45%), var(--t-card-hi);
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5), 0 0 calc(30px * var(--fk)) rgb(var(--accent-rgb) / calc(0.28 * var(--fk)));
 }
-html[data-theme="frost"] .sp-card-link:active { transform: translateY(-1px) scale(0.98); }
-html[data-theme="frost"] .sp-card-link:hover .sp-card-icon { animation: frost-wiggle 0.5s ease; transform: scale(1.08); }
+html[data-plook] .sp-card-link:active { transform: translateY(-1px) scale(0.98); }
+html[data-plook] .sp-card-link:hover .sp-card-icon { animation: frost-wiggle 0.5s ease; transform: scale(1.08); }
 @keyframes frost-wiggle { 30% { transform: scale(1.12) rotate(-7deg); } 60% { transform: scale(1.1) rotate(5deg); } }
 
 /* Frost extras (components/nav/FrostFx.tsx): tap ripples and confetti. */
@@ -790,14 +791,232 @@ html[data-theme="frost"] .sp-card-link:hover .sp-card-icon { animation: frost-wi
 @keyframes frost-fall { to { transform: translate(var(--fx), var(--fy)) rotate(540deg); opacity: 0; } }
 
 /* Reduce motion (the account switch or the device setting): no animations here. */
-html[data-theme="frost"][data-motion="reduce"] :is(.sp-shell, .sp-shell *) { animation: none !important; }
-html[data-theme="frost"][data-motion="reduce"] .sp-shell::before, html[data-theme="frost"][data-motion="reduce"] .sp-shell::after, html[data-theme="frost"][data-motion="reduce"] .sp-shell *::before { animation: none !important; }
-html[data-theme="frost"][data-motion="reduce"] :is(.neon-card:hover, .sp-card-link:hover, .sp-metal:hover) { transform: none; }
+html[data-plook][data-motion="reduce"] :is(.sp-shell, .sp-shell *) { animation: none !important; }
+html[data-plook][data-motion="reduce"] .sp-shell::before, html[data-plook][data-motion="reduce"] .sp-shell::after, html[data-plook][data-motion="reduce"] .sp-shell *::before { animation: none !important; }
+html[data-plook][data-motion="reduce"] :is(.neon-card:hover, .sp-card-link:hover, .sp-metal:hover) { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme="frost"] :is(.sp-shell, .sp-shell *) { animation: none !important; }
-  html[data-theme="frost"] .sp-shell::before, html[data-theme="frost"] .sp-shell::after, html[data-theme="frost"] .sp-shell *::before { animation: none !important; }
-  html[data-theme="frost"] :is(.neon-card:hover, .sp-card-link:hover, .sp-metal:hover, button:active) { transform: none !important; }
+  html[data-plook] :is(.sp-shell, .sp-shell *) { animation: none !important; }
+  html[data-plook] .sp-shell::before, html[data-plook] .sp-shell::after, html[data-plook] .sp-shell *::before { animation: none !important; }
+  html[data-plook] :is(.neon-card:hover, .sp-card-link:hover, .sp-metal:hover, button:active) { transform: none !important; }
 }
+
+/* ---------------------------------------------------------------------------
+   More paid themes. They share every Frost rule above (html[data-plook]),
+   and each sets its own colors, heading font, button style and moving
+   background (.sp-shell::before = light, ::after = specks / effect).
+   Made with scratchpad gen-themes.js from the "Paid theme ideas" test page.
+   ------------------------------------------------------------------------- */
+@keyframes plook-fall { to { background-position: 0 var(--p-tile-h, 620px); } }
+@keyframes plook-slide { to { background-position: calc(var(--p-tile-w, 900px) * -1) 22%, calc(300px - var(--p-tile-w, 900px)) 58%, calc(600px - var(--p-tile-w, 900px)) 81%; } }
+@keyframes plook-twinkle { to { opacity: calc(0.25 * var(--fk)); } }
+@keyframes plook-aurora { to { background-position: 100% 50%; } }
+@keyframes plook-spin { to { transform: rotate(360deg); } }
+@keyframes plook-pulse { 50% { opacity: 0.55; } }
+@keyframes plook-glitch { 0%, 92%, 100% { transform: none; text-shadow: none; } 93% { transform: translate(-3px, 0) skewX(-8deg); text-shadow: -2px 0 #ff2f6d, 2px 0 #2fffe0; } 95% { transform: translate(3px, 0) skewX(6deg); } 97% { transform: none; text-shadow: 2px 0 #ff2f6d, -2px 0 #2fffe0; } }
+
+/* Gold Vault */
+html[data-theme="vault"] {
+  --accent-rgb: 242 179 61; --accent2-rgb: 216 144 28;
+  --t-page: #0f131b; --t-950: #121722; --t-900: #141922; --t-800: #1d2430; --t-700: #2a3242;
+  --t-card: #171d28; --t-card-hi: #1d2430; --t-line: #2a3242; --t-side: rgba(20, 25, 34, 0.95); --t-header: rgba(15, 19, 27, 0.8);
+  --m-top: #1d2430; --m-bot: #171d28; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #b6b9c2; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f1ede2; --p-head: "Rajdhani", sans-serif; --p-hw: 700; --p-onacc: #1a1200; --p-btncase: none; --p-track: normal; --p-r: 11px;
+}
+html[data-theme="vault"] .sp-shell::before { background: radial-gradient(900px 460px at 80% -10%, rgb(242 179 61 / calc(0.13 * var(--fk))), transparent 70%), radial-gradient(700px 500px at -5% 105%, rgb(216 144 28 / calc(0.07 * var(--fk))), transparent 70%); }
+html[data-theme="vault"] .sp-shell::after {
+  --p-tile-h: 700px; opacity: calc(0.6 * var(--fk));
+  background-image:
+    radial-gradient(5px 7px at 10% 30%, rgb(242 179 61 / 1), transparent 60%),
+    radial-gradient(4px 6px at 35% 75%, rgb(242 179 61 / 0.8), transparent 60%),
+    radial-gradient(6px 8px at 58% 45%, rgb(242 179 61 / 1), transparent 60%),
+    radial-gradient(4px 6px at 80% 88%, rgb(242 179 61 / 0.7), transparent 60%),
+    radial-gradient(5px 7px at 92% 18%, rgb(242 179 61 / 1), transparent 60%),
+    radial-gradient(3px 5px at 68% 62%, rgb(242 179 61 / 0.6), transparent 60%);
+  background-size: 600px 700px; filter: drop-shadow(0 0 6px rgb(242 179 61 / 0.8)); animation-duration: 30s;
+}
+
+/* Ember Forge */
+html[data-theme="ember"] {
+  --accent-rgb: 255 122 47; --accent2-rgb: 224 64 28;
+  --t-page: #121010; --t-950: #151111; --t-900: #181414; --t-800: #241d1b; --t-700: #352a26;
+  --t-card: #1d1817; --t-card-hi: #241d1b; --t-line: #352a26; --t-side: rgba(24, 20, 20, 0.95); --t-header: rgba(18, 16, 16, 0.82);
+  --m-top: #241d1b; --m-bot: #1d1817; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #bfaea6; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f3e9e4; --p-head: "Teko", sans-serif; --p-hw: 600; --p-onacc: #1a0800; --p-btncase: uppercase; --p-track: 0.04em; --p-r: 8px;
+}
+html[data-theme="ember"] .sp-shell::before { background: radial-gradient(1100px 380px at 50% 115%, rgb(255 90 30 / calc(0.24 * var(--fk))), transparent 70%), radial-gradient(700px 400px at 90% -10%, rgb(224 64 28 / calc(0.08 * var(--fk))), transparent 70%); }
+html[data-theme="ember"] .sp-shell::after {
+  --p-tile-h: 460px; opacity: calc(0.8 * var(--fk));
+  background-image:
+    radial-gradient(1.5px 4px at 8% 30%, rgb(255 160 60 / 1), transparent 60%),
+    radial-gradient(1.2px 3.5px at 27% 80%, rgb(255 160 60 / 1), transparent 60%),
+    radial-gradient(2px 5px at 46% 50%, rgb(255 160 60 / 0.9), transparent 60%),
+    radial-gradient(1.2px 3px at 63% 15%, rgb(255 160 60 / 1), transparent 60%),
+    radial-gradient(1.6px 4.5px at 81% 70%, rgb(255 160 60 / 1), transparent 60%),
+    radial-gradient(1.1px 3px at 94% 40%, rgb(255 160 60 / 0.8), transparent 60%);
+  background-size: 420px 460px; filter: drop-shadow(0 0 4px rgb(255 120 40 / 0.95)); animation-duration: 11s;
+}
+
+/* Neon Arcade */
+html[data-theme="arcade"] {
+  --accent-rgb: 255 63 216; --accent2-rgb: 122 60 255;
+  --t-page: #120a1f; --t-950: #140b24; --t-900: #170d28; --t-800: #24153d; --t-700: #3a2560;
+  --t-card: #1c1130; --t-card-hi: #24153d; --t-line: #3a2560; --t-side: rgba(23, 13, 40, 0.95); --t-header: rgba(18, 10, 31, 0.82);
+  --m-top: #24153d; --m-bot: #1c1130; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #bfb0dc; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f4eaff; --p-head: "Bungee", sans-serif; --p-hw: 400; --p-onacc: #ffffff; --p-btncase: uppercase; --p-track: normal; --p-r: 6px;
+}
+html[data-theme="arcade"] .sp-shell::before { background: radial-gradient(800px 420px at 10% -10%, rgb(63 246 255 / calc(0.12 * var(--fk))), transparent 70%), linear-gradient(180deg, transparent 60%, rgb(255 63 216 / calc(0.1 * var(--fk)))); }
+html[data-theme="arcade"] .sp-shell::after {
+  opacity: calc(0.75 * var(--fk));
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 20%, rgb(63 246 255 / 1), transparent 60%),
+    radial-gradient(1.2px 1.2px at 40% 70%, rgb(63 246 255 / 1), transparent 60%),
+    radial-gradient(1.8px 1.8px at 72% 35%, rgb(63 246 255 / 1), transparent 60%),
+    radial-gradient(1.5px 1.5px at 25% 50%, rgb(255 63 216 / 1), transparent 60%),
+    radial-gradient(1.3px 1.3px at 58% 12%, rgb(255 63 216 / 1), transparent 60%),
+    radial-gradient(1.7px 1.7px at 88% 80%, rgb(255 63 216 / 1), transparent 60%);
+  background-size: 480px 520px; animation: plook-twinkle 2.6s ease-in-out infinite alternate;
+}
+html[data-theme="arcade"] body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px); }
+
+/* Aurora */
+html[data-theme="aurora"] {
+  --accent-rgb: 79 240 181; --accent2-rgb: 58 158 234;
+  --t-page: #07141a; --t-950: #0a1a21; --t-900: #0c1d24; --t-800: #12303a; --t-700: #1d4250;
+  --t-card: #0e222a; --t-card-hi: #12303a; --t-line: #1d4250; --t-side: rgba(9, 26, 33, 0.92); --t-header: rgba(7, 20, 26, 0.8);
+  --m-top: #12303a; --m-bot: #0e222a; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #a5c6c4; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #e3f6f4; --p-head: "Rajdhani", sans-serif; --p-hw: 700; --p-onacc: #04201a; --p-btncase: none; --p-track: normal; --p-r: 14px;
+}
+html[data-theme="aurora"] .sp-shell::before {
+  background: linear-gradient(120deg, rgb(79 240 181 / calc(0.16 * var(--fk))), rgb(58 158 234 / calc(0.12 * var(--fk))), rgb(170 90 255 / calc(0.13 * var(--fk))), rgb(79 240 181 / calc(0.16 * var(--fk))));
+  background-size: 300% 100%; -webkit-mask: linear-gradient(180deg, #000, transparent 60%); mask: linear-gradient(180deg, #000, transparent 60%);
+  animation: plook-aurora 18s ease-in-out infinite alternate;
+}
+html[data-theme="aurora"] .sp-shell::after {
+  opacity: calc(0.6 * var(--fk));
+  background-image: radial-gradient(1.6px 1.6px at 12% 20%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.2px 1.2px at 32% 70%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(2px 2px at 55% 40%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.3px 1.3px at 78% 85%, rgb(255 255 255 / 1), transparent 60%),
+    radial-gradient(1.7px 1.7px at 90% 30%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.1px 1.1px at 66% 10%, rgb(255 255 255 / 1), transparent 60%);
+  filter: none; animation-name: plook-fall; animation-duration: 45s;
+}
+
+/* Outpost Ops */
+html[data-theme="ops"] {
+  --accent-rgb: 198 214 74; --accent2-rgb: 138 154 42;
+  --t-page: #151711; --t-950: #171a12; --t-900: #1a1d15; --t-800: #252a1d; --t-700: #3a4130;
+  --t-card: #1f2319; --t-card-hi: #252a1d; --t-line: #3a4130; --t-side: rgba(26, 29, 21, 0.95); --t-header: rgba(21, 23, 17, 0.82);
+  --m-top: #252a1d; --m-bot: #1f2319; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #b5b99e; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #e8ead9; --p-head: "Black Ops One", sans-serif; --p-hw: 400; --p-onacc: #151711; --p-btncase: uppercase; --p-track: 0.05em; --p-r: 4px;
+}
+html[data-theme="ops"] .sp-shell::before {
+  inset: auto 24px 24px auto; width: 300px; height: 300px; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgb(198 214 74 / calc(0.32 * var(--fk))), transparent 14%, transparent),
+    repeating-radial-gradient(circle, transparent 0 49px, rgb(198 214 74 / 0.14) 49px 50px);
+  animation: plook-spin 5s linear infinite;
+}
+html[data-theme="ops"] .sp-shell::after { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0 10px, transparent 10px 20px); opacity: 1; filter: none; animation: none; }
+
+/* Blood Moon */
+html[data-theme="blood"] {
+  --accent-rgb: 255 59 78; --accent2-rgb: 163 16 31;
+  --t-page: #0b0708; --t-950: #0e090a; --t-900: #110a0b; --t-800: #1d1013; --t-700: #3a1a1f;
+  --t-card: #160d0f; --t-card-hi: #1d1013; --t-line: #3a1a1f; --t-side: rgba(17, 10, 11, 0.95); --t-header: rgba(11, 7, 8, 0.82);
+  --m-top: #1d1013; --m-bot: #160d0f; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #bba3a6; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f2e6e7; --p-head: "Cinzel", serif; --p-hw: 700; --p-onacc: #ffffff; --p-btncase: none; --p-track: normal; --p-r: 8px;
+}
+html[data-theme="blood"] .sp-shell::before { background: radial-gradient(240px 240px at 86% 12%, rgb(255 59 78 / calc(0.38 * var(--fk))), rgb(255 59 78 / calc(0.08 * var(--fk))) 55%, transparent 70%); animation: plook-pulse 5s ease-in-out infinite; }
+html[data-theme="blood"] .sp-shell::after {
+  opacity: calc(0.5 * var(--fk));
+  background-image: radial-gradient(2.5px 1.5px at 12% 20%, rgb(170 150 150 / 1), transparent 60%),
+    radial-gradient(2px 1.2px at 32% 70%, rgb(170 150 150 / 1), transparent 60%),
+    radial-gradient(3px 2px at 55% 40%, rgb(170 150 150 / 0.8), transparent 60%),
+    radial-gradient(2px 1.3px at 78% 85%, rgb(170 150 150 / 1), transparent 60%), radial-gradient(2.5px 1.5px at 90% 30%, rgb(255 80 90 / 1), transparent 60%),
+    radial-gradient(2px 1.2px at 66% 10%, rgb(255 80 90 / 1), transparent 60%);
+  filter: none; animation-name: plook-fall; animation-duration: 50s;
+}
+
+/* Synthwave */
+html[data-theme="synth"] {
+  --accent-rgb: 255 155 61; --accent2-rgb: 255 61 139;
+  --t-page: #1a0b2e; --t-950: #1d0c34; --t-900: #1f0c36; --t-800: #2c1450; --t-700: #4b2a7a;
+  --t-card: #24103e; --t-card-hi: #2c1450; --t-line: #4b2a7a; --t-side: rgba(26, 11, 46, 0.9); --t-header: rgba(26, 11, 46, 0.8);
+  --m-top: #2c1450; --m-bot: #24103e; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #cdb3e0; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #fff0fb; --p-head: "Orbitron", sans-serif; --p-hw: 800; --p-onacc: #2a0b1a; --p-btncase: none; --p-track: 0.04em; --p-r: 10px;
+}
+html[data-theme="synth"] .sp-shell::before { background: radial-gradient(260px 180px at 50% 48%, rgb(255 155 61 / calc(0.3 * var(--fk))), transparent 70%), linear-gradient(180deg, #1a0b2e 0%, rgb(122 31 107 / calc(0.55 * var(--fk))) 40%, rgb(255 122 61 / calc(0.25 * var(--fk))) 50%, #1a0b2e 51%); animation: none; }
+html[data-theme="synth"] .sp-shell::after {
+  --p-tile-h: 40px; top: 50%; opacity: calc(0.55 * var(--fk));
+  background-image: linear-gradient(rgb(255 61 139 / 0.7) 1px, transparent 1px), linear-gradient(90deg, rgb(255 61 139 / 0.7) 1px, transparent 1px);
+  background-size: 40px 40px; transform: perspective(260px) rotateX(58deg); transform-origin: top; filter: drop-shadow(0 0 3px #ff3d8b);
+  animation: plook-fall 1.6s linear infinite;
+}
+
+/* Carbon Racing */
+html[data-theme="carbon"] {
+  --accent-rgb: 255 45 45; --accent2-rgb: 192 15 15;
+  --t-page: #0d0e10; --t-950: #101113; --t-900: #121315; --t-800: #1c1e21; --t-700: #2b2e33;
+  --t-card: #16181b; --t-card-hi: #1c1e21; --t-line: #2b2e33; --t-side: rgba(18, 19, 21, 0.95); --t-header: rgba(13, 14, 16, 0.85);
+  --m-top: #1c1e21; --m-bot: #16181b; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #b3b6bc; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #f2f3f5; --p-head: "Teko", sans-serif; --p-hw: 600; --p-onacc: #ffffff; --p-btncase: uppercase; --p-track: 0.05em; --p-r: 6px;
+}
+html[data-theme="carbon"] .sp-shell::before { background: repeating-linear-gradient(45deg, #121315 0 4px, #0e0f11 4px 8px); animation: none; opacity: 0.9; }
+html[data-theme="carbon"] .sp-shell::after {
+  --p-tile-w: 900px; opacity: calc(0.45 * var(--fk));
+  background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5), transparent), linear-gradient(90deg, transparent, rgb(255 45 45 / 0.7), transparent), linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  background-size: 180px 1px, 240px 2px, 140px 1px; background-repeat: repeat-x; background-position: 0 22%, 300px 58%, 600px 81%;
+  filter: none; animation: plook-slide 1.4s linear infinite;
+}
+
+/* Toxic */
+html[data-theme="toxic"] {
+  --accent-rgb: 125 255 58; --accent2-rgb: 47 191 31;
+  --t-page: #080b08; --t-950: #0a0d0a; --t-900: #0c100c; --t-800: #152015; --t-700: #203520;
+  --t-card: #0f140f; --t-card-hi: #152015; --t-line: #203520; --t-side: rgba(12, 16, 12, 0.95); --t-header: rgba(8, 11, 8, 0.82);
+  --m-top: #152015; --m-bot: #0f140f; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.45);
+  --m-text: #a6c4a1; --m-text-hi: #ffffff; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #e9f7e6; --p-head: "Orbitron", sans-serif; --p-hw: 800; --p-onacc: #061003; --p-btncase: none; --p-track: normal; --p-r: 8px;
+}
+html[data-theme="toxic"] .sp-shell::before { background: radial-gradient(900px 400px at 50% 112%, rgb(125 255 58 / calc(0.16 * var(--fk))), transparent 70%); }
+html[data-theme="toxic"] .sp-shell::after {
+  --p-tile-h: 560px; opacity: calc(0.6 * var(--fk));
+  background-image: radial-gradient(circle at 10% 30%, transparent 3px, rgb(125 255 58 / 0.8) 3.6px, transparent 4.6px),
+    radial-gradient(circle at 33% 75%, transparent 4px, rgb(125 255 58 / 0.8) 4.6px, transparent 5.6px),
+    radial-gradient(circle at 56% 45%, transparent 5px, rgb(125 255 58 / 0.8) 5.6px, transparent 6.6px),
+    radial-gradient(circle at 79% 88%, transparent 3px, rgb(125 255 58 / 0.8) 3.6px, transparent 4.6px),
+    radial-gradient(circle at 92% 15%, transparent 4px, rgb(125 255 58 / 0.8) 4.6px, transparent 5.6px),
+    radial-gradient(circle at 66% 62%, transparent 5px, rgb(125 255 58 / 0.8) 5.6px, transparent 6.6px);
+  background-size: 460px 560px; filter: drop-shadow(0 0 3px rgb(125 255 58 / 0.8)); animation-duration: 16s;
+}
+html[data-theme="toxic"] .sp-shell main h1 { animation: plook-glitch 4s steps(1) infinite; }
+
+/* Arctic Day */
+html[data-theme="arctic"] {
+  --accent-rgb: 47 124 246; --accent2-rgb: 28 95 208;
+  --t-page: #eaf1f8; --t-950: #edf3f9; --t-900: #f4f8fc; --t-800: #e3ebf4; --t-700: #d3deea;
+  --t-card: #ffffff; --t-card-hi: #f7fafd; --t-line: #d3deea; --t-side: rgba(244, 248, 252, 0.96); --t-header: rgba(234, 241, 248, 0.88);
+  --m-top: #e3ebf4; --m-bot: #ffffff; --m-light: rgba(255, 255, 255, 0.04); --m-hl: rgba(255, 255, 255, 0); --m-dark: rgba(0, 0, 0, 0.12);
+  --m-text: #3d4c60; --m-text-hi: #0e1826; --m-accent: rgb(var(--accent-rgb)); --m-glow: rgb(var(--accent-rgb) / 0.22); --m-ring: rgb(var(--accent-rgb) / 0.5);
+  --p-ink: #162232; --p-head: "Rajdhani", sans-serif; --p-hw: 700; --p-onacc: #ffffff; --p-btncase: none; --p-track: normal; --p-r: 12px;
+}
+html[data-theme="arctic"] body { background: var(--t-page); }
+html[data-theme="arctic"] .sp-shell { background-color: var(--t-page) !important; }
+html[data-theme="arctic"] .neon-card { box-shadow: 0 8px 24px rgba(30, 60, 110, 0.1); }
+html[data-theme="arctic"] .sp-shell::after { opacity: calc(0.5 * var(--fk)); background-image: radial-gradient(1.6px 1.6px at 12% 20%, rgb(47 124 246 / 1), transparent 60%),
+    radial-gradient(1.2px 1.2px at 32% 70%, rgb(47 124 246 / 1), transparent 60%),
+    radial-gradient(2px 2px at 55% 40%, rgb(47 124 246 / 0.8), transparent 60%),
+    radial-gradient(1.3px 1.3px at 78% 85%, rgb(47 124 246 / 1), transparent 60%),
+    radial-gradient(1.7px 1.7px at 90% 30%, rgb(47 124 246 / 0.8), transparent 60%),
+    radial-gradient(1.1px 1.1px at 66% 10%, rgb(47 124 246 / 1), transparent 60%); filter: none; animation-name: plook-fall; animation-duration: 40s; }
 
 /* ---------------------------------------------------------------------------
    Forged themes (A–Z): on top of the dark rules above, cards get a metal edge

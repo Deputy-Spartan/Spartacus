@@ -15,12 +15,12 @@ router.get("/me", requireAuthOnly, (req: AuthedRequest, res) => {
 // The original themes (keep in step with the web app's lib/themeScript.ts
 // THEME_IDS). A theme that's no longer offered (Forged A–Z, the gladiator
 // six) reads back as Studio.
-const THEMES: string[] = ["studio", "glass", "daylight", "steel", "midnight", "dusk", "jackpot", "clean", "frost"];
-const theme = (t: string) => (THEMES.includes(t) ? t : "studio");
 // Paid themes: only for people with a paid subscription (keep in step with
-// the web app's lib/userPrefs.tsx THEMES `paid`). Someone whose plan ends
+// the web app's lib/themeScript.ts PAID_THEMES). Someone whose plan ends
 // goes back to Studio.
-const PAID_THEMES: string[] = ["frost"];
+const PAID_THEMES: string[] = ["frost", "vault", "ember", "arcade", "aurora", "ops", "blood", "synth", "carbon", "toxic", "arctic"];
+const THEMES: string[] = ["studio", "glass", "daylight", "steel", "midnight", "dusk", "jackpot", "clean", ...PAID_THEMES];
+const theme = (t: string) => (THEMES.includes(t) ? t : "studio");
 
 /** Has a paid subscription: the bot owner, a PAID dashboard plan, or a live store plan. */
 async function isPaid(userId: string) {

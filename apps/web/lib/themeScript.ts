@@ -9,11 +9,15 @@ export const PREFS_CACHE_KEY = "spartacus_prefs";
 // globals.css) stay in place but do nothing while this list is empty.
 // [id, name, blurb, page, raised, metal light, metal mid, metal dark, card top, card bottom, accent, button color?]
 export const FORGED: Array<[string, string, string, string, string, string, string, string, string, string, string, string?]> = [];
-export const LIGHT_THEMES: string[] = [];
+export const LIGHT_THEMES: string[] = ["arctic"];
 export const DEFAULT_THEME = "studio";
 
-// The original themes.
-export const THEME_IDS: string[] = ["studio", "glass", "daylight", "steel", "midnight", "dusk", "jackpot", "clean", "frost", ...FORGED.map((t) => t[0])];
+// Paid themes: they share the Frost look (html[data-plook] in globals.css)
+// and are only for paid subscribers (the API checks: apps/api routes/me.ts).
+export const PAID_THEMES: string[] = ["frost", "vault", "ember", "arcade", "aurora", "ops", "blood", "synth", "carbon", "toxic", "arctic"];
+
+// The original themes, then the paid ones.
+export const THEME_IDS: string[] = ["studio", "glass", "daylight", "steel", "midnight", "dusk", "jackpot", "clean", ...PAID_THEMES, ...FORGED.map((t) => t[0])];
 
 const rgbOf = (hex: string) => {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
@@ -55,4 +59,4 @@ export function accentVars(hex: string): { main: string; deep: string } | null {
 // Each Forged theme's variables, for the early script.
 const FORGED_JSON = JSON.stringify(Object.fromEntries(FORGED.map((x) => [x[0], forgedVars(x[0])])));
 
-export const EARLY_THEME_SCRIPT = `try{var p=JSON.parse(localStorage.getItem("${PREFS_CACHE_KEY}")||"{}");var t=p.theme;if(${JSON.stringify(THEME_IDS)}.indexOf(t)<0)t="${DEFAULT_THEME}";var e=document.documentElement;e.dataset.theme=t;var F=${FORGED_JSON};if(F[t]){e.dataset.look="forged";for(var k in F[t])e.style.setProperty(k,F[t][k]);}if(${JSON.stringify(LIGHT_THEMES)}.indexOf(t)>=0)e.dataset.tone="light";if(p.glow&&p.glow!=="normal")e.dataset.glow=p.glow;if(p.texture===false)e.dataset.texture="off";if(p.reduceMotion)e.dataset.motion="reduce";if(p.compact)e.dataset.density="compact";var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(p.accent||"");if(m){var c=[m[1],m[2],m[3]].map(function(x){return parseInt(x,16)});e.style.setProperty("--accent-rgb",c.join(" "));e.style.setProperty("--accent2-rgb",c.map(function(v){return Math.round(v*0.78)}).join(" "));}}catch(x){document.documentElement.dataset.theme="${DEFAULT_THEME}";}`;
+export const EARLY_THEME_SCRIPT = `try{var p=JSON.parse(localStorage.getItem("${PREFS_CACHE_KEY}")||"{}");var t=p.theme;if(${JSON.stringify(THEME_IDS)}.indexOf(t)<0)t="${DEFAULT_THEME}";var e=document.documentElement;e.dataset.theme=t;var F=${FORGED_JSON};if(F[t]){e.dataset.look="forged";for(var k in F[t])e.style.setProperty(k,F[t][k]);}if(${JSON.stringify(LIGHT_THEMES)}.indexOf(t)>=0)e.dataset.tone="light";if(${JSON.stringify(PAID_THEMES)}.indexOf(t)>=0)e.dataset.plook="1";if(p.glow&&p.glow!=="normal")e.dataset.glow=p.glow;if(p.texture===false)e.dataset.texture="off";if(p.reduceMotion)e.dataset.motion="reduce";if(p.compact)e.dataset.density="compact";var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(p.accent||"");if(m){var c=[m[1],m[2],m[3]].map(function(x){return parseInt(x,16)});e.style.setProperty("--accent-rgb",c.join(" "));e.style.setProperty("--accent2-rgb",c.map(function(v){return Math.round(v*0.78)}).join(" "));}}catch(x){document.documentElement.dataset.theme="${DEFAULT_THEME}";}`;

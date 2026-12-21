@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, type DashboardTheme, type UserPrefs } from "./api";
-import { PREFS_CACHE_KEY as CACHE_KEY, DEFAULT_THEME, FORGED, FORGED_VAR_NAMES, LIGHT_THEMES, THEME_IDS, accentVars, forgedVars } from "./themeScript";
+import { PREFS_CACHE_KEY as CACHE_KEY, DEFAULT_THEME, FORGED, FORGED_VAR_NAMES, LIGHT_THEMES, PAID_THEMES, THEME_IDS, accentVars, forgedVars } from "./themeScript";
 
 // The theme is saved to the person's account (so it follows them to every
 // device) and also remembered in this browser, so the page can paint in the
@@ -20,6 +20,16 @@ export const THEMES: ThemeInfo[] = [
   { id: "jackpot", name: "Jackpot", blurb: "Charcoal and gold, like the stream counters: chunky headings, bold bordered buttons that press in.", accent: "#f9c933" },
   { id: "clean", name: "Clean", blurb: "Like the test pages: near-black, flat cards, solid blue buttons, no glow.", accent: "#4a95ff" },
   { id: "frost", name: "Frost", blurb: "Cool blue-gray with an icy glow and fun motion: floating specks, cards that light up, buttons and switches that press in, tap ripples, counting numbers and confetti.", accent: "#7cc4ff", paid: true },
+  { id: "vault", name: "Gold Vault", blurb: "Dark navy and gold, like the ROB RUN Tool. Gold coins drift up behind the page.", accent: "#f2b33d", paid: true },
+  { id: "ember", name: "Ember Forge", blurb: "Charcoal and molten orange. Sparks rise from a glowing forge at the bottom.", accent: "#ff7a2f", paid: true },
+  { id: "arcade", name: "Neon Arcade", blurb: "Deep purple with pink and cyan neon, TV scanlines, blinking stars and blocky headings.", accent: "#ff3fd8", paid: true },
+  { id: "aurora", name: "Aurora", blurb: "Dark teal with northern lights moving across the top and gentle snow. Calm and soft.", accent: "#4ff0b5", paid: true },
+  { id: "ops", name: "Outpost Ops", blurb: "Olive drab, stencil letters and a radar sweeping in the corner.", accent: "#c6d64a", paid: true },
+  { id: "blood", name: "Blood Moon", blurb: "Black and crimson with a slowly pulsing red moon and falling ash.", accent: "#ff3b4e", paid: true },
+  { id: "synth", name: "Synthwave", blurb: "An 80s sunset with a glowing neon grid floor rolling toward you.", accent: "#ff9b3d", paid: true },
+  { id: "carbon", name: "Carbon Racing", blurb: "Carbon fiber weave, racing red and speed lines streaking past.", accent: "#ff2d2d", paid: true },
+  { id: "toxic", name: "Toxic", blurb: "Black and acid green, bubbles rising and a glitchy page title.", accent: "#7dff3a", paid: true },
+  { id: "arctic", name: "Arctic Day", blurb: "A bright icy light theme with soft blue shadows and gentle snow, for daytime.", accent: "#2f7cf6", paid: true },
   ...FORGED.map((t) => ({ id: t[0], name: t[1], blurb: t[2], accent: t[10], colors: t })),
 ];
 // A theme that's no longer offered (Forged A–Z, the gladiator six…) falls back to Studio.
@@ -47,6 +57,9 @@ export function applyPrefs(p: Pick<UserPrefs, "theme" | "reduceMotion"> & Partia
   root.dataset.theme = theme;
   if (LIGHT_THEMES.includes(theme)) root.dataset.tone = "light";
   else delete root.dataset.tone;
+  // Paid themes share the Frost look and effects (globals.css html[data-plook]).
+  if (PAID_THEMES.includes(theme)) root.dataset.plook = "1";
+  else delete root.dataset.plook;
   // The shared look plus this theme's colors.
   FORGED_VAR_NAMES.forEach((k) => root.style.removeProperty(k));
   const forged = forgedVars(theme);

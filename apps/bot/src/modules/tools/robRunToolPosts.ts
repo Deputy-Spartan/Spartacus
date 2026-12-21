@@ -3,7 +3,10 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   EmbedBuilder,
+  type Message,
+  type MessageCreateOptions,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -79,6 +82,27 @@ export function updatePost(version: string, notes: string | null, pingRoleId: st
   };
 }
 
+// Posts in a text/announcement channel, or as a new post in a forum channel.
+export async function postIn(client: Client, channelId: string, payload: MessageCreateOptions, title: string): Promise<{ message: Message | null; where: string; error?: string }> {
+  let fetchErr = "";
+  const ch = await client.channels.fetch(channelId).catch((e: unknown) => {
+    fetchErr = e instanceof Error ? e.message : String(e);
+    return null;
+  });
+  if (!ch) return { message: null, where: channelId, error: `Spartacus can't open that channel (${fetchErr || "not found"}). Check Spartacus is in that server and has View Channel there.` };
+  const msgErr = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  if (ch.type === ChannelType.GuildForum || ch.type === ChannelType.GuildMedia) {
+    let err = "";
+    const t = await ch.threads.create({ name: title.slice(0, 100), message: payload as never }).catch((e) => ((err = msgErr(e)), null));
+    if (!t) return { message: null, where: channelId, error: `Discord refused the forum post: ${err}` };
+    return { message: await t.fetchStarterMessage().catch(() => null), where: t.id };
+  }
+  if (!isSendableChannel(ch)) return { message: null, where: channelId, error: "That kind of channel can't take posts. Pick a text, announcement or forum channel." };
+  let err = "";
+  const m = await ch.send(payload).catch((e) => ((err = msgErr(e)), null));
+  return m ? { message: m, where: ch.id } : { message: null, where: channelId, error: `Discord refused the post: ${err}` };
+}
+
 let running = false;
 export async function checkForUpdatePost(client: Client) {
   if (running || !isLeader()) return;
@@ -95,25 +119,15 @@ export async function checkForUpdatePost(client: Client) {
     const isNew = s.announceOn && (!s.lastAnnounced || cmpVersion(version, s.lastAnnounced) > 0);
     if (!isNew && !s.announceNow) return;
 
-    const channel = await client.channels.fetch(s.announceChannelId).catch(() => null);
-    if (!isSendableChannel(channel)) {
-      await fail("Spartacus can't see or post in that channel. Check its View Channel and Send Messages permissions there.");
-      logError("bot", new Error("ROB RUN Tool update post: channel missing or Spartacus can't post there"), s.announceGuildId ?? undefined);
-      return;
-    }
     // A new version uses the hub's notes, else the GitHub release notes; a repost reuses the last notes.
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
-    let why = "";
-    const sent = await channel.send(updatePost(version, notes, s.announcePingRoleId)).catch((err) => {
-      why = err instanceof Error ? err.message : String(err);
-      logError("bot", err, s.announceGuildId ?? undefined);
-      return null;
-    });
+    const r = await postIn(client, s.announceChannelId, updatePost(version, notes, s.announcePingRoleId), `ROB RUN Tool v${version} is out`);
+    if (r.error) logError("bot", new Error(`ROB RUN Tool update post: ${r.error}`), s.announceGuildId ?? undefined);
     await prisma.ccSetting.update({
       where: { id: "main" },
-      data: sent
-        ? { announceNow: false, announceError: null, lastAnnounced: version, lastAnnouncedAt: new Date(), lastNotes: notes, ...(isNew ? { whatsNew: null } : {}) }
-        : { announceNow: false, announceError: `Discord refused the post: ${why}`.slice(0, 300) },
+      data: r.error
+        ? { announceNow: false, announceError: r.error.slice(0, 300) }
+        : { announceNow: false, announceError: null, lastAnnounced: version, lastAnnouncedAt: new Date(), lastNotes: notes, ...(isNew ? { whatsNew: null } : {}) },
     });
   } catch (err) {
     logError("bot", err);
@@ -157,7 +171,7 @@ export async function handleRobRunToolModal(i: ModalSubmitInteraction) {
   const s = await prisma.ccSetting.findUnique({ where: { id: "main" } });
   const channelId = s?.suggestChannelId || s?.announceChannelId || i.channelId;
   const channel = channelId ? await i.client.channels.fetch(channelId).catch(() => null) : null;
-  if (!isSendableChannel(channel) || !("guildId" in channel) || channel.guildId !== i.guildId) {
+  if (!channel || !("guildId" in channel) || channel.guildId !== i.guildId) {
     await i.reply({ content: "Suggestions aren't set up here yet. Let the staff know.", ephemeral: true });
     return;
   }
@@ -174,8 +188,10 @@ export async function handleRobRunToolModal(i: ModalSubmitInteraction) {
     .setDescription(idea)
     .setFooter({ text: `Suggestion #${suggestion.id.slice(0, 8)} · Pending` });
   if (part) embed.addFields({ name: "Part of the tool", value: part });
-  const msg = await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null);
+  const r = await postIn(i.client, channel.id, { embeds: [embed], allowedMentions: { parse: [] } }, `💡 ${idea}`);
+  const msg = r.message;
   if (!msg) {
+    if (r.error) logError("bot", new Error(`ROB RUN Tool idea: ${r.error}`), i.guildId);
     await prisma.suggestion.delete({ where: { id: suggestion.id } }).catch(() => null);
     await i.reply({ content: "Spartacus couldn't post your idea. Let the staff know.", ephemeral: true });
     return;

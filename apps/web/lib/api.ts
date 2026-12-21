@@ -2435,7 +2435,7 @@ export interface CcSharedItem { id: string; name: string; size: string; sell: nu
 export interface CcHubSettings {
   paused: boolean; pauseText: string | null; message: string | null; minVersion: string | null;
   announceOn: boolean; announceGuildId: string | null; announceChannelId: string | null; announcePingRoleId: string | null; suggestChannelId: string | null;
-  whatsNew: string | null; lastNotes: string | null; lastAnnounced: string | null; lastAnnouncedAt: string | null; announceNow: boolean; announceError: string | null; announcePin: boolean; lastPostId: string | null;
+  whatsNew: string | null; lastNotes: string | null; lastAnnounced: string | null; lastAnnouncedAt: string | null; announceNow: boolean; announceError: string | null; announcePin: boolean; lastPostId: string | null; announcePostLink: string | null;
 }
 export interface CcHub {
   summary: { signedIn: number; approved: number; waiting: number; onlineNow: number; today: number; week: number; month: number; downloadsTotal: number; downloads30: number; minutes30: number; scans30: number; errors30: number };

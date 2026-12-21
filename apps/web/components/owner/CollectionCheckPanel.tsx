@@ -519,6 +519,7 @@ function UpdatePostCard({
     return () => clearInterval(t);
   }, [s.announceNow]);
   const [notes, setNotes] = useState(s.whatsNew ?? "");
+  const [postLink, setPostLink] = useState("");
   useEffect(() => setNotes(s.whatsNew ?? ""), [s.whatsNew]);
   const otherServer = !!s.announceGuildId && s.announceGuildId !== guildId;
   const here = otherServer ? null : s.announceChannelId;
@@ -542,7 +543,20 @@ function UpdatePostCard({
       <div className="grid sm:grid-cols-2 gap-3 mt-3">
         <label className="block text-xs text-slate-400">
           Post updates in
-          <ChannelSelect guildId={guildId} value={here} onChange={(id) => save({ announceChannelId: id || null, announceGuildId: id ? guildId : null }, "update channel")} placeholder="Pick a channel" />
+          {s.announcePostLink ? (
+            <div className="mt-1 mb-4 rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm text-slate-200">
+              📌 Inside your forum post{" "}
+              <a className="text-neon-blue hover:underline" href={s.announcePostLink} target="_blank" rel="noreferrer">
+                open it
+              </a>
+              <p className="text-xs text-slate-500 mt-1">Each update is added as a new message in that post. Pin the newest update pins it inside the post.</p>
+              <button type="button" className="mt-1 text-xs text-neon-blue hover:underline" onClick={() => save({ announcePostLink: null, announceChannelId: null, announceOn: false }, "back to picking a channel")}>
+                Use a channel instead
+              </button>
+            </div>
+          ) : (
+            <ChannelSelect guildId={guildId} value={here} onChange={(id) => save({ announceChannelId: id || null, announceGuildId: id ? guildId : null }, "update channel")} placeholder="Pick a channel" />
+          )}
         </label>
         <label className="block text-xs text-slate-400">
           Ideas from the form go to
@@ -558,11 +572,34 @@ function UpdatePostCard({
           )}
         </label>
       </div>
+      {!s.announcePostLink && (
+        <div className="text-xs text-slate-400">
+          Or put updates inside a forum post you already have (like your pinned suggestions post):
+          <div className="flex gap-2 mt-1">
+            <input
+              value={postLink}
+              onChange={(e) => setPostLink(e.target.value)}
+              placeholder="Paste the post link (in Discord: ⋯ on the post › Copy Link)"
+              className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-slate-200"
+            />
+            <button
+              className="text-xs px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/15 disabled:opacity-40"
+              disabled={!postLink.trim()}
+              onClick={async () => {
+                await save({ announcePostLink: postLink.trim() }, "updates go inside that post");
+                setPostLink("");
+              }}
+            >
+              Use this post
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-4 mt-3">
         <div>
           <p className="text-sm text-slate-200">Pin the newest update</p>
           <p className="text-xs text-slate-500">
-            Unpins the last update when a new one goes up. A forum can only have one pinned post, so if something else is pinned there (like a how-to post), the update isn't pinned. Forum update posts are always locked: only staff can reply, but the buttons still work.
+            Unpins the last update when a new one goes up. A forum can only have one pinned post, so if something else is pinned there (like a how-to post), the update isn't pinned. New forum update posts are always locked: only staff can reply, but the buttons still work.
           </p>
         </div>
         <ToggleSwitch enabled={s.announcePin} onChange={(v) => save({ announcePin: v }, v ? "pin newest update on" : "pin off")} label="Pin the newest update" />

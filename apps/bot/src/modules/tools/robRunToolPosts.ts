@@ -99,6 +99,12 @@ export async function postIn(client: Client, channelId: string, payload: Message
     return { message: await t.fetchStarterMessage().catch(() => null), where: t.id };
   }
   if (!isSendableChannel(ch)) return { message: null, where: channelId, error: "That kind of channel can't take posts. Pick a text, announcement or forum channel." };
+  // Inside an existing forum post: reopen it if Discord archived it for being quiet.
+  if (ch.isThread() && ch.archived) {
+    let aerr = "";
+    await ch.setArchived(false, "ROB RUN Tool update post").catch((e) => (aerr = msgErr(e)));
+    if (aerr) return { message: null, where: channelId, error: `That forum post is archived and Spartacus couldn't reopen it (give it Manage Threads): ${aerr}` };
+  }
   let err = "";
   const m = await ch.send(payload).catch((e) => ((err = msgErr(e)), null));
   return m ? { message: m, where: ch.id } : { message: null, where: channelId, error: `Discord refused the post: ${err}` };

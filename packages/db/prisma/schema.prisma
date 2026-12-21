@@ -4527,6 +4527,7 @@ model CcSetting {
   announceError      String? // why the last post failed (shown in the control hub)
   announcePin        Boolean   @default(false) // pin the newest update post (unpins the last one)
   lastPostId         String? // last update post: forum thread id, or message id in a text channel
+  announcePostLink   String? // set when updates go inside an existing forum post (announceChannelId = that post)
   updatedAt  DateTime @updatedAt
 }
 

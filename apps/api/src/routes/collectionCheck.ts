@@ -435,7 +435,7 @@ router.get("/cc/hub", requireAuthOnly, requireOwner, async (_req, res) => {
       };
     }),
     events: events.map((e) => ({ ...e, username: names.get(e.discordUserId) ?? e.discordUserId })),
-    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null, announceOn: false, announceGuildId: null, announceChannelId: null, announcePingRoleId: null, suggestChannelId: null, whatsNew: null, lastNotes: null, lastAnnounced: null, lastAnnouncedAt: null, announceNow: false, announceError: null, announcePin: false, lastPostId: null },
+    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null, announceOn: false, announceGuildId: null, announceChannelId: null, announcePingRoleId: null, suggestChannelId: null, whatsNew: null, lastNotes: null, lastAnnounced: null, lastAnnouncedAt: null, announceNow: false, announceError: null, announcePin: false, lastPostId: null, announcePostLink: null },
   });
 });
 
@@ -455,7 +455,17 @@ router.patch("/cc/settings", requireAuthOnly, requireOwner, async (req, res) => 
   const post: Record<string, unknown> = {};
   const snow = (v: unknown) => (typeof v === "string" && /^\d{17,20}$/.test(v) ? v : null);
   if ("announceGuildId" in b) post.announceGuildId = snow(b.announceGuildId);
-  if ("announceChannelId" in b) post.announceChannelId = snow(b.announceChannelId);
+  if ("announceChannelId" in b) {
+    post.announceChannelId = snow(b.announceChannelId);
+    post.announcePostLink = null;
+  }
+  // Updates inside an existing forum post: a link like discord.com/channels/<server>/<post>.
+  if ("announcePostLink" in b) {
+    const m = typeof b.announcePostLink === "string" ? /discord(?:app)?\.com\/channels\/(\d{17,20})\/(\d{17,20})/.exec(b.announcePostLink) : null;
+    if (b.announcePostLink && !m) return res.status(400).json({ error: "That doesn't look like a Discord post link. Open the post, tap ⋯ › Copy Link, and paste it." });
+    if (m) Object.assign(post, { announceGuildId: m[1], announceChannelId: m[2], announcePostLink: `https://discord.com/channels/${m[1]}/${m[2]}` });
+    else post.announcePostLink = null;
+  }
   if ("announcePingRoleId" in b) post.announcePingRoleId = snow(b.announcePingRoleId);
   if ("suggestChannelId" in b) post.suggestChannelId = snow(b.suggestChannelId);
   if ("whatsNew" in b) post.whatsNew = text(b.whatsNew, 1500);

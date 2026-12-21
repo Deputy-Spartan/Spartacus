@@ -121,7 +121,8 @@ async function afterPost(client: Client, forumPost: boolean, id: string, message
     const thread = await client.channels.fetch(id).catch(() => null);
     if (!thread?.isThread()) return null;
     let note: string | null = null;
-    await thread.setLocked(true, "ROB RUN Tool update post").catch((e) => (note = `Posted, but couldn't lock it (give Spartacus Manage Threads): ${msgErr(e)}`));
+    // Never lock: Discord switches off buttons in a locked post for everyone but moderators.
+    if (thread.locked) await thread.setLocked(false, "ROB RUN Tool update post: buttons must work").catch((e) => (note = `Posted, but couldn't unlock it, so members can't press the buttons (give Spartacus Manage Threads): ${msgErr(e)}`));
     if (!pin || !thread.parent) return note;
     const active = await thread.parent.threads.fetchActive().catch(() => null);
     const pinned = active?.threads.find((t) => t.id !== thread.id && t.flags.has(ChannelFlags.Pinned));

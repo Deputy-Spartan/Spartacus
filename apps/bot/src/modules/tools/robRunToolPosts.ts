@@ -3,6 +3,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ChannelFlags,
   ChannelType,
   EmbedBuilder,
   type Message,
@@ -103,6 +104,35 @@ export async function postIn(client: Client, channelId: string, payload: Message
   return m ? { message: m, where: ch.id } : { message: null, where: channelId, error: `Discord refused the post: ${err}` };
 }
 
+// After an update post: forum posts are locked (only staff reply, buttons still
+// work). With "pin" on, the newest update is pinned and the last one unpinned.
+// A forum holds one pinned post, so another pinned post (like a how-to) is left
+// alone and the update isn't pinned. Returns a note for the hub, or null.
+async function afterPost(client: Client, forumPost: boolean, id: string, message: Message | null, pin: boolean, lastPostId: string | null) {
+  const msgErr = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  if (forumPost) {
+    const thread = await client.channels.fetch(id).catch(() => null);
+    if (!thread?.isThread()) return null;
+    let note: string | null = null;
+    await thread.setLocked(true, "ROB RUN Tool update post").catch((e) => (note = `Posted, but couldn't lock it (give Spartacus Manage Threads): ${msgErr(e)}`));
+    if (!pin || !thread.parent) return note;
+    const active = await thread.parent.threads.fetchActive().catch(() => null);
+    const pinned = active?.threads.find((t) => t.id !== thread.id && t.flags.has(ChannelFlags.Pinned));
+    if (pinned && pinned.id !== lastPostId) return `Posted, but not pinned: "${pinned.name}" is already pinned in that forum and Discord allows only one.`;
+    if (pinned) await pinned.unpin("Newer ROB RUN Tool update").catch(() => null);
+    await thread.pin("Newest ROB RUN Tool update").catch((e) => (note = `Posted, but couldn't pin it (give Spartacus Manage Threads): ${msgErr(e)}`));
+    return note;
+  }
+  if (!pin || !message) return null;
+  let note: string | null = null;
+  await message.pin("Newest ROB RUN Tool update").catch((e) => (note = `Posted, but couldn't pin it (give Spartacus Manage Messages / Pin Messages): ${msgErr(e)}`));
+  if (lastPostId && lastPostId !== message.id) {
+    const old = await message.channel.messages.fetch(lastPostId).catch(() => null);
+    await old?.unpin("Newer ROB RUN Tool update").catch(() => null);
+  }
+  return note;
+}
+
 let running = false;
 export async function checkForUpdatePost(client: Client) {
   if (running || !isLeader()) return;
@@ -123,11 +153,13 @@ export async function checkForUpdatePost(client: Client) {
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
     const r = await postIn(client, s.announceChannelId, updatePost(version, notes, s.announcePingRoleId), `ROB RUN Tool v${version} is out`);
     if (r.error) logError("bot", new Error(`ROB RUN Tool update post: ${r.error}`), s.announceGuildId ?? undefined);
+    const forumPost = r.where !== s.announceChannelId;
+    const note = r.error ? null : await afterPost(client, forumPost, r.where, r.message, s.announcePin, s.lastPostId).catch(() => null);
     await prisma.ccSetting.update({
       where: { id: "main" },
       data: r.error
         ? { announceNow: false, announceError: r.error.slice(0, 300) }
-        : { announceNow: false, announceError: null, lastAnnounced: version, lastAnnouncedAt: new Date(), lastNotes: notes, ...(isNew ? { whatsNew: null } : {}) },
+        : { announceNow: false, announceError: note?.slice(0, 300) ?? null, lastPostId: forumPost ? r.where : (r.message?.id ?? null), lastAnnounced: version, lastAnnouncedAt: new Date(), lastNotes: notes, ...(isNew ? { whatsNew: null } : {}) },
     });
   } catch (err) {
     logError("bot", err);

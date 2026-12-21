@@ -558,6 +558,15 @@ function UpdatePostCard({
           )}
         </label>
       </div>
+      <div className="flex items-center justify-between gap-4 mt-3">
+        <div>
+          <p className="text-sm text-slate-200">Pin the newest update</p>
+          <p className="text-xs text-slate-500">
+            Unpins the last update when a new one goes up. A forum can only have one pinned post, so if something else is pinned there (like a how-to post), the update isn't pinned. Forum update posts are always locked: only staff can reply, but the buttons still work.
+          </p>
+        </div>
+        <ToggleSwitch enabled={s.announcePin} onChange={(v) => save({ announcePin: v }, v ? "pin newest update on" : "pin off")} label="Pin the newest update" />
+      </div>
       <label className="block mt-3 text-xs text-slate-400">
         What's new in the next version (optional)
         <textarea
@@ -593,7 +602,12 @@ function UpdatePostCard({
           {s.announceNow ? "Spartacus checks every 2 minutes. If this sits here longer than 5 minutes, the bot may be restarting: press Cancel and try again." : s.lastAnnounced ? `Last posted: v${s.lastAnnounced}${s.lastAnnouncedAt ? ` · ${ago(s.lastAnnouncedAt)}` : ""}` : "Nothing posted yet."}
         </span>
       </div>
-      {s.announceError && !s.announceNow && <p className="mt-2 text-xs text-red-400">⚠️ Last try didn't post: {s.announceError}</p>}
+      {s.announceError && !s.announceNow &&
+        (s.announceError.startsWith("Posted") ? (
+          <p className="mt-2 text-xs text-amber-400">⚠️ {s.announceError}</p>
+        ) : (
+          <p className="mt-2 text-xs text-red-400">⚠️ Last try didn't post: {s.announceError}</p>
+        ))}
     </NeonCard>
   );
 }

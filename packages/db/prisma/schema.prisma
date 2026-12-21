@@ -4525,6 +4525,8 @@ model CcSetting {
   lastAnnouncedAt    DateTime?
   announceNow        Boolean   @default(false) // owner pressed "Post now"
   announceError      String? // why the last post failed (shown in the control hub)
+  announcePin        Boolean   @default(false) // pin the newest update post (unpins the last one)
+  lastPostId         String? // last update post: forum thread id, or message id in a text channel
   updatedAt  DateTime @updatedAt
 }
 

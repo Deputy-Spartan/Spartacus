@@ -1122,8 +1122,8 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     tips: ["Read Danger zone actions carefully before using them."],
   },
   "/collection-check": {
-    title: "Collection Check",
-    purpose: "Who can use the Collection Check desktop app (the ROB RUN keep/sell overlay). Only the owner can use this.",
+    title: "ROB RUN Tool",
+    purpose: "Control hub for the ROB RUN Tool desktop app: who can use it, usage, and the Discord update post. Only the owner can use this.",
     steps: ["Send people the download page: spartc.us/rob-run-tool.", "When they sign in, you get a Discord DM and they show under Waiting for access.", "Flip their switch on. The app starts for them and they get a DM.", "Flip it off to stop the app for them, or Remove them from the list."],
     tips: ["Your own account is always let in."],
   },

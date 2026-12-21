@@ -19,6 +19,7 @@ import { startStreamExtrasJobs } from "./jobs/streamExtras";
 import { startStreamGrowthJobs } from "./jobs/streamGrowth";
 import { startGiveawayEnderJob } from "./jobs/giveawayEnder";
 import { startStickyStopperJob } from "./jobs/stickyStopper";
+import { startRobRunToolPostJob } from "./modules/tools/robRunToolPosts";
 import { startTimerPostsJob } from "./modules/utility/timerPosts";
 import { startInfoBoardJob } from "./modules/utility/infoPosts";
 import { startGiveawayPosterJob } from "./jobs/giveawayPoster";
@@ -339,6 +340,7 @@ export function startBot() {
     startStreamGrowthJobs(c);
     startGiveawayEnderJob(c);
     startStickyStopperJob(c);
+    startRobRunToolPostJob(c);
     startTimerPostsJob(c);
     startInfoBoardJob(c);
     import("./modules/utility/channelLockAutomod").then((m) => m.syncAllLockAutomod(c)).catch(() => null);

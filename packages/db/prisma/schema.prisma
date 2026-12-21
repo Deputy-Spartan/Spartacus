@@ -4513,6 +4513,17 @@ model CcSetting {
   minVersion String?
   layout     String? // dashboard layout (JSON) the owner published to every app
   layoutAt   DateTime?
+  // Discord update post: Spartacus posts each new version (download + suggestion button).
+  announceOn         Boolean   @default(false)
+  announceGuildId    String?
+  announceChannelId  String?
+  announcePingRoleId String?
+  suggestChannelId   String?
+  whatsNew           String? // notes for the next post; cleared once posted
+  lastNotes          String? // notes used in the last post (for a repost)
+  lastAnnounced      String? // version last posted
+  lastAnnouncedAt    DateTime?
+  announceNow        Boolean   @default(false) // owner pressed "Post now"
   updatedAt  DateTime @updatedAt
 }
 

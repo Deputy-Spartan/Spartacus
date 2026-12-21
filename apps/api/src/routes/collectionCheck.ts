@@ -435,7 +435,7 @@ router.get("/cc/hub", requireAuthOnly, requireOwner, async (_req, res) => {
       };
     }),
     events: events.map((e) => ({ ...e, username: names.get(e.discordUserId) ?? e.discordUserId })),
-    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null },
+    settings: settings ?? { paused: false, pauseText: null, message: null, minVersion: null, announceOn: false, announceGuildId: null, announceChannelId: null, announcePingRoleId: null, suggestChannelId: null, whatsNew: null, lastNotes: null, lastAnnounced: null, lastAnnouncedAt: null, announceNow: false },
   });
 });
 
@@ -451,6 +451,24 @@ router.patch("/cc/settings", requireAuthOnly, requireOwner, async (req, res) => 
     if (v && !/^\d+\.\d+\.\d+$/.test(v)) return res.status(400).json({ error: "Version looks like 1.1.3" });
     data.minVersion = v;
   }
+  // Discord update post.
+  const post: Record<string, unknown> = {};
+  const snow = (v: unknown) => (typeof v === "string" && /^\d{17,20}$/.test(v) ? v : null);
+  if ("announceGuildId" in b) post.announceGuildId = snow(b.announceGuildId);
+  if ("announceChannelId" in b) post.announceChannelId = snow(b.announceChannelId);
+  if ("announcePingRoleId" in b) post.announcePingRoleId = snow(b.announcePingRoleId);
+  if ("suggestChannelId" in b) post.suggestChannelId = snow(b.suggestChannelId);
+  if ("whatsNew" in b) post.whatsNew = text(b.whatsNew, 1500);
+  if (b.announceNow === true) post.announceNow = true;
+  if (typeof b.announceOn === "boolean") {
+    post.announceOn = b.announceOn;
+    // Turning it on doesn't re-post the version that's already out.
+    if (b.announceOn) {
+      const cur = await prisma.ccSetting.findUnique({ where: { id: "main" }, select: { lastAnnounced: true } }).catch(() => null);
+      if (!cur?.lastAnnounced) post.lastAnnounced = (await githubCounts())?.version ?? null;
+    }
+  }
+  Object.assign(data, post);
   const row = await prisma.ccSetting.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
   settingsCache = null;
   res.json(row);

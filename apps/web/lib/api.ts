@@ -2432,7 +2432,11 @@ export interface CcHubUser extends CcUserRow {
 }
 export interface CcHubDay { day: string; people: number; minutes: number; scans: number; readMs: number | null; openMs: number | null; errors: number; downloads: number }
 export interface CcSharedItem { id: string; name: string; size: string; sell: number; cat: string; type: string; rarity: number; hash: string; png: string; createdAt: string; updatedAt: string }
-export interface CcHubSettings { paused: boolean; pauseText: string | null; message: string | null; minVersion: string | null }
+export interface CcHubSettings {
+  paused: boolean; pauseText: string | null; message: string | null; minVersion: string | null;
+  announceOn: boolean; announceGuildId: string | null; announceChannelId: string | null; announcePingRoleId: string | null; suggestChannelId: string | null;
+  whatsNew: string | null; lastNotes: string | null; lastAnnounced: string | null; lastAnnouncedAt: string | null; announceNow: boolean;
+}
 export interface CcHub {
   summary: { signedIn: number; approved: number; waiting: number; onlineNow: number; today: number; week: number; month: number; downloadsTotal: number; downloads30: number; minutes30: number; scans30: number; errors30: number };
   github: { exe: number; updatedAt: string | null; version: string | null } | null;

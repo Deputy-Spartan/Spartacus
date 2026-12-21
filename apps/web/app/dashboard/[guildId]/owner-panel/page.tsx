@@ -460,7 +460,7 @@ export default function OwnerPanelPage({ params }: { params: { guildId: string }
 
       {section === "status" && <ManualOverrideCard />}
       {section === "ai" && <AiUsagePanel />}
-      {section === "cc" && <CollectionCheckPanel />}
+      {section === "cc" && <CollectionCheckPanel guildId={params.guildId} />}
     </div>
   );
 }

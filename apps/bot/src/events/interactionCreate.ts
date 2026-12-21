@@ -199,6 +199,16 @@ async function route(interaction: Interaction) {
     await handleRestoreButton(interaction);
     return;
   }
+  if (interaction.isButton() && interaction.inGuild() && interaction.customId === "rrt:sug") {
+    const { handleRobRunToolButton } = await import("../modules/tools/robRunToolPosts");
+    await handleRobRunToolButton(interaction);
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.inGuild() && interaction.customId === "rrt:sugm") {
+    const { handleRobRunToolModal } = await import("../modules/tools/robRunToolPosts");
+    await handleRobRunToolModal(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId.startsWith("galt:")) {
     const { handleAltButton } = await import("../modules/guard/altAlerts");
     await handleAltButton(interaction);

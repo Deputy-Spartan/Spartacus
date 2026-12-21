@@ -21,7 +21,7 @@ export default function CollectionCheckOwnerPage({ params }: { params: { guildId
         </a>
         , but it only works for people you switch on here.
       </p>
-      <CollectionCheckPanel />
+      <CollectionCheckPanel guildId={params.guildId} />
     </div>
   );
 }

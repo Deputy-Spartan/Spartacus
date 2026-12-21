@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { NeonCard } from "../ui/NeonCard";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { ChannelSelect } from "../ui/ChannelSelect";
+import { RoleSelect } from "../ui/RoleSelect";
 import { DiscordAvatar } from "../ui/DiscordUser";
 import { useConfirm } from "../ui/ConfirmDialog";
-import { api, type CcHub, type CcHubDay, type CcHubUser, type CcSharedItem } from "../../lib/api";
+import { api, type CcHub, type CcHubDay, type CcHubSettings, type CcHubUser, type CcSharedItem } from "../../lib/api";
 
 // Owner: the Collection Check control hub. Who has the app, who uses it,
 // downloads, speed, problems, and controls for every copy of the app.
@@ -74,7 +76,7 @@ function Stat({ big, label, sub }: { big: string | number; label: string; sub?: 
   );
 }
 
-export function CollectionCheckPanel() {
+export function CollectionCheckPanel({ guildId }: { guildId: string }) {
   const confirm = useConfirm();
   const [hub, setHub] = useState<CcHub | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
@@ -432,6 +434,7 @@ export function CollectionCheckPanel() {
               Save pause message
             </button>
           </NeonCard>
+          <UpdatePostCard guildId={guildId} settings={hub.settings} latest={latest} save={saveSettings} />
           <NeonCard>
             <p className="font-medium">Message to everyone</p>
             <p className="text-xs text-slate-500 mb-2">Shows at the top of everyone's ROB RUN Tool dashboard (Home page). Leave empty to show nothing.</p>
@@ -490,5 +493,93 @@ export function CollectionCheckPanel() {
         </>
       )}
     </div>
+  );
+}
+
+
+// Discord update post: Spartacus posts each new version with Download + "Suggest an idea".
+function UpdatePostCard({
+  guildId,
+  settings: s,
+  latest,
+  save,
+}: {
+  guildId: string;
+  settings: CcHubSettings;
+  latest: string | null;
+  save: (body: Partial<CcHubSettings>, what: string) => Promise<void>;
+}) {
+  const confirm = useConfirm();
+  const [notes, setNotes] = useState(s.whatsNew ?? "");
+  useEffect(() => setNotes(s.whatsNew ?? ""), [s.whatsNew]);
+  const otherServer = !!s.announceGuildId && s.announceGuildId !== guildId;
+  const here = otherServer ? null : s.announceChannelId;
+  return (
+    <NeonCard>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="font-medium">Discord update post</p>
+          <p className="text-xs text-slate-500">
+            When a new version is uploaded, Spartacus posts it in your channel within a few minutes, with a <b>Download</b> button and a <b>💡 Suggest an idea</b> button that opens a form.
+          </p>
+        </div>
+        <ToggleSwitch
+          enabled={s.announceOn}
+          disabled={!s.announceChannelId}
+          onChange={(v) => save({ announceOn: v }, v ? "update posts on" : "update posts off")}
+          label="Post new versions in Discord"
+        />
+      </div>
+      {otherServer && <p className="mt-2 text-xs text-amber-400">Posts currently go to a channel in another server. Pick a channel here to move them to this server.</p>}
+      <div className="grid sm:grid-cols-2 gap-3 mt-3">
+        <label className="block text-xs text-slate-400">
+          Post updates in
+          <ChannelSelect guildId={guildId} value={here} onChange={(id) => save({ announceChannelId: id || null, announceGuildId: id ? guildId : null }, "update channel")} placeholder="Pick a channel" />
+        </label>
+        <label className="block text-xs text-slate-400">
+          Ideas from the form go to
+          <ChannelSelect guildId={guildId} value={otherServer ? null : s.suggestChannelId} onChange={(id) => save({ suggestChannelId: id || null }, "suggestions channel")} placeholder="Same as the update channel" />
+        </label>
+        <label className="block text-xs text-slate-400">
+          Ping a role (optional)
+          <RoleSelect guildId={guildId} value={otherServer ? null : s.announcePingRoleId} onChange={(id) => save({ announcePingRoleId: id || null }, "ping role")} placeholder="No ping" />
+          {s.announcePingRoleId && !otherServer && (
+            <button className="mt-1 text-xs text-neon-blue hover:underline" onClick={() => save({ announcePingRoleId: null }, "ping removed")}>
+              Don't ping anyone
+            </button>
+          )}
+        </label>
+      </div>
+      <label className="block mt-3 text-xs text-slate-400">
+        What's new in the next version (optional)
+        <textarea
+          value={notes}
+          maxLength={1500}
+          rows={4}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder={"• Court Ruling page\n• Unlock names fixed\nLeave empty to use the GitHub release notes."}
+          className="mt-1 w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-slate-200"
+        />
+      </label>
+      <div className="flex flex-wrap gap-2 mt-2 items-center">
+        <button className="text-xs px-3 py-1.5 rounded-md bg-neon-blue text-slate-950 font-semibold" onClick={() => save({ whatsNew: notes }, "what's new")}>
+          Save what's new
+        </button>
+        <button
+          className="text-xs px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/15 disabled:opacity-40"
+          disabled={!s.announceChannelId || s.announceNow}
+          onClick={async () => {
+            if (!(await confirm(`Post v${latest ?? "latest"} in Discord now?`))) return;
+            if (notes !== (s.whatsNew ?? "")) await save({ whatsNew: notes }, "what's new");
+            save({ announceNow: true }, "posting within 2 minutes");
+          }}
+        >
+          {s.announceNow ? "Posting…" : `Post v${latest ?? "latest"} now`}
+        </button>
+        <span className="text-xs text-slate-500">
+          {s.lastAnnounced ? `Last posted: v${s.lastAnnounced}${s.lastAnnouncedAt ? ` · ${ago(s.lastAnnouncedAt)}` : ""}` : "Nothing posted yet."}
+        </span>
+      </div>
+    </NeonCard>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clearToken } from "../../lib/api";
 import { THEMES, useUserPrefs } from "../../lib/userPrefs";
@@ -93,21 +93,31 @@ export function AccountMenu({ user, guildId, isOwner = false }: { user: { userna
                 <span className="w-12" />
               </div>
               <div className="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto px-1 pb-1">
-                {THEMES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={prefs.theme === t.id}
-                    onClick={() => save({ theme: t.id })}
-                    className={`text-left rounded-lg border p-1.5 transition-colors ${prefs.theme === t.id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"}`}
-                  >
-                    <ThemePreview id={t.id} small />
-                    <p className="text-[11px] font-semibold text-slate-200 mt-1 leading-tight">
-                      {t.name} {prefs.theme === t.id && <span className="text-neon-blue">✓</span>}
-                    </p>
-                  </button>
-                ))}
+                {[...THEMES.filter((t) => !t.paid), ...THEMES.filter((t) => t.paid)].map((t, i, all) => {
+                  const locked = !!t.paid && !prefs.paid;
+                  return (
+                    <Fragment key={t.id}>
+                      {t.paid && !all[i - 1]?.paid && <p className="col-span-2 text-[11px] font-semibold text-slate-300 mt-1">⭐ Paid themes{!prefs.paid && <span className="font-normal text-slate-500"> · for paid subscribers</span>}</p>}
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={prefs.theme === t.id}
+                        onClick={() => (locked ? window.open(STORE_URL, "_blank", "noopener") : save({ theme: t.id }))}
+                        title={locked ? "Paid subscribers only: opens the store" : undefined}
+                        className={`text-left rounded-lg border p-1.5 transition-colors ${prefs.theme === t.id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"}`}
+                      >
+                        <div className="relative">
+                          <ThemePreview id={t.id} small />
+                          {locked && <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/45" aria-hidden="true">🔒</span>}
+                        </div>
+                        <p className="text-[11px] font-semibold text-slate-200 mt-1 leading-tight">
+                          {t.name} {prefs.theme === t.id && <span className="text-neon-blue">✓</span>}
+                          {locked && <span className="text-amber-300"> Paid</span>}
+                        </p>
+                      </button>
+                    </Fragment>
+                  );
+                })}
               </div>
               <Link href={`/dashboard/${guildId}/account?tab=account`} onClick={() => setOpen(false)} className="block text-center text-xs text-neon-blue hover:underline py-2">
                 Accent color ›

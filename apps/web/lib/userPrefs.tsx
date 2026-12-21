@@ -8,7 +8,8 @@ import { PREFS_CACHE_KEY as CACHE_KEY, DEFAULT_THEME, FORGED, FORGED_VAR_NAMES, 
 // device) and also remembered in this browser, so the page can paint in the
 // right theme before the account answers. `accent` is each theme's own
 // accent color, used until the person picks their own.
-export type ThemeInfo = { id: DashboardTheme; name: string; blurb: string; accent: string; colors?: (typeof FORGED)[number] };
+// `paid`: only for people with a paid subscription (the API checks too: apps/api routes/me.ts PAID_THEMES).
+export type ThemeInfo = { id: DashboardTheme; name: string; blurb: string; accent: string; paid?: boolean; colors?: (typeof FORGED)[number] };
 export const THEMES: ThemeInfo[] = [
   { id: "studio", name: "Studio", blurb: "Solid and bold: an accent bar on every card, filled buttons.", accent: "#7b99bc" },
   { id: "glass", name: "Glass", blurb: "Frosted see-through panels over a colorful glow, with a sheen on hover.", accent: "#7b99bc" },
@@ -18,7 +19,7 @@ export const THEMES: ThemeInfo[] = [
   { id: "dusk", name: "Dusk", blurb: "Soft purple-gray, calm for late nights. Matches the purple group icons.", accent: "#b9a2ff" },
   { id: "jackpot", name: "Jackpot", blurb: "Charcoal and gold, like the stream counters: chunky headings, bold bordered buttons that press in.", accent: "#f9c933" },
   { id: "clean", name: "Clean", blurb: "Like the test pages: near-black, flat cards, solid blue buttons, no glow.", accent: "#4a95ff" },
-  { id: "frost", name: "Frost", blurb: "Cool blue-gray with an icy glow and fun motion: floating specks, cards that light up, buttons and switches that press in.", accent: "#7cc4ff" },
+  { id: "frost", name: "Frost", blurb: "Cool blue-gray with an icy glow and fun motion: floating specks, cards that light up, buttons and switches that press in, tap ripples, counting numbers and confetti.", accent: "#7cc4ff", paid: true },
   ...FORGED.map((t) => ({ id: t[0], name: t[1], blurb: t[2], accent: t[10], colors: t })),
 ];
 // A theme that's no longer offered (Forged A–Z, the gladiator six…) falls back to Studio.
@@ -137,6 +138,7 @@ export function UserPrefsProvider({ children }: { children: React.ReactNode }) {
         if (saved.compact === undefined) saved.compact = next.compact ?? false;
         if (saved.glow === undefined) saved.glow = next.glow ?? "normal";
         if (saved.texture === undefined) saved.texture = next.texture ?? true;
+        if (saved.paid === undefined) saved.paid = next.paid;
         setPrefs(saved);
         applyPrefs(saved);
         remember(saved);

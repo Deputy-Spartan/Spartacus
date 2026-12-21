@@ -2402,6 +2402,7 @@ export interface UserPrefs {
   displayName: string | null;
   glow?: "off" | "normal" | "strong"; // how much the Forged themes glow
   texture?: boolean; // brushed-metal texture on Forged themes
+  paid?: boolean; // read-only: has a paid subscription, so paid themes can be picked
 }
 
 export interface AccessStatus {

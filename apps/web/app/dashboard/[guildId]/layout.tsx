@@ -21,6 +21,7 @@ import { SpartacusLoader } from "../../../components/ui/SpartacusLoader";
 import { PageGate } from "../../../components/nav/PageGate";
 import { PlanGate } from "../../../components/nav/PlanGate";
 import { PageFade } from "../../../components/nav/PageFade";
+import { FrostFx } from "../../../components/nav/FrostFx";
 import { preloadGuild } from "../../../lib/prefetch";
 import { UserPrefsProvider } from "../../../lib/userPrefs";
 import { PhoneTabBar } from "../../../components/nav/PhoneTabBar";
@@ -173,6 +174,7 @@ export default function DashboardLayout({
         <PhoneTabBar guildId={params.guildId} />
         <BackToApp guildId={params.guildId} />
         <PageEditor />
+        <FrostFx />
         <NavGestures guildId={params.guildId} />
       </div>
     </ConfirmProvider>

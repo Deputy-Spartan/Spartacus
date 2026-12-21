@@ -8,6 +8,9 @@ import { api, clearToken, type AccessStatus, type CurrentUser } from "../../../.
 import { ACCENTS, THEMES, useUserPrefs } from "../../../../lib/userPrefs";
 import { ThemePreview } from "../../../../components/ui/ThemePreview";
 
+// The Outpost Gaming store, where paid plans are bought (same as the account menu's link).
+const STORE_URL = process.env.NEXT_PUBLIC_STORE_URL || "https://outpostgaming.netlify.app";
+
 // The settings menu (Account settings tab): each entry jumps to its section.
 const SECTIONS: Array<[string, string]> = [
   ["theme", "🎨 Theme"],
@@ -79,23 +82,45 @@ function SettingsTab({ run, access, onSignOut }: { run: Run; access: AccessStatu
               <p className={label + " mb-0"}>Theme</p>
               <p className="text-xs text-slate-500">Now: <span className="text-slate-200 font-medium">{current?.name ?? "Studio"}</span></p>
             </div>
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
-              {THEMES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => run({ theme: t.id }, `✅ ${t.name} theme saved to your account`)}
-                  aria-pressed={prefs.theme === t.id}
-                  className={["text-left rounded-xl border p-2.5 transition-colors", prefs.theme === t.id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"].join(" ")}
-                >
-                  <ThemePreview id={t.id} />
-                  <p className="text-sm font-semibold mt-2">
-                    {t.name} {prefs.theme === t.id && <span className="text-neon-blue">✓</span>}
-                  </p>
-                  <p className="text-xs text-slate-500">{t.blurb}</p>
-                </button>
-              ))}
-            </div>
+            {[false, true].map((paidGroup) => (
+              <div key={String(paidGroup)} className={paidGroup ? "mt-5" : ""}>
+                {paidGroup && (
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+                    <p className="text-sm font-semibold">⭐ Paid themes</p>
+                    <p className="text-xs text-slate-500">
+                      {prefs.paid ? "Unlocked with your subscription." : (
+                        <>For anyone with a paid subscription. <a href={STORE_URL} target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:underline">Get one on the store</a></>
+                      )}
+                    </p>
+                  </div>
+                )}
+                <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
+                  {THEMES.filter((t) => !!t.paid === paidGroup).map((t) => {
+                    const locked = !!t.paid && !prefs.paid;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => (locked ? window.open(STORE_URL, "_blank", "noopener") : run({ theme: t.id }, `✅ ${t.name} theme saved to your account`))}
+                        aria-pressed={prefs.theme === t.id}
+                        title={locked ? "Paid subscribers only: opens the store" : undefined}
+                        className={["text-left rounded-xl border p-2.5 transition-colors", prefs.theme === t.id ? "border-neon-blue bg-neon-blue/10" : "border-white/10 hover:border-white/25"].join(" ")}
+                      >
+                        <div className={locked ? "relative" : ""}>
+                          <ThemePreview id={t.id} />
+                          {locked && <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/45 text-2xl" aria-hidden="true">🔒</span>}
+                        </div>
+                        <p className="text-sm font-semibold mt-2">
+                          {t.name} {prefs.theme === t.id && <span className="text-neon-blue">✓</span>}
+                          {locked && <span className="ml-1 text-[11px] font-semibold text-amber-300">Paid</span>}
+                        </p>
+                        <p className="text-xs text-slate-500">{t.blurb}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </NeonCard>
         </section>
 

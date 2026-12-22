@@ -13,7 +13,8 @@ import { FormError } from "../../../../components/ui/FormError";
 import { ModuleMessage, designFrom } from "../../../../components/embedCreator/ModuleMessage";
 import { ReplyMessage, ReplyEmbedsProvider } from "../../../../components/embedCreator/ReplyMessage";
 import { useMemberNames } from "../../../../lib/useMemberNames";
-import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
+import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage, DiscordSelect } from "../../../../components/ui/DiscordPreview";
+import { ChoiceCard, StepIntro, Stepper, WizardNav, type WizardStep } from "../../../../components/applications/Wizard";
 import {
   APP_FLOW_DEFAULTS,
   CLAN_ACCEPT_KEYS,
@@ -24,6 +25,10 @@ import {
   CLAN_MAX_ROLES,
   CLAN_ROLES,
   appDefaultIntro,
+  appFillTokens,
+  appHowToAnswer,
+  appProgressBar,
+  appWordCount,
   clanRoleBareName,
   cleanClanRoles,
   appOptionsMax,
@@ -56,8 +61,8 @@ import {
 type Tab = "panels" | "types" | "submissions" | "settings";
 
 const TABS: Array<{ key: Tab; label: string; icon: string }> = [
-  { key: "panels", label: "Panels", icon: "📋" },
-  { key: "types", label: "Application Types", icon: "📁" },
+  { key: "types", label: "Applications", icon: "📝" },
+  { key: "panels", label: "Panels", icon: "📌" },
   { key: "submissions", label: "Submissions", icon: "📥" },
   { key: "settings", label: "Settings", icon: "⚙️" },
 ];
@@ -117,7 +122,7 @@ function RoleChipPicker({ guildId, value, onChange }: { guildId: string; value: 
 }
 
 export default function ApplicationsPage({ params }: { params: { guildId: string } }) {
-  const [tab, setTab] = useState<Tab>("panels");
+  const [tab, setTab] = useState<Tab>("types");
 
   return (
     <div>
@@ -125,7 +130,7 @@ export default function ApplicationsPage({ params }: { params: { guildId: string
         guildId={params.guildId}
         moduleKey="APPLICATIONS"
         title="Applications"
-        description="Members apply via a button/dropdown panel, then answer questions one at a time in their DMs — submissions post to your review channel with Accept/Deny buttons."
+        description="Members tap Apply on a panel or use /apply, then answer one question at a time in their DMs. Staff get the answers with Accept and Deny buttons."
       />
 
       <div className="flex gap-1 mb-5 border-b border-white/5 overflow-x-auto">
@@ -145,346 +150,9 @@ export default function ApplicationsPage({ params }: { params: { guildId: string
       </div>
 
       {tab === "panels" && <PanelsTab guildId={params.guildId} onGoToTypes={() => setTab("types")} />}
-      {tab === "types" && <TypesTab guildId={params.guildId} />}
+      {tab === "types" && <TypesTab guildId={params.guildId} onGoToPanels={() => setTab("panels")} />}
       {tab === "submissions" && <SubmissionsTab guildId={params.guildId} />}
       {tab === "settings" && <SettingsTab guildId={params.guildId} />}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Panels
-// ---------------------------------------------------------------------------
-
-function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () => void }) {
-  const confirm = useConfirm();
-  const [panels, setPanels] = useState<ApplicationPanelRow[]>([]);
-  const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  const [name, setName] = useState("Staff Applications");
-  const [channelId, setChannelId] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
-  const [layout, setLayout] = useState<ApplicationPanelLayout>("BUTTONS");
-  const [typeIds, setTypeIds] = useState<string[]>([]);
-  const [savedEmbedId, setSavedEmbedId] = useState<string | null>(null);
-  // Names this panel's own embed; a new panel gets a temporary one until it's saved.
-  const [formKey, setFormKey] = useState("new");
-  const [channelOptions, setChannelOptions] = useState<DiscordChannelOption[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  function refresh() {
-    api.getApplicationPanels(guildId).then(setPanels);
-    api.getApplicationTypes(guildId).then(setTypes);
-    api.getDiscordChannels(guildId).then((r) => setChannelOptions([...r.textChannels, ...r.voiceChannels]));
-  }
-  useEffect(refresh, [guildId]);
-
-  function channelLabel(id: string): string {
-    const c = channelOptions.find((c) => c.id === id);
-    if (!c) return `#${id}`;
-    return c.categoryName ? `${c.categoryName} / #${c.name}` : `#${c.name}`;
-  }
-
-  function resetForm() {
-    setShowForm(false);
-    setEditingId(null);
-    setName("Staff Applications");
-    setChannelId(null);
-    setDescription("");
-    setLayout("BUTTONS");
-    setTypeIds([]);
-    setSavedEmbedId(null);
-  }
-
-  function openCreate() {
-    resetForm();
-    setFormKey(`new-${Date.now().toString(36)}`);
-    setError(null);
-    setShowForm(true);
-  }
-
-  function openEdit(panel: ApplicationPanelRow) {
-    setFormKey(panel.id);
-    setEditingId(panel.id);
-    setName(panel.name);
-    setChannelId(panel.channelId);
-    setDescription(panel.description ?? "");
-    setLayout(panel.layout);
-    setTypeIds(panel.typeIds);
-    setSavedEmbedId(panel.savedEmbedId);
-    setError(null);
-    setShowForm(true);
-  }
-
-  // Save Changes, or Save & Repost (posts it again right now, at the bottom of
-  // the channel). Changing the channel moves it: the old message is deleted
-  // and it's posted in the new channel.
-  async function savePanel(andRepost = false) {
-    if (!channelId || typeIds.length === 0) {
-      setError("Select a channel and at least one application type before posting.");
-      return;
-    }
-    setError(null);
-    if (editingId) {
-      const id = editingId;
-      const row = await api.updateApplicationPanel(guildId, id, { name, channelId, description, layout, typeIds, savedEmbedId });
-      if (andRepost) {
-        resetForm();
-        await repost(row, true);
-        return;
-      }
-    } else {
-      await api.addApplicationPanel(guildId, { name, channelId, description, layout, typeIds, savedEmbedId });
-    }
-    resetForm();
-    refresh();
-  }
-
-  // Both switches change the posted panel in place (no repost): closed
-  // applications turn into grey "Closed" buttons.
-  async function togglePause(panel: ApplicationPanelRow) {
-    setPanels((rows) => rows.map((r) => (r.id === panel.id ? { ...r, paused: !panel.paused } : r)));
-    await api.updateApplicationPanel(guildId, panel.id, { paused: !panel.paused });
-    refresh();
-  }
-
-  async function toggleType(panel: ApplicationPanelRow, typeId: string) {
-    const closed = panel.closedTypeIds ?? [];
-    const next = closed.includes(typeId) ? closed.filter((id) => id !== typeId) : [...closed, typeId];
-    setPanels((rows) => rows.map((r) => (r.id === panel.id ? { ...r, closedTypeIds: next } : r)));
-    await api.updateApplicationPanel(guildId, panel.id, { closedTypeIds: next });
-    refresh();
-  }
-
-  // Post / Repost: the old message is removed and a fresh one posted now.
-  const [posting, setPosting] = useState<string | null>(null);
-  const [postNote, setPostNote] = useState<Record<string, { ok: boolean; text: string }>>({});
-  async function repost(panel: ApplicationPanelRow, asked = false) {
-    if (!asked && panel.messageId && !(await confirm(`Repost "${panel.name}"? The old message in ${channelLabel(panel.channelId)} is deleted and a fresh one is posted at the bottom of the channel.`))) return;
-    setPosting(panel.id);
-    try {
-      const r = await api.repostApplicationPanel(guildId, panel.id);
-      setPostNote((n) => ({ ...n, [panel.id]: { ok: true, text: r.message } }));
-    } catch (e) {
-      setPostNote((n) => ({ ...n, [panel.id]: { ok: false, text: e instanceof Error ? e.message : "Couldn't post it." } }));
-    } finally {
-      setPosting(null);
-      refresh();
-    }
-  }
-
-  async function remove(panel: ApplicationPanelRow) {
-    if (!(await confirm(`Delete the "${panel.name}" panel? Its posted message will stop working.`))) return;
-    await api.deleteApplicationPanel(guildId, panel.id);
-    refresh();
-  }
-
-  const active = panels.filter((p) => !p.paused).length;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <p className="text-sm text-slate-400 max-w-2xl">
-          Deploy application panels to your server — button grids or a dropdown. Members click to open the matching application form.
-        </p>
-        {types.length === 0 ? (
-          <span className="text-xs text-amber-400 border border-amber-400/30 bg-amber-400/10 rounded-lg px-3 py-2 shrink-0">
-            ⚠ Create an application type first
-          </span>
-        ) : (
-          <button onClick={openCreate} className="neon-button-sm shrink-0">
-            + New panel
-          </button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <StatCard label="Panels" value={panels.length} />
-        <StatCard label="Active" value={active} />
-        <StatCard label="Paused" value={panels.length - active} />
-      </div>
-
-      {showForm && (
-        <NeonCard>
-          <p className="font-medium mb-3">{editingId ? "Edit Panel" : "Create Panel"}</p>
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Panel Name</label>
-          <input className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4" value={name} onChange={(e) => setName(e.target.value)} />
-
-          <ModuleMessage
-            key={formKey}
-            guildId={guildId}
-            title="Panel message"
-            description="The embed on the panel. The apply buttons or dropdown are added under it."
-            ownerKey={`applicationPanel:${formKey}`}
-            savedEmbedId={savedEmbedId}
-            onSavedEmbedChange={setSavedEmbedId}
-            seed={() => designFrom({ title: name || "Applications", description: description || "Click below to apply.", color: "#4C8DFF" })}
-            moduleButtons={
-              layout === "DROPDOWN"
-                ? ["Select an application type… ▾"]
-                : types.filter((t) => typeIds.includes(t.id)).map((t) => `${t.emoji ? `${t.emoji} ` : ""}${t.name}`)
-            }
-            embedsOnly
-          />
-
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
-            Post In Channel
-            {!editingId && <Required />}
-          </label>
-          <ChannelSelect guildId={guildId} value={channelId} onChange={setChannelId} />
-          {editingId && (
-            <p className="text-xs text-slate-500 -mt-2 mb-4">Pick another channel to move it: the old message is deleted and it&apos;s posted there.</p>
-          )}
-
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Layout</label>
-          <select
-            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
-            value={layout}
-            onChange={(e) => setLayout(e.target.value as ApplicationPanelLayout)}
-          >
-            <option value="BUTTONS">Button grid</option>
-            <option value="DROPDOWN">Dropdown</option>
-          </select>
-
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
-            Application Types Offered
-            <Required />
-          </label>
-          <div className="flex flex-wrap gap-2 mb-4">
-            {types.map((t) => {
-              const on = typeIds.includes(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTypeIds(on ? typeIds.filter((id) => id !== t.id) : [...typeIds, t.id])}
-                  className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${
-                    on ? "bg-base-800 border-neon-blue/40 text-neon-blue" : "bg-base-950 border-white/10 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {t.emoji ? `${t.emoji} ` : ""}
-                  {t.name}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex gap-2">
-            <button onClick={() => savePanel()} disabled={!channelId || typeIds.length === 0} className="neon-button disabled:opacity-50">
-              {editingId ? "Save Changes" : "Post Panel"}
-            </button>
-            {editingId && (
-              <button
-                onClick={() => savePanel(true)}
-                disabled={!channelId || typeIds.length === 0}
-                title="Saves, deletes the old message and posts it fresh at the bottom of the channel"
-                className="px-4 py-2 text-sm rounded-lg border border-neon-blue/40 text-neon-blue hover:bg-neon-blue/10 disabled:opacity-50"
-              >
-                🔁 Save &amp; Repost
-              </button>
-            )}
-            <button onClick={resetForm} className="px-4 py-2 text-sm text-slate-400 hover:text-slate-200">
-              Cancel
-            </button>
-          </div>
-          <FormError message={error} />
-        </NeonCard>
-      )}
-
-      <NeonCard>
-        {panels.length === 0 ? (
-          <EmptyState
-            icon="📋"
-            title="No application panels yet"
-            desc="A panel is the Discord message members click to apply. Wire up your application types first, then design a panel."
-            action={
-              types.length === 0 ? (
-                <button onClick={onGoToTypes} className="neon-button">
-                  Create your first application type
-                </button>
-              ) : (
-                <button onClick={openCreate} className="neon-button">
-                  Create your first panel
-                </button>
-              )
-            }
-          />
-        ) : (
-          <div className="divide-y divide-white/5">
-            {panels.map((p) => {
-              const closed = p.closedTypeIds ?? [];
-              return (
-                <div key={p.id} className="py-3 text-sm">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {p.name} {p.paused && <span className="text-xs text-amber-400 ml-1">(all closed)</span>}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {channelLabel(p.channelId)} · {p.layout === "DROPDOWN" ? "Dropdown" : "Button grid"} · {p.typeIds.length} type(s) ·{" "}
-                        {p.messageId ? <span className="text-emerald-400">Posted</span> : <span className="text-amber-400">Not posted yet</span>}
-                      </p>
-                      {postNote[p.id] && <p className={`text-xs mt-1 ${postNote[p.id].ok ? "text-emerald-400" : "text-rose-400"}`}>{postNote[p.id].text}</p>}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => repost(p)}
-                        disabled={posting === p.id || p.paused}
-                        title={p.paused ? 'Turn on "Taking applications" first' : undefined}
-                        className="neon-button-sm disabled:opacity-50"
-                      >
-                        {posting === p.id ? "Posting…" : p.messageId ? "Repost" : "Post now"}
-                      </button>
-                      <button onClick={() => openEdit(p)} className="text-xs text-slate-500 hover:text-neon-blue">
-                        Edit
-                      </button>
-                      <button onClick={() => remove(p)} className="text-slate-500 hover:text-rose-400 text-xs">
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-2 bg-base-950 border border-white/5 rounded-lg px-3 divide-y divide-white/5">
-                    <label className="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
-                      <span>
-                        <span className="block font-medium">Taking applications</span>
-                        <span className="block text-xs text-slate-500">Off closes every application on this panel</span>
-                      </span>
-                      <ToggleSwitch enabled={!p.paused} onChange={() => togglePause(p)} label={`Taking applications on ${p.name}`} />
-                    </label>
-                    {p.typeIds.map((id) => {
-                      const t = types.find((x) => x.id === id);
-                      if (!t) return null;
-                      const open = !closed.includes(id);
-                      return (
-                        <label key={id} className={`flex items-center justify-between gap-3 py-2.5 cursor-pointer ${p.paused ? "opacity-50" : ""}`}>
-                          <span className="min-w-0">
-                            <span className="block truncate">
-                              {t.emoji ? `${t.emoji} ` : ""}
-                              {t.name}
-                            </span>
-                            <span className="block text-xs text-slate-500">
-                              {!t.enabled ? "Type is turned off in Application Types" : open ? "Open" : "Closed: shows as a grey button"}
-                            </span>
-                          </span>
-                          <ToggleSwitch
-                            enabled={open && t.enabled}
-                            disabled={p.paused || !t.enabled}
-                            onChange={() => toggleType(p, id)}
-                            label={`${t.name} open`}
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </NeonCard>
     </div>
   );
 }
@@ -551,7 +219,7 @@ function SwitchRow({ label, hint, enabled, onChange }: { label: string; hint?: s
 }
 
 function blankQuestion(kind: AppQuestionKind): AppQuestion {
-  return { label: "", kind, required: true, hint: "", options: isChoiceKind(kind) ? ["Yes", "No"] : [], btnStyle: "primary", multi: false };
+  return { label: "", kind, required: true, hint: "", options: isChoiceKind(kind) ? ["Yes", "No"] : [], btnStyle: "primary", multi: false, minWords: 0 };
 }
 
 function questionProblem(q: AppQuestion): string | null {
@@ -560,8 +228,21 @@ function questionProblem(q: AppQuestion): string | null {
   return null;
 }
 
-function QuestionsEditor({ questions, onChange }: { questions: AppQuestion[]; onChange: (next: AppQuestion[]) => void }) {
-  const [open, setOpen] = useState<number | null>(null);
+function QuestionsEditor({
+  questions,
+  onChange,
+  onOpenChange,
+}: {
+  questions: AppQuestion[];
+  onChange: (next: AppQuestion[]) => void;
+  /** Tells the live preview which question is open. */
+  onOpenChange?: (i: number | null) => void;
+}) {
+  const [open, setOpenState] = useState<number | null>(null);
+  const setOpen = (i: number | null) => {
+    setOpenState(i);
+    onOpenChange?.(i);
+  };
 
   function patch(i: number, change: Partial<AppQuestion>) {
     onChange(questions.map((q, j) => (j === i ? { ...q, ...change } : q)));
@@ -577,7 +258,7 @@ function QuestionsEditor({ questions, onChange }: { questions: AppQuestion[]; on
     let options = q.options;
     if (isChoiceKind(kind) && options.length < 2) options = ["Yes", "No"];
     options = options.slice(0, appOptionsMax(kind) || options.length);
-    patch(i, { kind, options, multi: kind === "menu" ? q.multi : false });
+    patch(i, { kind, options, multi: kind === "menu" ? q.multi : false, minWords: isChoiceKind(kind) ? 0 : q.minWords });
   }
 
   return (
@@ -600,6 +281,7 @@ function QuestionsEditor({ questions, onChange }: { questions: AppQuestion[]; on
                       {isChoiceKind(q.kind) ? ` · ${q.options.length} choices` : ""}
                       {q.multi ? " · pick many" : ""}
                       {q.required ? "" : " · can skip"}
+                      {!isChoiceKind(q.kind) && q.minWords ? <span className="text-neon-blue"> · {q.minWords}+ words</span> : null}
                       {problem && !isOpen ? <span className="text-amber-400"> · {problem}</span> : null}
                     </span>
                   </span>
@@ -713,6 +395,25 @@ function QuestionsEditor({ questions, onChange }: { questions: AppQuestion[]; on
                     onChange={(e) => patch(i, { hint: e.target.value })}
                   />
 
+                  {!isChoiceKind(q.kind) && (
+                    <div className="flex items-center justify-between gap-3 py-2">
+                      <span>
+                        <span className="block text-sm">Minimum words</span>
+                        <span className="block text-xs text-slate-500">
+                          {q.minWords ? `Answers under ${q.minWords} words are sent back and they're asked to write more.` : "0 = off. Stops one-word answers like \"yes\"."}
+                        </span>
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={500}
+                        aria-label="Minimum words"
+                        value={q.minWords ?? 0}
+                        onChange={(e) => patch(i, { minWords: Math.max(0, Math.min(500, Math.floor(Number(e.target.value) || 0))) })}
+                        className="w-20 shrink-0 bg-base-900 border border-white/10 rounded-lg p-2 text-sm text-center"
+                      />
+                    </div>
+                  )}
                   <SwitchRow label="Must answer" hint={q.required ? "They can't skip this one" : "A Skip button is added"} enabled={q.required} onChange={(v) => patch(i, { required: v })} />
                   {problem && <p className="text-xs text-amber-400 mt-3">{problem}</p>}
                 </div>
@@ -1397,365 +1098,1399 @@ function JoinLinks({ guildId, types }: { guildId: string; types: ApplicationType
   );
 }
 
-function TypesTab({ guildId }: { guildId: string }) {
+// ---- Templates: a starting point for someone who has never made one ----
+
+function tq(label: string, kind: AppQuestionKind, hint: string, extra: Partial<AppQuestion> = {}): AppQuestion {
+  return { label, kind, required: true, hint, options: [], btnStyle: "primary", multi: false, minWords: 0, ...extra };
+}
+
+const MOD_TEMPLATE: Partial<ApplicationTypeRow> = {
+  name: "Moderator",
+  emoji: "🛡️",
+  description: "Help keep chat, voice and tickets fun and fair.",
+  questions: [
+    tq("How old are you?", "buttons", "Pick one. Mods need to be 16 or older.", { options: ["16–17", "18–24", "25–34", "35+"] }),
+    tq("What's your time zone, and when are you usually on?", "short", "Give your time zone and the days and times you're usually around. Example: CST, weeknights 7–11pm and most of Saturday."),
+    tq("Why do you want to be a moderator here?", "long", "At least 50 words. Tell us what you like about this server and what you'd bring to the team. \"I want to help\" alone isn't enough.", { minWords: 50 }),
+    tq("Have you moderated before? Tell us about it.", "long", "At least 30 words. Where, what you did, and one thing you learned. No experience? That's fine: tell us what would make you good at it.", { minWords: 30 }),
+    tq("Two members start arguing in #general. It gets personal, and others are joining in. What do you do, step by step?", "long", "At least 60 words. Go step by step: what you'd say, who you'd talk to, and when you'd use a timeout.", { minWords: 60 }),
+    tq("A good friend of yours breaks a rule. What do you do?", "long", "At least 40 words. Say what you'd do and whether it would be different from someone you don't know. Be honest.", { minWords: 40 }),
+    tq("Someone says another member is bothering them, but has no screenshots. What do you do?", "long", "At least 50 words. Walk us through how you'd find out what happened, keep the person safe, and decide what happens next.", { minWords: 50 }),
+    tq("Tell us about a time you got something wrong.", "long", "At least 40 words. It can be from a game, school, work or Discord. We want to see how you handle it, not a perfect story.", { minWords: 40 }),
+    tq("What's one thing you'd change or add to make this server better?", "long", "At least 20 words. One idea and why it would help. It can be small.", { minWords: 20 }),
+    tq("Do you understand new mods start as a Trial Mod for 2 weeks?", "buttons", "Disagreements are talked about in staff chat, never in public channels.", { options: ["Yes, I understand", "I have a question first"] }),
+  ],
+  submittedMessage: "✅ Thanks! Your {type} application is in. Staff will look at it within 5 days.",
+  acceptMessage: "🎉 You're in! You start as a Trial Mod for 2 weeks. Check the staff channels for what's next.",
+  denyMessage: "Thanks for applying for {type}. Not this time, but you can apply again in 30 days.",
+  customResponses: [{ label: "🎙️ Invite to voice chat", message: "Thanks for applying! Can you hop in a voice chat with staff this week? Reply here with a time that works." }],
+};
+
+const CREATOR_TEMPLATE: Partial<ApplicationTypeRow> = {
+  name: "Content Creator",
+  emoji: "🎥",
+  description: "Get the creator role and your streams shared.",
+  questions: [
+    tq("Link your channel", "short", "Kick, Twitch, YouTube or TikTok link."),
+    tq("Where do you mostly post?", "buttons", "Pick the main one.", { options: ["Kick", "Twitch", "YouTube", "TikTok"] }),
+    tq("When do you stream or post?", "short", "Days and times. Example: Mon/Wed/Fri 7pm CST."),
+    tq("What kind of content do you make?", "long", "At least 25 words. Games, style, and who watches.", { minWords: 25 }),
+  ],
+  submittedMessage: "✅ Thanks! Your {type} application is in. We'll check out your channel and get back to you.",
+  acceptMessage: "🎉 Welcome aboard! You now have the creator role.",
+  denyMessage: "Thanks for applying for {type}. Not this time, but feel free to apply again later.",
+};
+
+const TEMPLATES: Array<{ key: string; icon: string; title: string; desc: string }> = [
+  { key: "blank", icon: "📝", title: "Blank", desc: "Start from nothing. You write every question." },
+  { key: "mod", icon: "🛡️", title: "Staff or moderator", desc: "10 questions that make people think, with word minimums." },
+  { key: "clan", icon: "🏴", title: "ROB RUN clan", desc: "Makes the clan roles, then fills in a recruit application." },
+  { key: "creator", icon: "🎥", title: "Creator or partner", desc: "Channel link, schedule and content questions." },
+];
+
+function templateType(key: string): Partial<ApplicationTypeRow> {
+  const base: Partial<ApplicationTypeRow> = { ...EMPTY_TYPE, flow: { ...APP_FLOW_DEFAULTS } };
+  const t = key === "mod" ? MOD_TEMPLATE : key === "creator" ? CREATOR_TEMPLATE : null;
+  if (!t) return base;
+  return { ...base, ...t, questions: (t.questions ?? []).map((q) => ({ ...q, options: [...q.options] })), customResponses: [...(t.customResponses ?? [])] };
+}
+
+const TYPE_STEPS: WizardStep[] = [
+  { key: "start", label: "Start", title: "Pick a starting point", intro: "A template fills in the questions, messages and roles for you. You can change every part of it in the next steps.", tip: "Never made one before? Pick the template closest to what you need. It's quicker to change a few questions than to write them all." },
+  { key: "name", label: "Name", title: "Name your application", intro: "This is what members see on the apply button and in /apply.", tip: "Keep the name short, like \"Moderator\" or \"Clan member\". The description is one line that says who should apply." },
+  { key: "questions", label: "Questions", title: "Add your questions", intro: "Spartacus sends these in the member's DMs, one at a time. Tap a question to open it and change it.", tip: "Ask 5–10 questions. Use buttons for quick facts (age, yes/no) and long answers for \"why\" and \"what would you do\". Set Minimum words so people can't just answer \"yes\"." },
+  { key: "review", label: "Where it goes", title: "Where finished applications go", intro: "When someone finishes, Spartacus posts their answers in this channel with Accept and Deny buttons.", tip: "Pick a channel only staff can see. Ping the role that should check it, so nobody misses one." },
+  { key: "accept", label: "If accepted", title: "What happens when staff accept", intro: "Spartacus does this the moment someone presses Accept. Nothing to do by hand.", tip: "Give a starter role (like Trial Mod) instead of the full one, so new people can prove themselves first." },
+  { key: "messages", label: "Messages", title: "The DMs members get", intro: "What Spartacus says when they start, when they finish, and when they're accepted or denied. Leave any box empty to use the default.", tip: "Tell people when they'll hear back. It stops \"did you get my application?\" messages." },
+  { key: "look", label: "Look", title: "How the questions look", intro: "The colour and extras on every question in their DMs. The preview changes right away.", tip: "Leave the progress bar on. People finish more often when they can see how many are left." },
+  { key: "finish", label: "Turn on", title: "Check and turn it on", intro: "Here's everything you set up. Fix anything with a ⚠️, then save.", tip: "Put it on a panel so members have a button to tap. Turn off /apply if it's invite-only." },
+];
+
+const roleNames = (roles: DiscordRoleOption[], ids?: string[]) => (ids ?? []).map((id) => `@${roles.find((r) => r.id === id)?.name ?? "deleted role"}`);
+const channelName = (channels: DiscordChannelOption[], id?: string | null) => (id ? `#${channels.find((c) => c.id === id)?.name ?? "deleted channel"}` : null);
+
+// One application as a card: the same card is the live preview while making it.
+function TypeCard({
+  t,
+  roles,
+  channels,
+  panelNames,
+  live,
+  onToggleEnabled,
+  onToggleSlash,
+  onEdit,
+  onCopy,
+  onDelete,
+}: {
+  t: Partial<ApplicationTypeRow>;
+  roles: DiscordRoleOption[];
+  channels: DiscordChannelOption[];
+  panelNames: string[];
+  live?: boolean;
+  onToggleEnabled: (v: boolean) => void;
+  onToggleSlash: (v: boolean) => void;
+  onEdit?: () => void;
+  onCopy?: () => void;
+  onDelete?: () => void;
+}) {
+  const n = t.questions?.length ?? 0;
+  const enabled = t.enabled !== false;
+  const mins = (t.questions ?? []).filter((q) => q.minWords).length;
+  const pings = roleNames(roles, t.staffRoleIds);
+  const gives = roleNames(roles, t.acceptRoleIds);
+  return (
+    <div className={`flex flex-col gap-3 rounded-xl border bg-base-900/60 p-4 ${live ? "border-neon-blue/50 shadow-[0_0_0_3px_rgba(76,141,255,0.10)]" : "border-white/10"}`}>
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-base-800 text-xl">{t.emoji || "📝"}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{t.name || <span className="text-slate-500">Your application</span>}</p>
+          <p className="text-xs text-slate-500">
+            {n} question{n === 1 ? "" : "s"}
+            {mins ? ` · ${mins} with a word minimum` : ""}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${enabled ? "bg-emerald-400/15 text-emerald-400" : "bg-white/5 text-slate-500"}`}>{enabled ? "Open" : "Closed"}</span>
+      </div>
+      {t.description && <p className="-mt-1 text-xs text-slate-400">{t.description}</p>}
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-slate-500">Goes to</dt>
+        <dd className="truncate">{channelName(channels, t.reviewChannelId) ?? <span className="text-slate-400">Default log channel</span>}</dd>
+        <dt className="text-slate-500">Pings</dt>
+        <dd className="truncate">{pings.length ? pings.join(", ") : <span className="text-slate-400">Nobody</span>}</dd>
+        <dt className="text-slate-500">If accepted</dt>
+        <dd className="truncate">{gives.length ? `Gives ${gives.join(", ")}` : <span className="text-slate-400">No role</span>}</dd>
+        <dt className="text-slate-500">Panels</dt>
+        <dd className="truncate">{panelNames.length ? panelNames.join(", ") : <span className="text-slate-400">Not on a panel</span>}</dd>
+      </dl>
+      <div className="divide-y divide-white/5 rounded-lg border border-white/5 bg-base-950 px-3">
+        <label className="flex items-center justify-between gap-3 py-2 text-sm cursor-pointer">
+          Taking applications
+          <ToggleSwitch enabled={enabled} onChange={onToggleEnabled} label={`Taking applications for ${t.name || "this application"}`} />
+        </label>
+        <label className="flex items-center justify-between gap-3 py-2 text-sm cursor-pointer">
+          Shows in /apply
+          <ToggleSwitch enabled={!!t.slashCommand} onChange={onToggleSlash} label={`Show ${t.name || "this application"} in /apply`} />
+        </label>
+      </div>
+      {!live && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+          <button type="button" onClick={onEdit} className="neon-button-sm">
+            Edit
+          </button>
+          <button type="button" onClick={onCopy} className="px-3 py-1.5 text-xs rounded-lg border border-white/10 text-slate-300 hover:text-white">
+            Copy
+          </button>
+          <button type="button" onClick={onDelete} className="ml-auto px-3 py-1.5 text-xs rounded-lg text-slate-500 hover:text-rose-400">
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SAMPLE_ANSWERS = ["18–24", "CST, weeknights 7–11pm", "I've been here since the start and I'm always in voice helping new people…"];
+
+// The Discord side of the live preview, for whichever step is open.
+function TypeDiscordPreview({
+  t,
+  stepKey,
+  openQ,
+  roles,
+  panels,
+  types,
+  panelIds,
+}: {
+  t: Partial<ApplicationTypeRow>;
+  stepKey: string;
+  openQ: number | null;
+  roles: DiscordRoleOption[];
+  panels: ApplicationPanelRow[];
+  types: ApplicationTypeRow[];
+  panelIds: string[];
+}) {
+  const [tryText, setTryText] = useState("");
+  const flow = cleanAppFlow(t.flow);
+  const qs = t.questions ?? [];
+  const name = t.name || "Your application";
+  const emoji = t.emoji && !t.emoji.includes("<") ? `${t.emoji} ` : "";
+  const label = (s: string) => <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">{s}</p>;
+
+  if (stepKey === "start") {
+    return (
+      <div>
+        {label("How it works")}
+        <ol className="space-y-2">
+          {[
+            ["📌", "They tap Apply", "on a panel, or type /apply"],
+            ["💬", "They answer in DMs", "one question at a time"],
+            ["📨", "Staff get a post", "with Accept and Deny buttons"],
+            ["🎉", "Accept gives the role", "and DMs them the good news"],
+          ].map(([e, a, b], i) => (
+            <li key={i} className="flex items-center gap-3 rounded-lg border border-white/10 bg-base-950 p-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-base-800 text-xl">{e}</span>
+              <span>
+                <span className="block text-sm font-semibold">
+                  {i + 1}. {a}
+                </span>
+                <span className="block text-xs text-slate-500">{b}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+
+  if (stepKey === "name" || stepKey === "finish") {
+    const shown = panels.filter((p) => panelIds.includes(p.id)).slice(0, 2);
+    const others = (p: ApplicationPanelRow) => p.typeIds.filter((id) => id !== t.id).map((id) => types.find((x) => x.id === id)).filter((x): x is ApplicationTypeRow => !!x);
+    return (
+      <div className="space-y-3">
+        {(shown.length ? shown : [null]).map((p, i) => (
+          <div key={p?.id ?? i}>
+            {label(p ? `In Discord · the ${p.name} panel` : "In Discord · your apply button")}
+            <DiscordMessage time="Today at 7:42 PM">
+              {p?.layout === "DROPDOWN" ? (
+                <DiscordSelect
+                  placeholder="Select an application type…"
+                  open
+                  options={[...others(p), t].map((x) => ({ label: x.name || name, emoji: x.emoji, description: x.description }))}
+                />
+              ) : (
+                <DiscordButtonRow>
+                  {p && others(p).map((x) => <DiscordButton key={x.id} label={x.name} emoji={x.emoji} style="primary" />)}
+                  <span className="rounded-lg ring-2 ring-neon-blue ring-offset-2 ring-offset-[#313338]">
+                    <DiscordButton label={t.enabled === false ? `${name} · Closed` : name} emoji={t.emoji} style={t.enabled === false ? "secondary" : "primary"} disabled={t.enabled === false} />
+                  </span>
+                </DiscordButtonRow>
+              )}
+            </DiscordMessage>
+          </div>
+        ))}
+        <p className="text-xs text-slate-500">{panelIds.length ? "The ringed button is the one you're making." : "Pick a panel on the last step to put this button on it."}</p>
+      </div>
+    );
+  }
+
+  if (stepKey === "review" || stepKey === "accept") {
+    const pings = [...roleNames(roles, t.staffRoleIds)];
+    const gives = roleNames(roles, t.acceptRoleIds);
+    const takes = roleNames(roles, t.removeRoleIds);
+    return (
+      <div>
+        {label("In Discord · your review channel")}
+        <DiscordMessage time="Today at 7:42 PM" content={pings.length ? pings.join(" ") : null}>
+          <DiscordEmbed
+            color="#4C8DFF"
+            author="shadowfox"
+            title={`New Application — ${name}`}
+            fields={(qs.length ? qs : [tq("Their answers show here", "short", "")]).slice(0, 3).map((q, i) => ({
+              name: `${i + 1}. ${q.label || "Untitled question"}`,
+              value: q.options[1] ?? q.options[0] ?? SAMPLE_ANSWERS[i] ?? "…",
+            }))}
+            footer="Applicant ID: 000000000000000000"
+          />
+          <DiscordButtonRow>
+            <span className={stepKey === "accept" ? "rounded-lg ring-2 ring-white ring-offset-2 ring-offset-[#313338]" : ""}>
+              <DiscordButton label="Accept" style="success" />
+            </span>
+            <DiscordButton label="Deny" style="danger" />
+            {(t.customResponses ?? []).slice(0, 3).map((r, i) => (
+              <DiscordButton key={i} label={r.label} style="secondary" />
+            ))}
+          </DiscordButtonRow>
+        </DiscordMessage>
+        {stepKey === "accept" && (
+          <p className="mt-2 text-xs text-slate-400">
+            Accept → they get <b className="text-slate-200">{gives.length ? gives.join(", ") : "no role"}</b>
+            {takes.length ? (
+              <>
+                {" "}
+                and lose <b className="text-slate-200">{takes.join(", ")}</b>
+              </>
+            ) : null}
+            , then the Accepted DM.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (stepKey === "messages") {
+    const vals = { type: name, count: qs.length, start: flow.startLabel };
+    return (
+      <div>
+        {label("In Discord · their DMs, when they tap Apply")}
+        <DiscordMessage time="Today at 7:42 PM">
+          <DiscordEmbed color={flow.introColor} title={appFillTokens(flow.introTitle, vals)} description={appFillTokens(t.introMessage || appDefaultIntro(flow), vals)} />
+          {flow.introMode === "button" && (
+            <DiscordButtonRow>
+              <DiscordButton label={flow.startLabel} emoji="▶️" style="success" />
+              {flow.cancelButton && <DiscordButton label="Not now" style="secondary" />}
+            </DiscordButtonRow>
+          )}
+        </DiscordMessage>
+      </div>
+    );
+  }
+
+  // Questions and Look: the open question, as it arrives in their DMs.
+  if (!qs.length) {
+    return (
+      <div>
+        {label("In Discord · their DMs")}
+        <div className="rounded-lg bg-[#313338] p-8 text-center text-sm text-[#949ba4]">Add a question to see how it looks.</div>
+      </div>
+    );
+  }
+  const i = Math.min(Math.max(openQ ?? 0, 0), qs.length - 1);
+  const q = qs[i];
+  const words = appWordCount(tryText);
+  const min = isChoiceKind(q.kind) ? 0 : q.minWords ?? 0;
+  return (
+    <div>
+      {label(`In Discord · question ${i + 1} of ${qs.length}`)}
+      <DiscordMessage time="Today at 7:42 PM">
+        <DiscordEmbed
+          color={flow.questionColor}
+          author={flow.showNumber ? `${emoji}${name} · Question ${i + 1} of ${qs.length}` : null}
+          title={q.label || "Untitled question"}
+          description={(q.hint ? `${q.hint}\n\n` : "") + `*${appHowToAnswer(q)}*` + (q.required ? "" : "\n*Optional, you can skip this one.*")}
+          footer={flow.showBar ? `${appProgressBar(i, qs.length)}  ${i + 1}/${qs.length}` : null}
+        />
+        {q.kind === "buttons" && (
+          <DiscordButtonRow>
+            {q.options.map((o, j) => (
+              <DiscordButton key={j} label={o || `Choice ${j + 1}`} style={q.btnStyle} />
+            ))}
+          </DiscordButtonRow>
+        )}
+        {q.kind === "menu" && <DiscordSelect placeholder={q.multi ? "Pick one or more…" : "Pick an answer…"} options={q.options.map((o) => ({ label: o }))} />}
+        {(!q.required || flow.cancelButton) && (
+          <DiscordButtonRow>
+            {!q.required && <DiscordButton label="Skip" style="secondary" />}
+            {flow.cancelButton && <DiscordButton label="Cancel application" style="danger" />}
+          </DiscordButtonRow>
+        )}
+      </DiscordMessage>
+      {!isChoiceKind(q.kind) && (
+        <div className="mt-3 rounded-lg border border-dashed border-white/15 p-3">
+          <label className="mb-1.5 block text-xs font-semibold text-slate-400" htmlFor="try-answer">
+            Try answering it like an applicant would
+          </label>
+          <textarea id="try-answer" rows={3} value={tryText} onChange={(e) => setTryText(e.target.value)} className="w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" placeholder="Type a test answer…" />
+          <p className="mt-1 text-xs">
+            {!tryText.trim() ? (
+              <span className="text-slate-500">{min ? `Needs at least ${min} words.` : "Any answer goes through."}</span>
+            ) : min && words < min ? (
+              <span className="text-amber-300">
+                {words} of {min} words. Spartacus would send it back and ask for more.
+              </span>
+            ) : (
+              <span className="text-emerald-400">✓ {words} words. Spartacus takes this answer.</span>
+            )}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TypeWizard({
+  guildId,
+  initial,
+  panels,
+  types,
+  roles,
+  channels,
+  hasDefaultChannel,
+  onClose,
+  onSaved,
+  onGoToPanels,
+}: {
+  guildId: string;
+  initial: Partial<ApplicationTypeRow> | null;
+  panels: ApplicationPanelRow[];
+  types: ApplicationTypeRow[];
+  roles: DiscordRoleOption[];
+  channels: DiscordChannelOption[];
+  hasDefaultChannel: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+  onGoToPanels: () => void;
+}) {
+  const isNew = !initial?.id;
+  const steps = isNew ? TYPE_STEPS : TYPE_STEPS.slice(1);
+  const [t, setT] = useState<Partial<ApplicationTypeRow>>(initial ?? templateType("blank"));
+  const [step, setStep] = useState(0);
+  const [done, setDone] = useState<Set<number>>(() => new Set(isNew ? [] : steps.map((_, i) => i)));
+  const [tpl, setTpl] = useState<string | null>(null);
+  const [clanReady, setClanReady] = useState(false);
+  const [openQ, setOpenQ] = useState<number | null>(null);
+  const [panelIds, setPanelIds] = useState<string[]>(() =>
+    initial?.id ? panels.filter((p) => p.typeIds.includes(initial.id!)).map((p) => p.id) : panels.length === 1 ? [panels[0].id] : []
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<ApplicationTypeRow | null>(null);
+  const [posting, setPosting] = useState<Record<string, string>>({});
+  const [responseLabelDraft, setResponseLabelDraft] = useState("");
+  const [responseMessageDraft, setResponseMessageDraft] = useState("");
+
+  const patch = (c: Partial<ApplicationTypeRow>) => setT((x) => ({ ...x, ...c }));
+  const flow = cleanAppFlow(t.flow);
+  const setFlow = (c: Partial<AppFlow>) => setT((x) => ({ ...x, flow: { ...cleanAppFlow(x.flow), ...c } }));
+  const key = steps[step].key;
+  const qs = t.questions ?? [];
+
+  function blockerFor(k: string): string | null {
+    if (k === "start") return !tpl ? "Pick a starting point to go on." : tpl === "clan" && !clanReady ? "Press Set up clan below. It makes the clan roles first." : null;
+    if (k === "name") return t.name?.trim() ? null : "Give it a name to go on.";
+    if (k === "questions") {
+      if (!qs.length) return "Add at least one question to go on.";
+      const bad = qs.findIndex((q) => questionProblem(q));
+      return bad >= 0 ? `Question ${bad + 1}: ${questionProblem(qs[bad])}` : null;
+    }
+    if (k === "review") return t.reviewChannelId || hasDefaultChannel ? null : "Pick a review channel to go on.";
+    return null;
+  }
+  const blocker = blockerFor(key);
+  const saveBlocker = ["name", "questions", "review"].map(blockerFor).find((b) => b) ?? null;
+
+  function go(i: number) {
+    setDone((d) => new Set(d).add(step));
+    setStep(i);
+    if (typeof window !== "undefined") document.getElementById("app-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function pickTemplate(k: string) {
+    setTpl(k);
+    setClanReady(false);
+    if (k !== "clan") setT(templateType(k));
+  }
+
+  function addCustomResponse() {
+    if (!responseLabelDraft.trim() || !responseMessageDraft.trim() || (t.customResponses ?? []).length >= 3) return;
+    patch({ customResponses: [...(t.customResponses ?? []), { label: responseLabelDraft.trim().slice(0, 80), message: responseMessageDraft.trim() }] });
+    setResponseLabelDraft("");
+    setResponseMessageDraft("");
+  }
+
+  async function save() {
+    if (saveBlocker) {
+      setError(saveBlocker);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const row = t.id ? await api.updateApplicationType(guildId, t.id, t) : await api.addApplicationType(guildId, t);
+      // Put it on (or take it off) the panels picked on the last step.
+      for (const p of panels) {
+        const has = p.typeIds.includes(row.id);
+        const want = panelIds.includes(p.id);
+        if (has !== want) await api.updateApplicationPanel(guildId, p.id, { typeIds: want ? [...p.typeIds, row.id] : p.typeIds.filter((id) => id !== row.id) });
+      }
+      onSaved();
+      if (isNew) setSaved(row);
+      else onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function postNow(p: ApplicationPanelRow) {
+    setPosting((s) => ({ ...s, [p.id]: "Posting…" }));
+    try {
+      const r = await api.repostApplicationPanel(guildId, p.id);
+      setPosting((s) => ({ ...s, [p.id]: `✅ ${r.message}` }));
+    } catch (e) {
+      setPosting((s) => ({ ...s, [p.id]: `⚠️ ${e instanceof Error ? e.message : "Couldn't post it."}` }));
+    }
+  }
+
+  const panelNames = panels.filter((p) => panelIds.includes(p.id)).map((p) => p.name);
+
+  if (saved) {
+    const onPanels = panels.filter((p) => panelIds.includes(p.id));
+    return (
+      <NeonCard>
+        <div className="py-6 text-center">
+          <div className="text-5xl">🎉</div>
+          <h3 className="mt-2 text-2xl font-bold">
+            {saved.emoji ? `${saved.emoji} ` : ""}
+            {saved.name} is ready
+          </h3>
+          <p className="mt-1 text-sm text-slate-400">
+            {saved.enabled ? "It's taking applications." : "It's turned off for now."}{" "}
+            {onPanels.length ? `It's on ${onPanels.map((p) => p.name).join(", ")}. The panel updates on its own within a minute, or post it now.` : "It isn't on a panel yet, so members can only use /apply."}
+          </p>
+          <div className="mx-auto mt-5 max-w-sm text-left">
+            <TypeCard t={saved} roles={roles} channels={channels} panelNames={onPanels.map((p) => p.name)} live onToggleEnabled={() => null} onToggleSlash={() => null} />
+          </div>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {onPanels.map((p) => (
+              <button key={p.id} type="button" onClick={() => postNow(p)} disabled={posting[p.id] === "Posting…"} className="neon-button disabled:opacity-50">
+                🔁 Post {p.name} now
+              </button>
+            ))}
+            {!onPanels.length && (
+              <button type="button" onClick={onGoToPanels} className="neon-button">
+                📌 Make a panel for it
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-white/10 text-slate-300 hover:text-white">
+              Back to all applications
+            </button>
+          </div>
+          {Object.entries(posting).map(([id, note]) => (
+            <p key={id} className="mt-2 text-sm text-slate-300">
+              {panels.find((p) => p.id === id)?.name}: {note}
+            </p>
+          ))}
+        </div>
+      </NeonCard>
+    );
+  }
+
+  return (
+    <div id="app-wizard" className="scroll-mt-20">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-400">
+          {isNew ? "Making" : "Editing"}:{" "}
+          <b className="text-slate-100">
+            {t.name ? `${t.emoji ? `${t.emoji} ` : ""}${t.name}` : "New application"}
+          </b>
+          {!isNew && <span className="ml-2 text-xs text-slate-500">Tap any step to jump to it.</span>}
+        </p>
+        <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm rounded-lg border border-white/10 text-slate-400 hover:text-white">
+          ✕ {isNew ? "Cancel" : "Close"}
+        </button>
+      </div>
+
+      <Stepper steps={steps} current={step} done={done} free={!isNew} onGo={(i) => go(i)} />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0">
+          <StepIntro steps={steps} current={step} />
+
+          {key === "start" && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+                {TEMPLATES.map((x) => (
+                  <ChoiceCard key={x.key} on={tpl === x.key} icon={x.icon} title={x.title} desc={x.desc} onClick={() => pickTemplate(x.key)} />
+                ))}
+              </div>
+              {tpl === "clan" && (
+                <div className="mt-4">
+                  <ClanStarter
+                    guildId={guildId}
+                    onReady={(type) => {
+                      setT(type);
+                      setClanReady(true);
+                      setDone((d) => new Set(d).add(0));
+                      setStep(1);
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          )}
+
+          {key === "name" && (
+            <NeonCard>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500" htmlFor="app-name">
+                    Name
+                    <Required />
+                  </label>
+                  <input id="app-name" autoFocus maxLength={80} placeholder="Example: Moderator" className="w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" value={t.name ?? ""} onChange={(e) => patch({ name: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">Emoji</label>
+                  <div className="w-44">
+                    <EmojiPicker guildId={guildId} popover value={t.emoji ?? ""} onChange={(emoji) => patch({ emoji })} placeholder="📝" />
+                  </div>
+                </div>
+              </div>
+              <label className="mb-2 mt-4 block text-xs uppercase tracking-wide text-slate-500" htmlFor="app-desc">
+                One-line description <span className="normal-case text-slate-600">(optional)</span>
+              </label>
+              <input id="app-desc" maxLength={100} placeholder="Example: Help keep chat fun and fair." className="w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" value={t.description ?? ""} onChange={(e) => patch({ description: e.target.value })} />
+              <p className="mt-1 text-xs text-slate-600">Shows under the name in a drop-down panel.</p>
+            </NeonCard>
+          )}
+
+          {key === "questions" && (
+            <NeonCard>
+              <p className="mb-3 text-sm">
+                <b>
+                  {qs.length} question{qs.length === 1 ? "" : "s"}
+                </b>{" "}
+                <span className="text-slate-500">{qs.length === 0 ? "Pick an answer type below to add your first one." : qs.length < 5 ? "Try to have at least 5." : qs.length > 12 ? "That's a lot. Most people stop after about 10." : "Good amount."}</span>
+              </p>
+              <QuestionsEditor questions={qs} onChange={(questions) => patch({ questions })} onOpenChange={setOpenQ} />
+            </NeonCard>
+          )}
+
+          {key === "review" && (
+            <NeonCard>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">
+                Review channel
+                {!hasDefaultChannel && <Required />}
+              </label>
+              <ChannelSelect guildId={guildId} value={t.reviewChannelId ?? null} onChange={(id) => patch({ reviewChannelId: id })} />
+              {!t.reviewChannelId && hasDefaultChannel && <p className="-mt-2 mb-4 text-xs text-slate-500">Left empty, it goes to the default log channel from the Settings tab.</p>}
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">
+                Ping these roles <span className="normal-case text-slate-600">(optional)</span>
+              </label>
+              <RoleChipPicker guildId={guildId} value={t.staffRoleIds ?? []} onChange={(ids) => patch({ staffRoleIds: ids })} />
+            </NeonCard>
+          )}
+
+          {key === "accept" && (
+            <div className="space-y-4">
+              <NeonCard>
+                <p className="mb-3 font-medium">Roles</p>
+                <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">Give these roles</label>
+                <RoleChipPicker guildId={guildId} value={t.acceptRoleIds ?? []} onChange={(ids) => patch({ acceptRoleIds: ids })} />
+                <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">
+                  Take these away <span className="normal-case text-slate-600">(optional)</span>
+                </label>
+                <RoleChipPicker guildId={guildId} value={t.removeRoleIds ?? []} onChange={(ids) => patch({ removeRoleIds: ids })} />
+                {(t.acceptRoleIds ?? []).length > 0 && (
+                  <p className="text-xs text-amber-300">⚠️ Spartacus&apos;s role must be above these roles in Server Settings › Roles, or it can&apos;t give them.</p>
+                )}
+              </NeonCard>
+              <NeonCard>
+                <p className="font-medium">
+                  Extra buttons for staff <span className="text-xs font-normal text-slate-500">(optional, up to 3)</span>
+                </p>
+                <p className="mb-3 mt-1 text-xs text-slate-500">Each one sits next to Accept and Deny and DMs the applicant your message, without accepting or denying them.</p>
+                <div className="mb-2 space-y-1.5">
+                  {(t.customResponses ?? []).map((r, i) => (
+                    <div key={i} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-base-950 px-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <p className="font-medium">{r.label}</p>
+                        <p className="truncate text-xs text-slate-500">{r.message}</p>
+                      </div>
+                      <button type="button" aria-label={`Remove ${r.label}`} onClick={() => patch({ customResponses: (t.customResponses ?? []).filter((_, j) => j !== i) })} className="shrink-0 text-slate-500 hover:text-rose-400">
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {(t.customResponses ?? []).length < 3 && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                    <input className="rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" placeholder="Button name (e.g. 🎙️ Voice chat)" maxLength={80} value={responseLabelDraft} onChange={(e) => setResponseLabelDraft(e.target.value)} />
+                    <input className="rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" placeholder="Message to DM the applicant" value={responseMessageDraft} onChange={(e) => setResponseMessageDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomResponse()} />
+                    <button type="button" onClick={addCustomResponse} disabled={!responseLabelDraft.trim() || !responseMessageDraft.trim()} className="neon-button-sm disabled:opacity-50">
+                      Add
+                    </button>
+                  </div>
+                )}
+              </NeonCard>
+            </div>
+          )}
+
+          {key === "messages" && (
+            <div className="space-y-4">
+              <NeonCard>
+                <p className="font-medium">When they tap Apply</p>
+                <p className="mb-3 mt-1 text-xs text-slate-500">The opening message. Then:</p>
+                <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <ChoiceCard on={flow.introMode === "button"} icon="▶️" title="Wait for a Start button" desc="Questions begin when they tap it." onClick={() => setFlow({ introMode: "button" })} />
+                  <ChoiceCard on={flow.introMode === "auto"} icon="⏩" title="Send question 1 right away" desc="As its own message, straight after." onClick={() => setFlow({ introMode: "auto" })} />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">Title</label>
+                    <input className="mb-4 w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" maxLength={256} value={flow.introTitle} onChange={(e) => setFlow({ introTitle: e.target.value })} placeholder="📋 {type}" />
+                  </div>
+                  {flow.introMode === "button" && (
+                    <div>
+                      <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">Start button text</label>
+                      <input className="mb-4 w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" maxLength={80} value={flow.startLabel} onChange={(e) => setFlow({ startLabel: e.target.value })} />
+                    </div>
+                  )}
+                </div>
+                <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">Colour</label>
+                <ColorRow value={flow.introColor} onChange={(introColor) => setFlow({ introColor })} />
+              </NeonCard>
+
+              <ReplyEmbedsProvider guildId={guildId} module="application" typeId={t.id}>
+                <ReplyMessage replyKey="introMessage" title="Opening message (DM)" text={t.introMessage} fallback={appDefaultIntro(flow)} color={flow.introColor} tokens={INTRO_TOKENS} tokenValues={{ "{type}": t.name || "Staff", "{count}": String(qs.length), "{start}": flow.startLabel }}>
+                  <textarea className="mb-1 w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" rows={4} value={t.introMessage ?? ""} onChange={(e) => patch({ introMessage: e.target.value })} placeholder={appDefaultIntro(flow)} />
+                  <p className="mb-1 text-xs text-slate-600">Use {"{count}"} for how many questions and {"{start}"} for the button text. Empty = the default above.</p>
+                </ReplyMessage>
+                <div className="mb-4" />
+                <ReplyMessage replyKey="submittedMessage" title="After the last question (DM)" text={t.submittedMessage} fallback={"✅ Thanks — your application has been submitted for review!"} color="#4C8DFF" tokens={APP_TOKENS} tokenValues={{ "{type}": t.name || "Staff" }}>
+                  <textarea className="mb-1 w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" rows={2} value={t.submittedMessage ?? ""} onChange={(e) => patch({ submittedMessage: e.target.value })} placeholder="✅ Thanks — your application has been submitted for review!" />
+                </ReplyMessage>
+                <div className="mb-4" />
+                <ReplyMessage replyKey="acceptMessage" title="When accepted (DM)" text={t.acceptMessage} fallback={"🎉 Your application for {type} was accepted!"} color="#22C55E" tokens={APP_TOKENS} tokenValues={{ "{type}": t.name || "Staff" }}>
+                  <textarea className="w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" rows={2} value={t.acceptMessage ?? ""} onChange={(e) => patch({ acceptMessage: e.target.value })} />
+                </ReplyMessage>
+                <div className="mb-4" />
+                <ReplyMessage replyKey="denyMessage" title="When denied (DM)" text={t.denyMessage} fallback={"Your application for {type} was not accepted this time."} color="#EF4444" tokens={APP_TOKENS} tokenValues={{ "{type}": t.name || "Staff" }}>
+                  <textarea className="w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" rows={2} value={t.denyMessage ?? ""} onChange={(e) => patch({ denyMessage: e.target.value })} />
+                </ReplyMessage>
+                <p className="mt-1 text-xs text-slate-600">Use {"{type}"} for the application&apos;s name.</p>
+              </ReplyEmbedsProvider>
+            </div>
+          )}
+
+          {key === "look" && (
+            <NeonCard>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">Colour</label>
+              <ColorRow value={flow.questionColor} onChange={(questionColor) => setFlow({ questionColor })} />
+              <SwitchRow label="Show “Question 2 of 5”" hint="Small line at the top of each question" enabled={flow.showNumber} onChange={(showNumber) => setFlow({ showNumber })} />
+              <SwitchRow label="Show progress bar" hint="▰▰▱▱▱ at the bottom of each question" enabled={flow.showBar} onChange={(showBar) => setFlow({ showBar })} />
+              <SwitchRow label="Cancel button" hint="Lets them stop the application any time" enabled={flow.cancelButton} onChange={(cancelButton) => setFlow({ cancelButton })} />
+            </NeonCard>
+          )}
+
+          {key === "finish" && (
+            <div className="space-y-4">
+              <NeonCard>
+                {(
+                  [
+                    ["Name", t.name ? `${t.emoji ? `${t.emoji} ` : ""}${t.name}` : null, "name"],
+                    ["Questions", qs.length ? `${qs.length} question${qs.length === 1 ? "" : "s"}${qs.some((q) => q.minWords) ? ` · ${qs.filter((q) => q.minWords).length} with a word minimum` : ""}` : null, "questions"],
+                    ["Goes to", channelName(channels, t.reviewChannelId) ?? (hasDefaultChannel ? "Default log channel" : null), "review"],
+                    ["Pings", roleNames(roles, t.staffRoleIds).join(", ") || "Nobody (optional)", "review"],
+                    ["If accepted", (t.acceptRoleIds ?? []).length ? `Gives ${roleNames(roles, t.acceptRoleIds).join(", ")}` : "No role (optional)", "accept"],
+                    ["Messages", [t.introMessage, t.submittedMessage, t.acceptMessage, t.denyMessage].filter(Boolean).length ? "Your own wording" : "Default wording", "messages"],
+                    ["Look", `${flow.showBar ? "Progress bar" : "No bar"} · ${flow.cancelButton ? "Cancel button" : "No Cancel button"}`, "look"],
+                  ] as Array<[string, string | null, string]>
+                ).map(([l, v, k]) => (
+                  <div key={l} className="grid grid-cols-[24px_110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/5 py-2 text-sm last:border-0">
+                    <span className={v ? "text-emerald-400" : "text-amber-300"}>{v ? "✓" : "⚠️"}</span>
+                    <span className="text-slate-500">{l}</span>
+                    <span className={`truncate ${v ? "" : "text-amber-300"}`}>{v ?? "Not set yet"}</span>
+                    <button type="button" onClick={() => go(steps.findIndex((s) => s.key === k))} className="text-xs text-slate-400 hover:text-neon-blue">
+                      Change
+                    </button>
+                  </div>
+                ))}
+              </NeonCard>
+              <NeonCard>
+                <p className="mb-1 font-medium">Turn it on</p>
+                <SwitchRow label="Taking applications" hint="Off shows it as a grey Closed button" enabled={t.enabled !== false} onChange={(enabled) => patch({ enabled })} />
+                <SwitchRow label="Shows in /apply" hint="Members can start it by typing /apply" enabled={!!t.slashCommand} onChange={(slashCommand) => patch({ slashCommand })} />
+                <p className="mb-1 mt-4 text-xs uppercase tracking-wide text-slate-500">Put a button for it on a panel</p>
+                {panels.length === 0 ? (
+                  <p className="text-sm text-slate-400">You don&apos;t have a panel yet. After saving, you can make one in the Panels tab.</p>
+                ) : (
+                  panels.map((p) => (
+                    <SwitchRow
+                      key={p.id}
+                      label={`📌 ${p.name}`}
+                      hint={`${channelName(channels, p.channelId) ?? ""} · ${p.typeIds.filter((id) => id !== t.id).length} other application(s)`}
+                      enabled={panelIds.includes(p.id)}
+                      onChange={(on) => setPanelIds((ids) => (on ? [...ids, p.id] : ids.filter((id) => id !== p.id)))}
+                    />
+                  ))
+                )}
+              </NeonCard>
+            </div>
+          )}
+          <FormError message={error} />
+        </div>
+
+        <aside className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:self-start">
+          <div>
+            <p className="mb-2 flex justify-between text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              <span>Your card on the dashboard</span>
+              <span className="text-emerald-400">● Live</span>
+            </p>
+            <TypeCard
+              t={t}
+              roles={roles}
+              channels={channels}
+              panelNames={panelNames}
+              live
+              onToggleEnabled={(enabled) => patch({ enabled })}
+              onToggleSlash={(slashCommand) => patch({ slashCommand })}
+            />
+          </div>
+          <TypeDiscordPreview t={t} stepKey={key} openQ={openQ} roles={roles} panels={panels} types={types} panelIds={panelIds} />
+        </aside>
+      </div>
+
+      <WizardNav
+        index={step}
+        total={steps.length}
+        nextLabel={steps[step + 1]?.label}
+        blocker={blocker}
+        busy={busy}
+        finishLabel={isNew ? "✓ Create application" : "✓ Save changes"}
+        status={!isNew ? <span>Step {step + 1} of {steps.length} · <span className="text-amber-300">changes aren&apos;t saved until you save</span></span> : undefined}
+        onBack={() => setStep((s) => Math.max(0, s - 1))}
+        onNext={() => go(step + 1)}
+        onFinish={save}
+        onSaveNow={!isNew ? save : undefined}
+      />
+    </div>
+  );
+}
+
+function TypesTab({ guildId, onGoToPanels }: { guildId: string; onGoToPanels: () => void }) {
   const confirm = useConfirm();
   const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
   const [panels, setPanels] = useState<ApplicationPanelRow[]>([]);
-  const [editing, setEditing] = useState<Partial<ApplicationTypeRow> | null>(null);
-  const [progressBump, setProgressBump] = useState(0);
-  const [responseLabelDraft, setResponseLabelDraft] = useState("");
-  const [responseMessageDraft, setResponseMessageDraft] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [roles, setRoles] = useState<DiscordRoleOption[]>([]);
+  const [channels, setChannels] = useState<DiscordChannelOption[]>([]);
+  const [hasDefaultChannel, setHasDefaultChannel] = useState(false);
+  const [wizard, setWizard] = useState<{ initial: Partial<ApplicationTypeRow> | null; n: number } | null>(null);
+  const [share, setShare] = useState(false);
 
   function refresh() {
     api.getApplicationTypes(guildId).then(setTypes);
     api.getApplicationPanels(guildId).then(setPanels);
   }
-  useEffect(refresh, [guildId]);
+  useEffect(() => {
+    refresh();
+    api.getDiscordRoles(guildId).then(setRoles).catch(() => null);
+    api.getDiscordChannels(guildId).then((r) => setChannels([...r.textChannels, ...r.voiceChannels])).catch(() => null);
+    api.getApplicationSettings(guildId).then((s) => setHasDefaultChannel(!!s.logChannelId)).catch(() => null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guildId]);
 
-  const inUse = new Set(panels.flatMap((p) => p.typeIds));
+  const panelsFor = (id: string) => panels.filter((p) => p.typeIds.includes(id)).map((p) => p.name);
 
-  const flow: AppFlow = cleanAppFlow(editing?.flow);
-  function setFlow(change: Partial<AppFlow>) {
-    if (!editing) return;
-    setEditing({ ...editing, flow: { ...flow, ...change } });
+  async function setField(t: ApplicationTypeRow, change: Partial<ApplicationTypeRow>) {
+    setTypes((rows) => rows.map((r) => (r.id === t.id ? { ...r, ...change } : r)));
+    await api.updateApplicationType(guildId, t.id, change).catch(() => null);
+    refresh();
   }
 
-  function addCustomResponse() {
-    if (!editing || !responseLabelDraft.trim() || !responseMessageDraft.trim()) return;
-    if ((editing.customResponses ?? []).length >= 3) return;
-    setEditing({
-      ...editing,
-      customResponses: [...(editing.customResponses ?? []), { label: responseLabelDraft.trim(), message: responseMessageDraft.trim() }],
-    });
-    setResponseLabelDraft("");
-    setResponseMessageDraft("");
-  }
-
-  function removeCustomResponse(index: number) {
-    if (!editing) return;
-    setEditing({ ...editing, customResponses: (editing.customResponses ?? []).filter((_, i) => i !== index) });
-  }
-
-  async function save() {
-    if (!editing?.name || (editing.questions?.length ?? 0) === 0) {
-      setError("Enter a name and add at least one question before saving.");
-      return;
-    }
-    const bad = (editing.questions ?? []).findIndex((q) => questionProblem(q));
-    if (bad >= 0) {
-      setError(`Question ${bad + 1}: ${questionProblem(editing.questions![bad])}`);
-      return;
-    }
-    setError(null);
-    if (editing.id) await api.updateApplicationType(guildId, editing.id, editing);
-    else await api.addApplicationType(guildId, editing);
-    setEditing(null);
+  async function copy(t: ApplicationTypeRow) {
+    const { id: _id, ...rest } = editableType(t);
+    void _id;
+    await api.addApplicationType(guildId, { ...rest, name: `${t.name} (copy)`.slice(0, 80), enabled: false, slashCommand: false });
     refresh();
   }
 
   async function remove(t: ApplicationTypeRow) {
-    if (!(await confirm(`Delete the "${t.name}" application type? Any panel offering it will drop it as an option.`))) return;
+    if (!(await confirm(`Delete the "${t.name}" application? Any panel offering it will drop it.`))) return;
     await api.deleteApplicationType(guildId, t.id);
     refresh();
   }
 
-  async function toggleSlash(t: ApplicationTypeRow) {
-    await api.updateApplicationType(guildId, t.id, { slashCommand: !t.slashCommand });
-    refresh();
-  }
-
-  async function toggleEnabled(t: ApplicationTypeRow) {
-    await api.updateApplicationType(guildId, t.id, { enabled: !t.enabled });
-    refresh();
+  if (wizard) {
+    return (
+      <TypeWizard
+        key={wizard.n}
+        guildId={guildId}
+        initial={wizard.initial}
+        panels={panels}
+        types={types}
+        roles={roles}
+        channels={channels}
+        hasDefaultChannel={hasDefaultChannel}
+        onClose={() => setWizard(null)}
+        onSaved={refresh}
+        onGoToPanels={onGoToPanels}
+      />
+    );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <p className="text-sm text-slate-400 max-w-2xl">
-          Application types define the questions asked, who reviews it, and the accept/deny messages sent back to the applicant.
-        </p>
-        <button onClick={() => { setError(null); setEditing({ ...EMPTY_TYPE, flow: { ...APP_FLOW_DEFAULTS } }); }} className="neon-button-sm shrink-0">
-          + New type
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-2xl text-sm text-slate-400">Each application is its own set of questions, review channel and roles. Members apply from a panel or /apply and answer in their DMs.</p>
+        <button onClick={() => setWizard({ initial: null, n: Date.now() })} className="neon-button-sm shrink-0">
+          + New application
         </button>
       </div>
 
-      <ClanStarter
-        guildId={guildId}
-        onReady={(type) => {
-          setError(null);
-          setEditing(type);
-          // The filled-in application opens further down; take them to it.
-          setTimeout(() => document.getElementById("type-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-        }}
-      />
-
-      <SendToDms guildId={guildId} types={types} onSent={() => setProgressBump((n) => n + 1)} />
-      <JoinLinks guildId={guildId} types={types} />
-      <InProgress guildId={guildId} bump={progressBump} />
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard label="Types" value={types.length} />
-        <StatCard label="Enabled" value={types.filter((t) => t.enabled).length} />
-        <StatCard label="Disabled" value={types.filter((t) => !t.enabled).length} />
-        <StatCard label="In use on panels" value={types.filter((t) => inUse.has(t.id)).length} />
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))]">
+        {types.map((t) => (
+          <TypeCard
+            key={t.id}
+            t={t}
+            roles={roles}
+            channels={channels}
+            panelNames={panelsFor(t.id)}
+            onToggleEnabled={(enabled) => setField(t, { enabled })}
+            onToggleSlash={(slashCommand) => setField(t, { slashCommand })}
+            onEdit={() => setWizard({ initial: editableType(t), n: Date.now() })}
+            onCopy={() => copy(t)}
+            onDelete={() => remove(t)}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => setWizard({ initial: null, n: Date.now() })}
+          className="flex min-h-[220px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-white/15 p-4 text-center hover:border-neon-blue/60"
+        >
+          <span className="text-4xl leading-none text-neon-blue">+</span>
+          <span className="font-semibold">New application</span>
+          <span className="text-xs text-slate-500">Step by step, about 8 short steps</span>
+        </button>
       </div>
 
-      {editing && (
-        <div id="type-editor" className="scroll-mt-20">
-        <NeonCard>
-          <p className="font-medium mb-3">{editing.id ? "Edit Type" : "New Type"}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 mb-4">
-            <div>
-              <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
-                Name
+      <NeonCard>
+        <button type="button" onClick={() => setShare(!share)} aria-expanded={share} className="flex w-full items-center justify-between gap-3 text-left">
+          <span>
+            <span className="block font-semibold">📤 Share an application</span>
+            <span className="block text-xs text-slate-500">Send one straight to someone&apos;s DMs, or make a join link for it.</span>
+          </span>
+          <span className="text-slate-500">{share ? "▾" : "▸"}</span>
+        </button>
+      </NeonCard>
+      {share && (
+        <>
+          <SendToDms guildId={guildId} types={types} />
+          <JoinLinks guildId={guildId} types={types} />
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Panels
+// ---------------------------------------------------------------------------
+
+const PANEL_STEPS: WizardStep[] = [
+  { key: "name", label: "Name & channel", title: "Name your panel and pick a channel", intro: "A panel is the post members tap to apply. The name is only for you.", tip: "Use a channel everyone can see, like #applications, where only the bot can post." },
+  { key: "apps", label: "Applications", title: "Pick which applications it offers", intro: "Add each application you want a button for. Use ↑ ↓ to change the order.", tip: "One panel can offer several, like Moderator and Content Creator together." },
+  { key: "layout", label: "Buttons or menu", title: "How members pick", intro: "Choose a button for each application, or one drop-down menu.", tip: "Buttons are best for up to 5. A drop-down keeps the post small when there are more." },
+  { key: "post", label: "The post", title: "Design the post", intro: "The message above the buttons: title, text, colour and picture. The buttons are added under it for you.", tip: "Say who should apply and how long replies take." },
+];
+
+// The buttons (or drop-down) exactly as members see them on the post.
+function PanelButtonsPreview({ panel, types }: { panel: Pick<ApplicationPanelRow, "layout" | "typeIds" | "paused" | "closedTypeIds">; types: ApplicationTypeRow[] }) {
+  const offered = panel.typeIds.map((id) => types.find((t) => t.id === id)).filter((t): t is ApplicationTypeRow => !!t);
+  const isOpen = (t: ApplicationTypeRow) => !panel.paused && t.enabled && !(panel.closedTypeIds ?? []).includes(t.id);
+  if (!offered.length) return <p className="text-sm text-[#949ba4]">No applications on it yet.</p>;
+  if (panel.layout === "DROPDOWN") {
+    const open = offered.filter(isOpen);
+    return (
+      <DiscordSelect
+        placeholder={open.length ? "Select an application type…" : "Applications are closed right now"}
+        options={(open.length ? open : offered).map((t) => ({ label: t.name, emoji: t.emoji, description: t.description }))}
+      />
+    );
+  }
+  return (
+    <DiscordButtonRow>
+      {offered.map((t) => {
+        const open = isOpen(t);
+        return <DiscordButton key={t.id} label={open ? t.name : `${t.name} · Closed`} emoji={t.emoji} style={open ? "primary" : "secondary"} disabled={!open} />;
+      })}
+    </DiscordButtonRow>
+  );
+}
+
+function PanelCard({
+  p,
+  types,
+  channels,
+  live,
+  note,
+  posting,
+  onTogglePause,
+  onToggleType,
+  onRepost,
+  onEdit,
+  onDelete,
+}: {
+  p: Pick<ApplicationPanelRow, "name" | "channelId" | "layout" | "typeIds" | "paused" | "closedTypeIds" | "messageId">;
+  types: ApplicationTypeRow[];
+  channels: DiscordChannelOption[];
+  live?: boolean;
+  note?: { ok: boolean; text: string };
+  posting?: boolean;
+  onTogglePause: () => void;
+  onToggleType: (typeId: string) => void;
+  onRepost?: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  const closed = p.closedTypeIds ?? [];
+  return (
+    <div className={`flex flex-col gap-3 rounded-xl border bg-base-900/60 p-4 ${live ? "border-neon-blue/50 shadow-[0_0_0_3px_rgba(76,141,255,0.10)]" : "border-white/10"}`}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{p.name || <span className="text-slate-500">Your panel</span>}</p>
+          <p className="text-xs text-slate-500">
+            {channelName(channels, p.channelId) ?? "No channel yet"} · {p.layout === "DROPDOWN" ? "Drop-down" : "Buttons"} ·{" "}
+            {p.messageId ? <span className="text-emerald-400">Posted ✓</span> : <span className="text-amber-300">Not posted yet</span>}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${p.paused ? "bg-white/5 text-slate-500" : "bg-emerald-400/15 text-emerald-400"}`}>{p.paused ? "All closed" : "Taking applications"}</span>
+      </div>
+      <div className="rounded-lg bg-[#313338] p-3">
+        <p className="mb-2 text-[11px] text-[#949ba4]">The buttons on your post</p>
+        <PanelButtonsPreview panel={p} types={types} />
+      </div>
+      {note && <p className={`text-xs ${note.ok ? "text-emerald-400" : "text-rose-400"}`}>{note.text}</p>}
+      <div className="divide-y divide-white/5 rounded-lg border border-white/5 bg-base-950 px-3">
+        <label className="flex items-center justify-between gap-3 py-2 text-sm cursor-pointer">
+          <span>
+            <span className="block">Taking applications</span>
+            <span className="block text-xs text-slate-500">Off closes everything on this panel</span>
+          </span>
+          <ToggleSwitch enabled={!p.paused} onChange={onTogglePause} label={`Taking applications on ${p.name || "this panel"}`} />
+        </label>
+        {p.typeIds.map((id) => {
+          const t = types.find((x) => x.id === id);
+          if (!t) return null;
+          const open = !closed.includes(id);
+          return (
+            <label key={id} className={`flex items-center justify-between gap-3 py-2 pl-3 text-sm cursor-pointer ${p.paused ? "opacity-50" : ""}`}>
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {t.emoji ? `${t.emoji} ` : ""}
+                  {t.name}
+                </span>
+                <span className="block text-xs text-slate-500">{!t.enabled ? "Turned off in Applications" : open ? "Open" : "Closed: shows as a grey button"}</span>
+              </span>
+              <ToggleSwitch enabled={open && t.enabled} disabled={p.paused || !t.enabled} onChange={() => onToggleType(id)} label={`${t.name} open`} />
+            </label>
+          );
+        })}
+      </div>
+      {!live && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+          <button type="button" onClick={onEdit} className="neon-button-sm">
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onRepost}
+            disabled={posting || p.paused}
+            title={p.paused ? 'Turn on "Taking applications" first' : undefined}
+            className="px-3 py-1.5 text-xs rounded-lg border border-white/10 text-slate-300 hover:text-white disabled:opacity-50"
+          >
+            {posting ? "Posting…" : p.messageId ? "🔁 Repost" : "📌 Post now"}
+          </button>
+          <button type="button" onClick={onDelete} className="ml-auto px-3 py-1.5 text-xs rounded-lg text-slate-500 hover:text-rose-400">
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PanelDraft {
+  id?: string;
+  name: string;
+  channelId: string;
+  description: string;
+  layout: ApplicationPanelLayout;
+  typeIds: string[];
+  savedEmbedId: string | null;
+  paused: boolean;
+  closedTypeIds: string[];
+  messageId: string | null;
+}
+
+function PanelWizard({
+  guildId,
+  initial,
+  types,
+  channels,
+  onClose,
+  onSaved,
+}: {
+  guildId: string;
+  initial: ApplicationPanelRow | null;
+  types: ApplicationTypeRow[];
+  channels: DiscordChannelOption[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const isNew = !initial;
+  const [p, setP] = useState<PanelDraft>(() =>
+    initial
+      ? { ...initial, description: initial.description ?? "", closedTypeIds: initial.closedTypeIds ?? [] }
+      : { name: "", channelId: "", description: "", layout: "BUTTONS", typeIds: types.length === 1 ? [types[0].id] : [], savedEmbedId: null, paused: false, closedTypeIds: [], messageId: null }
+  );
+  const [formKey] = useState(() => initial?.id ?? `new-${Date.now().toString(36)}`);
+  const [step, setStep] = useState(0);
+  const [done, setDone] = useState<Set<number>>(() => new Set(isNew ? [] : PANEL_STEPS.map((_, i) => i)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const patch = (c: Partial<PanelDraft>) => setP((x) => ({ ...x, ...c }));
+  const key = PANEL_STEPS[step].key;
+
+  function blockerFor(k: string): string | null {
+    if (k === "name") return !p.name.trim() ? "Give it a name to go on." : !p.channelId ? "Pick a channel to go on." : null;
+    if (k === "apps") return p.typeIds.length ? null : "Add at least one application to go on.";
+    return null;
+  }
+  const blocker = blockerFor(key);
+  const saveBlocker = blockerFor("name") ?? blockerFor("apps");
+
+  function go(i: number) {
+    setDone((d) => new Set(d).add(step));
+    setStep(i);
+    document.getElementById("panel-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function move(i: number, d: number) {
+    const next = [...p.typeIds];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    patch({ typeIds: next });
+  }
+
+  // Saves, then posts it now (a fresh message at the bottom of the channel).
+  async function finish() {
+    if (saveBlocker) {
+      setError(saveBlocker);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const body = { name: p.name.trim(), channelId: p.channelId, description: p.description, layout: p.layout, typeIds: p.typeIds, savedEmbedId: p.savedEmbedId };
+    try {
+      const row = p.id
+        ? await api.updateApplicationPanel(guildId, p.id, { ...body, paused: p.paused, closedTypeIds: p.closedTypeIds })
+        : await api.addApplicationPanel(guildId, body);
+      if (row.paused) {
+        setResult({ ok: true, text: "Saved. It isn't taking applications, so it wasn't posted. Turn it on from its card to post it." });
+      } else {
+        const r = await api.repostApplicationPanel(guildId, row.id).catch((e: Error) => ({ posted: false, message: e.message, failed: true }));
+        setResult("failed" in r ? { ok: false, text: `Saved, but couldn't post it: ${r.message}` } : { ok: true, text: r.message === "Posted." || r.message === "Reposted." ? `${r.message} Members can tap it in ${channelName(channels, row.channelId)} now.` : r.message });
+      }
+      setP((x) => ({ ...x, id: row.id }));
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (result) {
+    return (
+      <NeonCard>
+        <div className="py-6 text-center">
+          <div className="text-5xl">{result.ok ? "📌" : "⚠️"}</div>
+          <h3 className="mt-2 text-2xl font-bold">{isNew ? `${p.name} is made` : `${p.name} is saved`}</h3>
+          <p className={`mt-1 text-sm ${result.ok ? "text-slate-400" : "text-rose-400"}`}>{result.text}</p>
+          <div className="mx-auto mt-5 max-w-md text-left">
+            <PanelCard p={{ ...p, messageId: result.ok ? "posted" : null }} types={types} channels={channels} live onTogglePause={() => null} onToggleType={() => null} />
+          </div>
+          <button type="button" onClick={onClose} className="neon-button mt-5">
+            Back to all panels
+          </button>
+        </div>
+      </NeonCard>
+    );
+  }
+
+  return (
+    <div id="panel-wizard" className="scroll-mt-20">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-400">
+          {isNew ? "Making" : "Editing"}: <b className="text-slate-100">{p.name || "New panel"}</b>
+          {!isNew && <span className="ml-2 text-xs text-slate-500">Tap any step to jump to it.</span>}
+        </p>
+        <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm rounded-lg border border-white/10 text-slate-400 hover:text-white">
+          ✕ {isNew ? "Cancel" : "Close"}
+        </button>
+      </div>
+      <Stepper steps={PANEL_STEPS} current={step} done={done} free={!isNew} onGo={go} />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0">
+          <StepIntro steps={PANEL_STEPS} current={step} />
+
+          {key === "name" && (
+            <NeonCard>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500" htmlFor="panel-name">
+                Panel name
                 <Required />
               </label>
-              <input
-                className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
-                value={editing.name ?? ""}
-                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Emoji</label>
-              <div className="w-44">
-                <EmojiPicker guildId={guildId} popover value={editing.emoji ?? ""} onChange={(emoji) => setEditing({ ...editing, emoji })} placeholder="📝" />
-              </div>
-            </div>
-          </div>
+              <input id="panel-name" autoFocus maxLength={80} placeholder="Example: Staff & creators" className="mb-4 w-full rounded-lg border border-white/10 bg-base-950 p-2.5 text-sm" value={p.name} onChange={(e) => patch({ name: e.target.value })} />
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-500">
+                Post it in
+                <Required />
+              </label>
+              <ChannelSelect guildId={guildId} value={p.channelId || null} onChange={(channelId) => patch({ channelId })} />
+              {!isNew && <p className="-mt-2 text-xs text-slate-500">Pick another channel to move it: the old message is deleted and it&apos;s posted there.</p>}
+            </NeonCard>
+          )}
 
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Description</label>
-          <input
-            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
-            value={editing.description ?? ""}
-            onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-          />
+          {key === "apps" && (
+            <NeonCard>
+              {types.length === 0 ? (
+                <p className="text-sm text-slate-400">You don&apos;t have any applications yet. Make one in the Applications tab first.</p>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    {p.typeIds.map((id, i) => {
+                      const t = types.find((x) => x.id === id);
+                      if (!t) return null;
+                      return (
+                        <div key={id} className="flex items-center gap-3 rounded-lg border border-white/10 bg-base-950 px-3 py-2">
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded bg-base-800 text-xs font-bold text-slate-400">{i + 1}</span>
+                          <span className="min-w-0 flex-1 truncate text-sm">
+                            {t.emoji ? `${t.emoji} ` : ""}
+                            {t.name}
+                            {!t.enabled && <span className="text-xs text-slate-500"> · turned off</span>}
+                          </span>
+                          <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="h-8 w-8 rounded-md border border-white/10 text-slate-500 hover:text-slate-200 disabled:opacity-30">
+                            ↑
+                          </button>
+                          <button type="button" aria-label="Move down" disabled={i === p.typeIds.length - 1} onClick={() => move(i, 1)} className="h-8 w-8 rounded-md border border-white/10 text-slate-500 hover:text-slate-200 disabled:opacity-30">
+                            ↓
+                          </button>
+                          <button type="button" onClick={() => patch({ typeIds: p.typeIds.filter((x) => x !== id) })} className="px-2 text-xs text-slate-500 hover:text-rose-400">
+                            Remove
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {p.typeIds.length === 0 && <p className="text-sm text-slate-500">Nothing on it yet. Add one below.</p>}
+                  </div>
+                  {types.some((t) => !p.typeIds.includes(t.id)) && (
+                    <div className="mt-4">
+                      <p className="mb-2 text-xs text-slate-500">+ Add</p>
+                      <div className="flex flex-wrap gap-2">
+                        {types
+                          .filter((t) => !p.typeIds.includes(t.id))
+                          .map((t) => (
+                            <button key={t.id} type="button" onClick={() => patch({ typeIds: [...p.typeIds, t.id] })} className="rounded-lg border border-dashed border-white/15 px-3 py-2 text-sm hover:border-neon-blue/50">
+                              {t.emoji ? `${t.emoji} ` : ""}
+                              {t.name}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </NeonCard>
+          )}
 
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Review Channel</label>
-          <ChannelSelect guildId={guildId} value={editing.reviewChannelId ?? null} onChange={(id) => setEditing({ ...editing, reviewChannelId: id })} />
-
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Staff Roles Pinged</label>
-          <RoleChipPicker guildId={guildId} value={editing.staffRoleIds ?? []} onChange={(ids) => setEditing({ ...editing, staffRoleIds: ids })} />
-
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">
-            Questions (unlimited)
-            <Required />
-          </label>
-          <p className="text-xs text-slate-600 mb-2">
-            Each question is DM&apos;d as its own embed, one at a time. Tap a question to change how it&apos;s answered: typed, buttons or a drop-down menu.
-          </p>
-          <QuestionsEditor questions={editing.questions ?? []} onChange={(questions) => setEditing({ ...editing, questions })} />
-
-          <div className="border border-white/10 rounded-lg p-4 mb-4">
-            <p className="font-medium text-sm mb-1">Question look</p>
-            <p className="text-xs text-slate-500 mb-3">How every question embed looks in their DMs.</p>
-            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Color</label>
-            <ColorRow value={flow.questionColor} onChange={(questionColor) => setFlow({ questionColor })} />
-            <SwitchRow label="Show “Question 2 of 5”" hint="Small line at the top of each question" enabled={flow.showNumber} onChange={(showNumber) => setFlow({ showNumber })} />
-            <SwitchRow label="Show progress bar" hint="▰▰▱▱▱ at the bottom of each question" enabled={flow.showBar} onChange={(showBar) => setFlow({ showBar })} />
-            <SwitchRow label="Cancel button" hint="Lets them stop the application any time" enabled={flow.cancelButton} onChange={(cancelButton) => setFlow({ cancelButton })} />
-          </div>
-
-          <div className="border border-white/10 rounded-lg p-4 mb-4">
-            <p className="font-medium text-sm mb-1">Opening message</p>
-            <p className="text-xs text-slate-500 mb-3">Sent on its own when they tap Apply. The first question is always its own message.</p>
-            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Then</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
-              <button type="button" aria-pressed={flow.introMode === "button"} onClick={() => setFlow({ introMode: "button" })} className={chipClass(flow.introMode === "button")}>
-                <span className="block font-medium">Wait for a Start button</span>
-                <span className="block text-xs text-slate-500">Questions begin when they tap it</span>
-              </button>
-              <button type="button" aria-pressed={flow.introMode === "auto"} onClick={() => setFlow({ introMode: "auto" })} className={chipClass(flow.introMode === "auto")}>
-                <span className="block font-medium">Send question 1 right after</span>
-                <span className="block text-xs text-slate-500">As its own separate message</span>
-              </button>
-            </div>
-            {flow.introMode === "button" && (
-              <>
-                <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Start button text</label>
-                <input
-                  className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
-                  maxLength={80}
-                  value={flow.startLabel}
-                  onChange={(e) => setFlow({ startLabel: e.target.value })}
-                />
-              </>
-            )}
-            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Title</label>
-            <input
-              className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-4"
-              maxLength={256}
-              value={flow.introTitle}
-              onChange={(e) => setFlow({ introTitle: e.target.value })}
-              placeholder="📋 {type}"
-            />
-            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Color</label>
-            <ColorRow value={flow.introColor} onChange={(introColor) => setFlow({ introColor })} />
-          </div>
-
-          <ReplyEmbedsProvider guildId={guildId} module="application" typeId={editing.id}>
-          <ReplyMessage replyKey="introMessage" title="Opening Message (DM)" text={editing.introMessage} fallback={appDefaultIntro(flow)} color={flow.introColor} tokens={INTRO_TOKENS} tokenValues={{ "{type}": editing.name || "Staff", "{count}": String(editing.questions?.length ?? 0), "{start}": flow.startLabel }}>
-          <textarea
-            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-1"
-            rows={4}
-            value={editing.introMessage ?? ""}
-            onChange={(e) => setEditing({ ...editing, introMessage: e.target.value })}
-            placeholder={appDefaultIntro(flow)}
-          />
-          <p className="text-xs text-slate-600 mb-1">
-            Shown inside the embed above with its title and color. Use {"{count}"} for how many questions and {"{start}"} for the button text. Leave blank to use the default wording.
-          </p>
-          </ReplyMessage>
-          <div className="mb-4" />
-
-          <ReplyMessage replyKey="submittedMessage" title="Submitted Confirmation (DM)" text={editing.submittedMessage} fallback={"✅ Thanks — your application has been submitted for review!"} color="#4C8DFF" tokens={APP_TOKENS} tokenValues={{ "{type}": editing.name || "Staff" }}>
-          <textarea
-            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm mb-1"
-            rows={2}
-            value={editing.submittedMessage ?? ""}
-            onChange={(e) => setEditing({ ...editing, submittedMessage: e.target.value })}
-            placeholder="✅ Thanks — your application has been submitted for review!"
-          />
-          <p className="text-xs text-slate-600 mb-1">Sent right after the last question is answered.</p>
-          </ReplyMessage>
-          <div className="mb-4" />
-
-          <div className="border border-white/10 rounded-lg p-4 mb-4">
-            <p className="font-medium text-sm mb-1">When accepted</p>
-            <p className="text-xs text-slate-500 mb-3">
-              Done the moment staff tap Accept. The bot&apos;s role must be above these roles in Server Settings › Roles.
-            </p>
-            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Give these roles</label>
-            <RoleChipPicker guildId={guildId} value={editing.acceptRoleIds ?? []} onChange={(ids) => setEditing({ ...editing, acceptRoleIds: ids })} />
-            <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Take away these roles</label>
-            <RoleChipPicker guildId={guildId} value={editing.removeRoleIds ?? []} onChange={(ids) => setEditing({ ...editing, removeRoleIds: ids })} />
-          </div>
-
-          <ReplyMessage replyKey="acceptMessage" title="Accept Message (DM)" text={editing.acceptMessage} fallback={"🎉 Your application for {type} was accepted!"} color="#22C55E" tokens={APP_TOKENS} tokenValues={{ "{type}": editing.name || "Staff" }}>
-          <textarea
-            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
-            rows={2}
-            value={editing.acceptMessage ?? ""}
-            onChange={(e) => setEditing({ ...editing, acceptMessage: e.target.value })}
-          />
-          </ReplyMessage>
-          <div className="mb-4" />
-
-          <ReplyMessage replyKey="denyMessage" title="Deny Message (DM)" text={editing.denyMessage} fallback={"Your application for {type} was not accepted this time."} color="#EF4444" tokens={APP_TOKENS} tokenValues={{ "{type}": editing.name || "Staff" }}>
-          <textarea
-            className="w-full bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
-            rows={2}
-            value={editing.denyMessage ?? ""}
-            onChange={(e) => setEditing({ ...editing, denyMessage: e.target.value })}
-          />
-          </ReplyMessage>
-          <p className="text-xs text-slate-600 mt-1 mb-4">Use {"{type}"} to reference the application type's name.</p>
-          </ReplyEmbedsProvider>
-
-          <label className="text-xs uppercase tracking-wide text-slate-500 block mb-2">Custom Response Buttons (up to 3)</label>
-          <p className="text-xs text-slate-600 mb-2">
-            Extra buttons on the review message next to Accept/Deny — clicking one DMs the applicant your message here without changing their status
-            (Accept/Deny still work afterward).
-          </p>
-          <div className="space-y-1.5 mb-2">
-            {(editing.customResponses ?? []).map((r, i) => (
-              <div key={i} className="flex items-center justify-between bg-base-950 border border-white/10 rounded-lg px-3 py-2 text-sm gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{r.label}</p>
-                  <p className="text-xs text-slate-500 truncate">{r.message}</p>
-                </div>
-                <button onClick={() => removeCustomResponse(i)} className="text-slate-500 hover:text-rose-400 shrink-0">
-                  ×
-                </button>
-              </div>
-            ))}
-            {(editing.customResponses ?? []).length === 0 && <span className="text-xs text-slate-500">No custom buttons added yet.</span>}
-          </div>
-          {(editing.customResponses ?? []).length < 3 && (
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_2fr_auto] gap-2 mb-4">
-              <input
-                className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
-                placeholder="Button label (e.g. Waitlisted)"
-                value={responseLabelDraft}
-                onChange={(e) => setResponseLabelDraft(e.target.value)}
-              />
-              <input
-                className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm"
-                placeholder="Message to DM the applicant"
-                value={responseMessageDraft}
-                onChange={(e) => setResponseMessageDraft(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addCustomResponse()}
-              />
-              <button
-                onClick={addCustomResponse}
-                disabled={!responseLabelDraft.trim() || !responseMessageDraft.trim()}
-                className="neon-button-sm disabled:opacity-50"
-              >
-                Add
-              </button>
+          {key === "layout" && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ChoiceCard on={p.layout === "BUTTONS"} icon="🔘" title="A button for each" desc="Best for up to 5 applications. Closed ones stay as grey buttons." onClick={() => patch({ layout: "BUTTONS" })} />
+              <ChoiceCard on={p.layout === "DROPDOWN"} icon="📋" title="One drop-down" desc="Keeps the post small when there are many." onClick={() => patch({ layout: "DROPDOWN" })} />
             </div>
           )}
 
-          <div className="flex gap-2">
-            <button onClick={save} disabled={!editing.name || (editing.questions?.length ?? 0) === 0} className="neon-button disabled:opacity-50">
-              Save Type
-            </button>
-            <button onClick={() => { setError(null); setEditing(null); }} className="px-4 py-2 text-sm text-slate-400 hover:text-slate-200">
-              Cancel
-            </button>
-          </div>
+          {key === "post" && (
+            <NeonCard>
+              <ModuleMessage
+                key={formKey}
+                guildId={guildId}
+                title="The post"
+                description="The embed on the panel. The apply buttons or drop-down are added under it."
+                ownerKey={`applicationPanel:${formKey}`}
+                savedEmbedId={p.savedEmbedId}
+                onSavedEmbedChange={(savedEmbedId) => patch({ savedEmbedId })}
+                seed={() => designFrom({ title: p.name || "Applications", description: p.description || "Tap below to apply.", color: "#4C8DFF" })}
+                moduleButtons={
+                  p.layout === "DROPDOWN"
+                    ? ["Select an application type… ▾"]
+                    : p.typeIds.map((id) => types.find((t) => t.id === id)).filter((t): t is ApplicationTypeRow => !!t).map((t) => `${t.emoji ? `${t.emoji} ` : ""}${t.name}`)
+                }
+                embedsOnly
+              />
+            </NeonCard>
+          )}
           <FormError message={error} />
-        </NeonCard>
         </div>
-      )}
 
-      <NeonCard>
-        {types.length === 0 ? (
-          <EmptyState
-            icon="📁"
-            title="No application types yet"
-            desc="Create a type for each kind of application (Staff, Partner, Builder, etc.). Each type becomes a selectable option on every panel that references it."
-            action={
-              <button onClick={() => { setError(null); setEditing({ ...EMPTY_TYPE, flow: { ...APP_FLOW_DEFAULTS } }); }} className="neon-button">
-                Create your first application type
-              </button>
-            }
+        <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start">
+          <p className="mb-2 flex justify-between text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            <span>Your card on the dashboard</span>
+            <span className="text-emerald-400">● Live</span>
+          </p>
+          <PanelCard
+            p={p}
+            types={types}
+            channels={channels}
+            live
+            onTogglePause={() => patch({ paused: !p.paused })}
+            onToggleType={(id) => patch({ closedTypeIds: p.closedTypeIds.includes(id) ? p.closedTypeIds.filter((x) => x !== id) : [...p.closedTypeIds, id] })}
           />
+        </aside>
+      </div>
+
+      <WizardNav
+        index={step}
+        total={PANEL_STEPS.length}
+        nextLabel={PANEL_STEPS[step + 1]?.label}
+        blocker={blocker}
+        busy={busy}
+        finishLabel={isNew ? "📌 Post panel" : "🔁 Save & repost"}
+        onBack={() => setStep((s) => Math.max(0, s - 1))}
+        onNext={() => go(step + 1)}
+        onFinish={finish}
+      />
+    </div>
+  );
+}
+
+function PanelsTab({ guildId, onGoToTypes }: { guildId: string; onGoToTypes: () => void }) {
+  const confirm = useConfirm();
+  const [panels, setPanels] = useState<ApplicationPanelRow[]>([]);
+  const [types, setTypes] = useState<ApplicationTypeRow[]>([]);
+  const [channels, setChannels] = useState<DiscordChannelOption[]>([]);
+  const [wizard, setWizard] = useState<{ initial: ApplicationPanelRow | null; n: number } | null>(null);
+  const [posting, setPosting] = useState<string | null>(null);
+  const [postNote, setPostNote] = useState<Record<string, { ok: boolean; text: string }>>({});
+
+  function refresh() {
+    api.getApplicationPanels(guildId).then(setPanels);
+    api.getApplicationTypes(guildId).then(setTypes);
+  }
+  useEffect(() => {
+    refresh();
+    api.getDiscordChannels(guildId).then((r) => setChannels([...r.textChannels, ...r.voiceChannels])).catch(() => null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guildId]);
+
+  // Both switches change the posted panel in place (no repost).
+  async function togglePause(panel: ApplicationPanelRow) {
+    setPanels((rows) => rows.map((r) => (r.id === panel.id ? { ...r, paused: !panel.paused } : r)));
+    await api.updateApplicationPanel(guildId, panel.id, { paused: !panel.paused });
+    refresh();
+  }
+  async function toggleType(panel: ApplicationPanelRow, typeId: string) {
+    const closed = panel.closedTypeIds ?? [];
+    const next = closed.includes(typeId) ? closed.filter((id) => id !== typeId) : [...closed, typeId];
+    setPanels((rows) => rows.map((r) => (r.id === panel.id ? { ...r, closedTypeIds: next } : r)));
+    await api.updateApplicationPanel(guildId, panel.id, { closedTypeIds: next });
+    refresh();
+  }
+  async function repost(panel: ApplicationPanelRow) {
+    if (panel.messageId && !(await confirm(`Repost "${panel.name}"? The old message in ${channelName(channels, panel.channelId) ?? "its channel"} is deleted and a fresh one is posted at the bottom of the channel.`))) return;
+    setPosting(panel.id);
+    try {
+      const r = await api.repostApplicationPanel(guildId, panel.id);
+      setPostNote((n) => ({ ...n, [panel.id]: { ok: true, text: r.message } }));
+    } catch (e) {
+      setPostNote((n) => ({ ...n, [panel.id]: { ok: false, text: e instanceof Error ? e.message : "Couldn't post it." } }));
+    } finally {
+      setPosting(null);
+      refresh();
+    }
+  }
+  async function remove(panel: ApplicationPanelRow) {
+    if (!(await confirm(`Delete the "${panel.name}" panel? Its posted message will stop working.`))) return;
+    await api.deleteApplicationPanel(guildId, panel.id);
+    refresh();
+  }
+
+  if (wizard) {
+    return <PanelWizard key={wizard.n} guildId={guildId} initial={wizard.initial} types={types} channels={channels} onClose={() => setWizard(null)} onSaved={refresh} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-2xl text-sm text-slate-400">A panel is the post members tap to apply. One panel can offer several applications.</p>
+        {types.length === 0 ? (
+          <button onClick={onGoToTypes} className="shrink-0 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-300">
+            ⚠ Make an application first
+          </button>
         ) : (
-          <div className="divide-y divide-white/5">
-            {types.map((t) => (
-              <div key={t.id} className="flex items-center justify-between py-3 text-sm">
-                <div>
-                  <p className="font-medium">
-                    {t.emoji ? `${t.emoji} ` : ""}
-                    {t.name}
-                    {inUse.has(t.id) && <span className="text-xs text-slate-500 ml-2">· in use</span>}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {t.questions.length} question(s) · {t.staffRoleIds.length} staff role(s)
-                    {t.slashCommand && <span className="text-neon-blue"> · in /apply</span>}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 flex-wrap justify-end">
-                  <span title="Shows up in the /apply command's list while typing" className="flex items-center gap-1.5 text-xs text-slate-400">
-                    /apply
-                    <ToggleSwitch enabled={!!t.slashCommand} onChange={() => toggleSlash(t)} label={`Show ${t.name} in /apply`} />
-                  </span>
-                  <ToggleSwitch enabled={t.enabled} onChange={() => toggleEnabled(t)} label="Enabled" />
-                  <button onClick={() => { setError(null); setEditing(editableType(t)); }} className="text-xs text-slate-500 hover:text-neon-blue">
-                    Edit
-                  </button>
-                  <button onClick={() => remove(t)} className="text-slate-500 hover:text-rose-400 text-xs">
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <button onClick={() => setWizard({ initial: null, n: Date.now() })} className="neon-button-sm shrink-0">
+            + New panel
+          </button>
         )}
-      </NeonCard>
+      </div>
+
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))]">
+        {panels.map((p) => (
+          <PanelCard
+            key={p.id}
+            p={p}
+            types={types}
+            channels={channels}
+            note={postNote[p.id]}
+            posting={posting === p.id}
+            onTogglePause={() => togglePause(p)}
+            onToggleType={(id) => toggleType(p, id)}
+            onRepost={() => repost(p)}
+            onEdit={() => setWizard({ initial: p, n: Date.now() })}
+            onDelete={() => remove(p)}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => (types.length ? setWizard({ initial: null, n: Date.now() }) : onGoToTypes())}
+          className="flex min-h-[220px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-white/15 p-4 text-center hover:border-neon-blue/60"
+        >
+          <span className="text-4xl leading-none text-neon-blue">+</span>
+          <span className="font-semibold">{types.length ? "New panel" : "Make an application first"}</span>
+          <span className="text-xs text-slate-500">{types.length ? "Step by step, 4 short steps" : "Panels offer the applications you make"}</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -1781,6 +2516,8 @@ function SubmissionsTab({ guildId }: { guildId: string }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-400">Browse submissions. Accept/Deny happens via the buttons on the review message posted in Discord.</p>
+
+      <InProgress guildId={guildId} bump={0} />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard label="Pending" value={counts?.pending ?? 0} />

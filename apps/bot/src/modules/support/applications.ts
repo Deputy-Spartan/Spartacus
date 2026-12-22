@@ -28,6 +28,7 @@ import {
   cleanIdList,
   cleanRoleIds,
   isChoiceKind,
+  appWordCount,
 } from "@spartacus/shared";
 import { prisma } from "../../lib/prisma";
 import { replyBody } from "../../lib/replyEmbed";
@@ -410,6 +411,18 @@ async function handleDm(message: Message) {
   if (current.required && !answer) {
     await message.reply("That question needs an answer — please reply with some text.").catch(() => null);
     return;
+  }
+
+  // Too short for this question's word minimum: ask again, don't move on.
+  const min = current.minWords ?? 0;
+  if (answer && min > 0) {
+    const n = appWordCount(answer);
+    if (n < min) {
+      await message
+        .reply(`✏️ That's **${n}** word${n === 1 ? "" : "s"}. This question needs at least **${min}**. Please write a bit more and send your whole answer again.`)
+        .catch(() => null);
+      return;
+    }
   }
 
   const answers = [...answersOf(draft), { label: current.label, answer: (answer || "(no answer)").slice(0, 1024) }];

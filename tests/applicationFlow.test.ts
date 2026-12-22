@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   APP_FLOW_DEFAULTS,
   appFillTokens,
+  appHowToAnswer,
+  appWordCount,
   appPanelComponents,
   appProgressBar,
   cleanAppFlow,
@@ -96,4 +98,26 @@ test("progress bar and tokens", () => {
   assert.equal(appProgressBar(4, 5), "▰▰▰▰▰");
   assert.equal(appProgressBar(0, 40).length, 20);
   assert.equal(appFillTokens("{type}: {count} · {start}", { type: "Clan", count: 3, start: "Go" }), "Clan: 3 · Go");
+});
+
+test("minimum words: kept on typed answers, dropped on choices, capped", () => {
+  const [long, short, buttons, off, big] = cleanAppQuestions([
+    { label: "Why?", kind: "long", minWords: 50 },
+    { label: "Name?", kind: "short", minWords: "3" },
+    { label: "Age?", kind: "buttons", options: ["A", "B"], minWords: 10 },
+    { label: "Hi?", kind: "long", minWords: 0 },
+    { label: "Essay?", kind: "long", minWords: 99999 },
+  ]);
+  assert.equal(long.minWords, 50);
+  assert.equal(short.minWords, 3);
+  assert.equal(buttons.minWords, undefined);
+  assert.equal(off.minWords, undefined);
+  assert.equal(big.minWords, 500);
+  assert.match(appHowToAnswer(long), /at least 50 words/);
+  assert.doesNotMatch(appHowToAnswer(off), /at least/);
+});
+
+test("word count ignores extra spaces and new lines", () => {
+  assert.equal(appWordCount(""), 0);
+  assert.equal(appWordCount("  one   two\nthree  "), 3);
 });

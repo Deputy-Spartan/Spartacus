@@ -13,6 +13,8 @@ export interface AppQuestion {
   options: string[];
   btnStyle: AppButtonStyle;
   multi: boolean;
+  // Typed answers only: fewer words than this are sent back. 0 = off.
+  minWords?: number;
   // Older saves only had this; kept so they still read the same.
   style?: "SHORT" | "PARAGRAPH";
 }
@@ -37,6 +39,11 @@ export const APP_BUTTON_LABEL_MAX = 80;
 export const APP_MENU_LABEL_MAX = 100;
 export const APP_LABEL_MAX = 256;
 export const APP_HINT_MAX = 200;
+export const APP_MIN_WORDS_MAX = 500;
+
+export function appWordCount(text: string): number {
+  return (text.trim().match(/\S+/g) ?? []).length;
+}
 
 export const APP_FLOW_DEFAULTS: AppFlow = {
   introTitle: "📋 {type}",
@@ -88,6 +95,7 @@ export function cleanAppQuestion(raw: unknown): AppQuestion | null {
       options = [];
     }
   }
+  const minWords = isChoiceKind(kind) ? 0 : Math.max(0, Math.min(APP_MIN_WORDS_MAX, Math.floor(Number(r.minWords) || 0)));
   return {
     label,
     kind,
@@ -96,6 +104,7 @@ export function cleanAppQuestion(raw: unknown): AppQuestion | null {
     options,
     btnStyle: APP_BUTTON_STYLES.includes(r.btnStyle as AppButtonStyle) ? (r.btnStyle as AppButtonStyle) : "primary",
     multi: kind === "menu" && r.multi === true,
+    ...(minWords ? { minWords } : {}),
     style: kind === "long" ? "PARAGRAPH" : "SHORT",
   };
 }
@@ -134,9 +143,11 @@ export function appProgressBar(index: number, total: number): string {
 export function appHowToAnswer(q: AppQuestion): string {
   switch (q.kind) {
     case "short":
-      return "Type your answer below.";
+      return q.minWords ? `Type your answer below (at least ${q.minWords} words).` : "Type your answer below.";
     case "long":
-      return "Type your answer below. It can be a few lines.";
+      return q.minWords
+        ? `Type your answer below (at least ${q.minWords} words). It can be a few lines.`
+        : "Type your answer below. It can be a few lines.";
     case "buttons":
       return "Tap a button below.";
     case "menu":

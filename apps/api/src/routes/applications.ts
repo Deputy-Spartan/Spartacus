@@ -226,6 +226,7 @@ router.post("/guilds/:guildId/application-types", requireAuth, requireGuildPermi
       acceptRoleIds: cleanRoleIds(req.body.acceptRoleIds),
       removeRoleIds: cleanRoleIds(req.body.removeRoleIds),
       slashCommand: req.body.slashCommand === true,
+      enabled: req.body.enabled !== false,
     },
   });
   res.status(201).json(row);

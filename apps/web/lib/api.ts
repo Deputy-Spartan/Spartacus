@@ -3108,6 +3108,7 @@ export const api = {
   setAiConfig: (guildId: string, config: Partial<AiConfigRow>) =>
     request<AiConfigRow>(`/guilds/${guildId}/ai-config`, { method: "PUT", body: JSON.stringify(config) }),
 
+  getServerSnapshot: (guildId: string) => request<{ text: string; name: string; takenAt: string }>(`/guilds/${guildId}/snapshot`),
   getServerBackups: (guildId: string) => request<ServerBackupRow[]>(`/guilds/${guildId}/backups`),
   createServerBackup: (guildId: string, name: string) =>
     request<ServerBackupRow>(`/guilds/${guildId}/backups`, { method: "POST", body: JSON.stringify({ name }) }),

@@ -261,6 +261,29 @@ model MessageActivity {
   @@index([guildId, day])
 }
 
+// A copy of each message in servers that log edits or deletes, so the
+// logs can show the old text even after Spartacus restarts (Discord only
+// sends the new text). Deleted after MESSAGE_COPY_DAYS.
+model SavedMessage {
+  id           String    @id // Discord message id
+  guildId      String
+  channelId    String
+  authorId     String
+  authorName   String
+  authorAvatar String?
+  authorBot    Boolean   @default(false)
+  content      String    @default("")
+  attachments  Json      @default("[]") // [{ id, name, url, size }]
+  embedCount   Int       @default(0)
+  embedTitle   String?
+  replyTo      String? // link to the message it replied to
+  sentAt       DateTime
+  editedAt     DateTime?
+  deletedAt    DateTime?
+
+  @@index([sentAt])
+}
+
 model DailyMessageCount {
   id      String   @id @default(cuid())
   guildId String
@@ -932,6 +955,11 @@ model TempChannelInstance {
   controlsThreadId String? // the private controls thread, when the lobby uses one
   ownerId          String
   createdAt        DateTime @default(now())
+  // Kept for the log, since the channel is gone once it's deleted.
+  name             String   @default("")
+  history          Json     @default("[]") // [{ at, by, what }]: renames, locks, limits, games picked
+  memberIds        String[] @default([]) // everyone who joined it
+  peakMembers      Int      @default(0)
 
   @@index([guildId])
 }

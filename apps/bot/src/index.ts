@@ -2,6 +2,8 @@ import * as path from "path";
 import * as dotenv from "dotenv";
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
+import { saveMessage } from "./modules/logging/messageStore";
+import { rememberAutoModHit } from "./modules/logging/automodHits";
 import { ActivityType, Client, Events, GatewayIntentBits, Options, Partials, type PresenceStatusData } from "discord.js";
 import { logError, notifyStoreJoin, prisma, setGuildOwnerLookup } from "@spartacus/db";
 import { commands } from "./commands";
@@ -287,6 +289,7 @@ export function startBot() {
       GatewayIntentBits.DirectMessages, // modmail DM bridge
       GatewayIntentBits.GuildInvites, // invite-use tracking
       GatewayIntentBits.GuildEmojisAndStickers, // audit log: emoji create/update/delete
+      GatewayIntentBits.AutoModerationExecution, // what AutoMod caught, for the AutoMod log
     ],
     partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.Channel],
     // Cap every default cache — without this, discord.js caches every
@@ -478,6 +481,8 @@ export function startBot() {
   client.on(Events.MessageDelete, (m) => void announceTools.onMessageAnnounceDelete(m).catch(() => null));
   client.on(Events.MessageBulkDelete, logger.onMessageBulkDelete);
   client.on(Events.MessageCreate, (m) => void logger.onMessageCreate(m).catch(() => null));
+  client.on(Events.MessageCreate, (m) => void saveMessage(m).catch(() => null));
+  client.on(Events.AutoModerationActionExecution, (e) => rememberAutoModHit(e));
   client.on(Events.MessageReactionRemove, (r, u) => void logger.onReactionRemove(r, u).catch(() => null));
   client.on(Events.MessageReactionRemoveAll, (m, r) => void logger.onReactionRemoveAll(m, r).catch(() => null));
   client.on(Events.MessageReactionRemoveEmoji, (r) => void logger.onReactionRemoveEmoji(r).catch(() => null));

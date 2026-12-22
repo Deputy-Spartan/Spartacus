@@ -222,6 +222,8 @@ function memberUpdate(entry: GuildAuditLogsEntry, changes: AuditChange[]): { tog
   return changes.length ? { toggle: "logNicknameChanged", title: "Member updated", color: BLUE } : null;
 }
 
+import { findAutoModHit, autoModHitLines } from "./automodHits";
+
 export async function execute(entry: GuildAuditLogsEntry, guild: Guild) {
   const changes = (entry.changes ?? []) as AuditChange[];
   let toggle = TOGGLES[entry.action];
@@ -268,6 +270,9 @@ export async function execute(entry: GuildAuditLogsEntry, guild: Guild) {
   } else if (entry.action >= A.AutoModerationBlockMessage && entry.action <= A.AutoModerationQuarantineUser) {
     if (extra?.channel?.id) lines.push(`**Channel:** <#${extra.channel.id}>`);
     if (extra?.autoModerationRuleName) lines.push(`**Rule:** ${extra.autoModerationRuleName}`);
+    const hit = entry.targetId ? await findAutoModHit(guild.id, entry.targetId, extra?.autoModerationRuleName, extra?.channel?.id) : null;
+    if (hit) lines.push(...autoModHitLines(hit));
+    else lines.push("**Word caught:** *(Discord didn't send it; Spartacus needs the Manage Server permission to see what AutoMod caught)*");
   } else if (entry.action === A.BotAdd) {
     lines.push("Check what it can do: bots added by someone you don't trust can wipe a server.");
   } else {

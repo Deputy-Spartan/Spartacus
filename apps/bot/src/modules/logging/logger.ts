@@ -25,6 +25,8 @@ import {
 } from "discord.js";
 import { postLog, wantsLog, loggingConfig, isIgnoredChannel } from "./logSink";
 import { rememberDeleted, repostRow } from "../tools/msgTools";
+import { noteTempRename } from "../community/tempChannelLog";
+import { getSaved, getSavedMany, markDeleted, updateSaved, MESSAGE_COPY_DAYS } from "./messageStore";
 
 // Logs for things Discord's audit log doesn't cover: messages, reactions,
 // polls, forum posts, joins and leaves, voice, profiles, commands and
@@ -92,29 +94,42 @@ function pollLines(message: Message | PartialMessage, withVotes: boolean) {
 
 export const name = Events.MessageDelete;
 
+const NOT_SAVED = `*(not saved: sent before Spartacus started keeping copies of messages, or more than ${MESSAGE_COPY_DAYS} days ago)*`;
+
 export async function onMessageDelete(message: Message | PartialMessage) {
   if (!message.guildId || !message.guild) return;
   if (!(await wantsLog(message.guildId, "logDeletes", message.channelId))) return;
   const config = await loggingConfig(message.guildId);
-  if (config?.ignoreBots && message.author?.bot) return;
+  // Spartacus forgets messages after a while and on every restart: the saved copy fills in.
+  const copy = message.partial || !message.author ? await getSaved(message.id) : null;
+  void markDeleted([message.id]);
+  const authorId = message.author?.id ?? copy?.authorId;
+  const authorBot = message.author?.bot ?? copy?.authorBot;
+  if (config?.ignoreBots && authorBot) return;
 
-  const attachments = [...(message.attachments?.values() ?? [])].map((a) => ({ name: a.name, url: a.url, size: a.size }));
+  const attachments = message.attachments?.size
+    ? [...message.attachments.values()].map((a) => ({ name: a.name, url: a.url, size: a.size }))
+    : (copy?.attachments ?? []);
   // Start downloading before the slower audit log lookup.
   const rescue = config?.saveDeletedFiles && attachments.length ? rescueFiles(attachments) : null;
-  const by = await deletedBy(message.guild, message.author?.id, message.channelId);
+  const by = await deletedBy(message.guild, authorId, message.channelId);
 
   const lines = [
     `🗑️ **Message deleted in** <#${message.channelId}>`,
-    `Sent by ${message.author ? `<@${message.author.id}>` : "someone (not saved)"} · deleted by ${by ? `<@${by}>` : message.author ? "the author" : "unknown"}`,
+    `Sent by ${authorId ? `<@${authorId}>${copy ? ` (${copy.authorName})` : ""}` : "someone (not saved)"} · deleted by ${by ? `<@${by}>` : authorId ? "the author" : "unknown"}`,
     "",
   ];
+  const text = message.content || copy?.content || "";
   if (message.poll) lines.push("**This was a poll.**", ...pollLines(message, true));
-  else lines.push(`**Message:** ${message.content ? message.content.slice(0, 1500) : message.partial ? "*(sent before Spartacus last restarted, so the text wasn't saved)*" : "*(no text)*"}`);
-  const files = attachmentLines(message);
+  else lines.push(`**Message:** ${text ? text.slice(0, 1500) : message.partial && !copy ? NOT_SAVED : "*(no text)*"}`);
+  const files = message.attachments?.size ? attachmentLines(message) : attachments.map((a) => `${a.name} (${sizeText(a.size)})`);
   if (files.length) lines.push(`**Attachments:** ${files.join(", ")}`);
   if (message.stickers?.size) lines.push(`**Sticker:** ${[...message.stickers.values()].map((s) => s.name).join(", ")}`);
-  if (message.embeds?.length) lines.push(`**Embeds:** ${message.embeds.length}${message.embeds[0]?.title ? ` (first: ${message.embeds[0].title})` : ""}`);
-  if (message.reference?.messageId) lines.push(`**Was a reply to:** https://discord.com/channels/${message.guildId}/${message.reference.channelId}/${message.reference.messageId}`);
+  const embedCount = message.embeds?.length || copy?.embedCount || 0;
+  const embedTitle = message.embeds?.[0]?.title ?? copy?.embedTitle;
+  if (embedCount) lines.push(`**Embeds:** ${embedCount}${embedTitle ? ` (first: ${embedTitle})` : ""}`);
+  const replyTo = message.reference?.messageId ? `https://discord.com/channels/${message.guildId}/${message.reference.channelId}/${message.reference.messageId}` : copy?.replyTo;
+  if (replyTo) lines.push(`**Was a reply to:** ${replyTo}`);
   if (message.createdTimestamp) lines.push(`**Sent:** ${ts(message.createdTimestamp, "f")}`);
 
   const saved = rescue ? await rescue : null;
@@ -122,8 +137,9 @@ export async function onMessageDelete(message: Message | PartialMessage) {
   if (saved?.missed.length) lines.push(`**Couldn't save:** ${saved.missed.join(", ")}`);
 
   const e = embed(RED).setDescription(lines.join("\n").slice(0, 4000));
-  if (!config?.hideThumbnails && message.author) e.setThumbnail(message.author.displayAvatarURL());
-  const canRepost = rememberDeleted(message);
+  const avatar = message.author?.displayAvatarURL() ?? copy?.authorAvatar;
+  if (!config?.hideThumbnails && avatar) e.setThumbnail(avatar);
+  const canRepost = rememberDeleted(message) || (!!copy && !copy.authorBot && !!copy.content);
   await postLog(message.client, message.guildId, "logDeletes", e, { files: saved?.files, components: canRepost ? repostRow(message.id) : undefined });
 }
 
@@ -137,17 +153,27 @@ export async function onMessageUpdate(oldMessage: Message | PartialMessage, newM
     return;
   }
 
+  // Spartacus forgets messages after a while and on every restart: the saved copy fills in.
+  const copy = oldMessage.partial ? await getSaved(newMessage.id) : null;
+  void updateSaved(newMessage);
+  const known = !oldMessage.partial || !!copy;
+  const before = oldMessage.partial ? (copy?.content ?? null) : oldMessage.content;
+  const after = newMessage.content;
+
   const newFiles = new Set(newMessage.attachments?.keys() ?? []);
-  const removedFiles = oldMessage.partial ? [] : [...(oldMessage.attachments?.values() ?? [])].filter((a) => !newFiles.has(a.id));
-  const textChanged = oldMessage.content !== newMessage.content && newMessage.content !== null;
+  const oldFiles = !oldMessage.partial ? [...(oldMessage.attachments?.values() ?? [])].map((a) => ({ id: a.id, name: a.name, url: a.url, size: a.size })) : (copy?.attachments ?? []);
+  const removedFiles = oldFiles.filter((a) => !newFiles.has(a.id));
+  // Nothing worth logging when the old text isn't known and there's no new text
+  // (e.g. a bot changing only its embed).
+  const textChanged = after !== null && (known ? (before ?? "") !== after : after !== "");
   if (!textChanged && !removedFiles.length) return;
   if (!(await wantsLog(newMessage.guildId, "logEdits", newMessage.channelId))) return;
   const config = await loggingConfig(newMessage.guildId);
 
-  const lines = [`✎ **Message edited in** <#${newMessage.channelId}> · [Jump to message](${newMessage.url})`, `By <@${newMessage.author?.id}>`, ""];
+  const lines = [`✎ **Message edited in** <#${newMessage.channelId}> · [Jump to message](${newMessage.url})`, `By <@${newMessage.author?.id ?? copy?.authorId}>`, ""];
   if (textChanged) {
-    lines.push(`**Before:** ${oldMessage.content?.slice(0, 1500) || (oldMessage.partial ? "*(sent before Spartacus last restarted, so the old text wasn't saved)*" : "*(no text)*")}`);
-    lines.push(`**After:** ${newMessage.content?.slice(0, 1500) || "*(no text)*"}`);
+    lines.push(`**Before:** ${before?.slice(0, 1500) || (known ? "*(no text)*" : NOT_SAVED)}`);
+    lines.push(`**After:** ${after?.slice(0, 1500) || "*(no text)*"}`);
   }
   let files: AttachmentBuilder[] = [];
   if (removedFiles.length) {
@@ -184,16 +210,21 @@ export async function onMessageBulkDelete(messages: ReadonlyCollection<string, M
   const by = logs?.entries.find((e) => e.targetId === channel.id && Date.now() - e.createdTimestamp < 15_000)?.executorId;
 
   const sorted = [...messages.values()].sort((a, b) => (a.createdTimestamp ?? 0) - (b.createdTimestamp ?? 0));
+  const copies = await getSavedMany(sorted.filter((m) => m.partial || !m.author).map((m) => m.id));
+  void markDeleted(sorted.map((m) => m.id));
   const counts = new Map<string, number>();
   for (const m of sorted) {
-    const key = m.author ? `<@${m.author.id}>` : "not saved";
+    const id = m.author?.id ?? copies.get(m.id)?.authorId;
+    const key = id ? `<@${id}>` : "not saved";
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const text = sorted
     .map((m) => {
+      const c = copies.get(m.id);
       const when = m.createdTimestamp ? new Date(m.createdTimestamp).toISOString().replace("T", " ").slice(0, 19) : "?";
-      const files = [...(m.attachments?.values() ?? [])].map((a) => ` [file: ${a.name} ${a.url}]`).join("");
-      return `[${when} UTC] ${m.author?.tag ?? "unknown"}: ${m.content ?? "(not saved)"}${files}`;
+      const list = m.attachments?.size ? [...m.attachments.values()] : (c?.attachments ?? []);
+      const files = list.map((a) => ` [file: ${a.name} ${a.url}]`).join("");
+      return `[${when} UTC] ${m.author?.tag ?? c?.authorName ?? "unknown"}: ${m.content ?? c?.content ?? "(not saved)"}${files}`;
     })
     .join("\n");
 
@@ -355,6 +386,23 @@ export async function onUserUpdate(oldUser: User | PartialUser, newUser: User) {
 
 // ---- Voice ----
 
+// Temp channels are deleted once empty, and a deleted channel's mention shows
+// as "#unknown", so voice logs write the name out too. Names are remembered
+// here in case the channel is already gone from Spartacus's memory.
+const voiceNames = new Map<string, string>();
+function vc(state: VoiceState, id: string) {
+  const name = state.guild.channels.cache.get(id)?.name ?? voiceNames.get(id);
+  if (name) {
+    voiceNames.set(id, name);
+    if (voiceNames.size > 2000) voiceNames.delete(voiceNames.keys().next().value!);
+  }
+  return name ? `<#${id}> (**${name.replace(/[*_`~|]/g, (c) => `\\${c}`)}**)` : `<#${id}>`;
+}
+function who(state: VoiceState) {
+  const name = state.member?.displayName ?? state.client.users.cache.get(state.id)?.username;
+  return name ? `<@${state.id}> (${name.replace(/[*_`~|]/g, (c) => `\\${c}`)})` : `<@${state.id}>`;
+}
+
 export async function onVoiceStateUpdate(oldState: VoiceState, newState: VoiceState) {
   const guildId = newState.guild.id;
   if (oldState.channelId === newState.channelId) {
@@ -367,7 +415,7 @@ export async function onVoiceStateUpdate(oldState: VoiceState, newState: VoiceSt
     if (oldState.streaming !== newState.streaming) changes.push(newState.streaming ? "📺 started streaming" : "📺 stopped streaming");
     if (oldState.selfVideo !== newState.selfVideo) changes.push(newState.selfVideo ? "📷 turned their camera on" : "📷 turned their camera off");
     if (!changes.length) return;
-    await postLog(newState.client, guildId, "logVoiceDetails", embed().setDescription(`<@${newState.id}> ${changes.join(", ")} in <#${newState.channelId}>`), {
+    await postLog(newState.client, guildId, "logVoiceDetails", embed().setDescription(`${who(newState)} ${changes.join(", ")} in ${vc(newState, newState.channelId)}`), {
       aboutChannelId: newState.channelId,
       authorIsBot: !!newState.member?.user.bot,
     });
@@ -375,9 +423,9 @@ export async function onVoiceStateUpdate(oldState: VoiceState, newState: VoiceSt
   }
 
   let desc: string;
-  if (!oldState.channelId && newState.channelId) desc = `🔊 <@${newState.id}> joined voice channel <#${newState.channelId}>`;
-  else if (oldState.channelId && !newState.channelId) desc = `🔇 <@${newState.id}> left voice channel <#${oldState.channelId}>`;
-  else desc = `🔀 <@${newState.id}> moved from <#${oldState.channelId}> to <#${newState.channelId}>`;
+  if (!oldState.channelId && newState.channelId) desc = `🔊 ${who(newState)} joined voice channel ${vc(newState, newState.channelId)}`;
+  else if (oldState.channelId && !newState.channelId) desc = `🔇 ${who(newState)} left voice channel ${vc(oldState, oldState.channelId)}`;
+  else desc = `🔀 ${who(newState)} moved from ${vc(oldState, oldState.channelId!)} to ${vc(newState, newState.channelId!)}`;
   await postLog(newState.client, guildId, "logVoice", embed().setDescription(desc), { authorIsBot: !!newState.member?.user.bot });
 }
 
@@ -477,6 +525,9 @@ async function flushMoves(guildId: string) {
 export async function onChannelUpdate(oldChannel: Channel, newChannel: Channel) {
   const guild = "guild" in newChannel ? (newChannel as { guild?: Guild }).guild : undefined;
   if (!guild) return;
+  const oldName = (oldChannel as { name?: string }).name;
+  const newName = (newChannel as { name?: string }).name;
+  if (newChannel.isVoiceBased() && newName && oldName !== newName) void noteTempRename(newChannel.id, newName);
   const before = (oldChannel as { rawPosition?: number }).rawPosition;
   const after = (newChannel as { rawPosition?: number }).rawPosition;
   if (before !== undefined && after !== undefined && before !== after) queueMove(guild, newChannel.id, before);

@@ -5,6 +5,7 @@ import { isModuleEnabled } from "../../lib/moduleGate";
 import { cleanTempGameChoices, type TempGameChoice } from "@spartacus/shared";
 import { tempChannelControls } from "./tempChannelControls";
 import { gameCategory, nextTempName, removeEmptyGameCategory } from "./tempGameCategories";
+import { logTempCreated, logTempDeleted, noteTempJoin } from "./tempChannelLog";
 
 export const name = Events.VoiceStateUpdate;
 
@@ -19,6 +20,9 @@ export async function execute(oldState: VoiceState, newState: VoiceState) {
 
   if (newState.channelId && newState.channelId !== oldState.channelId) {
     await handleJoin(newState);
+  }
+  if (newState.channelId && newState.channelId !== oldState.channelId && newState.channel) {
+    void noteTempJoin(newState.channelId, newState.id, newState.channel.members.size);
   }
   if (oldState.channelId && oldState.channelId !== newState.channelId) {
     await handleLeaveCheck(oldState);
@@ -68,8 +72,9 @@ export async function createSquad(guild: Guild, member: GuildMember, lobby: Temp
   }
 
   await prisma.tempChannelInstance.create({
-    data: { guildId: guild.id, lobbyId: lobby.id, channelId: created.id, textChannelId, controlsThreadId, ownerId: member.id },
+    data: { guildId: guild.id, lobbyId: lobby.id, channelId: created.id, textChannelId, controlsThreadId, ownerId: member.id, name: created.name },
   });
+  void logTempCreated(guild, created, lobby, member, { game, textChannelId, controlsThreadId }).catch(() => null);
   return created;
 }
 
@@ -157,7 +162,11 @@ export async function scheduleEmptyCheck(guild: Guild, channelId: string, delayS
       if (stillEmpty && stillEmpty.isVoiceBased() && stillEmpty.members.size > 0) return;
 
       const parentId = stillEmpty?.parentId;
-      await stillEmpty?.delete().catch(() => null);
+      const lastName = stillEmpty?.name;
+      const removed = stillEmpty ? await stillEmpty.delete().then(() => true, () => false) : false;
+      if (stillEmpty && !removed) return; // couldn't delete it: try again on the next sweep
+      const latest = await prisma.tempChannelInstance.findUnique({ where: { id: instance.id } }).catch(() => null);
+      void logTempDeleted(guild, latest ?? instance, lastName ?? latest?.name ?? instance.name, !stillEmpty).catch(() => null);
       for (const id of [instance.textChannelId, instance.controlsThreadId]) {
         if (!id) continue;
         const extra = await guild.channels.fetch(id).catch(() => null);

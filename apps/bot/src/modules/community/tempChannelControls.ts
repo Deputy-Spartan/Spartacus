@@ -18,6 +18,7 @@ import { SERVER_EMOJI, SERVER_EMOJI_LOOSE, cleanTempGameChoices, type TempGameCh
 import { prisma } from "../../lib/prisma";
 import { moveToGameCategory, nextTempName } from "./tempGameCategories";
 import { tempGuideEmbeds } from "./tempChannelGuide";
+import { logTempChange } from "./tempChannelLog";
 
 // A server emoji the server doesn't have (deleted, or its code typed by hand)
 // can't show, so it's found again by name or left off.
@@ -161,6 +162,7 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
       const name = nextTempName(channel.guild, channel.parentId, game.nameFormat, member?.displayName ?? interaction.user.username, channel.id);
       const done = await editSoon(channel, { name, ...(game.userLimit ? { userLimit: game.userLimit } : {}) });
       if (done !== false) await renameThread(channelId, interaction, name);
+      if (done !== false) void logTempChange(channel.guild, channelId, interaction.user.id, `picked the game **${game.label}** (named it **${name}**${game.userLimit ? `, limit ${game.userLimit}` : ""})`).catch(() => null);
       const limit = game.userLimit ? ` with a ${game.userLimit}-player limit` : "";
       if (done === false) return void (await interaction.editReply("That didn't work. Spartacus may need Manage Channels here."));
       return void (await interaction.editReply(done ? `🎮 Your channel is now **${name}**${limit}.` : `🎮 Your channel will be **${name}**${limit}. ${HELD}`));
@@ -178,6 +180,7 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
         const locked = channel.permissionOverwrites.cache.get(everyone)?.deny.has("Connect");
         if (locked) {
           await channel.lockPermissions();
+          void logTempChange(channel.guild, channelId, interaction.user.id, "🔓 unlocked it").catch(() => null);
           return void (await say("🔓 Unlocked. Anyone who can see it can join."));
         }
         // Role allows beat an @everyone deny, so every role that can join is closed off,
@@ -194,6 +197,7 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
           ...staff.map((id) => channel.permissionOverwrites.edit(id, { ViewChannel: true, Connect: true })),
           ...[...channel.members.keys()].map((id) => channel.permissionOverwrites.edit(id, { Connect: true })),
         ]);
+        void logTempChange(channel.guild, channelId, interaction.user.id, `🔒 locked it (${channel.members.size} inside)`).catch(() => null);
         return void (await say(staff.length ? "🔒 Locked. Only the people inside now (and staff) can join." : "🔒 Locked. Only the people inside now can join."));
       }
     }
@@ -203,14 +207,18 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
       if (action === "rename") {
         if (!value) return void (await interaction.reply({ content: "The name can't be empty.", ephemeral: true }));
         await interaction.deferReply({ ephemeral: true });
+        const oldName = channel.name;
         const done = await editSoon(channel, { name: value.slice(0, 90) });
         if (done !== false) await renameThread(channelId, interaction, value.slice(0, 90));
+        if (done !== false) void logTempChange(channel.guild, channelId, interaction.user.id, `✏️ renamed it from **${oldName}** to **${value.slice(0, 90)}**`).catch(() => null);
         if (done === false) return void (await interaction.editReply("That didn't work. Spartacus may need Manage Channels here."));
         return void (await interaction.editReply(done ? `✏️ Renamed to **${value.slice(0, 90)}**. Discord allows 2 renames every 10 minutes.` : `✏️ It will be **${value.slice(0, 90)}**. ${HELD}`));
       }
       const limit = Number(value);
       if (!Number.isInteger(limit) || limit < 0 || limit > 99) return void (await say("Pick a number from 0 to 99."));
+      const oldLimit = channel.userLimit;
       await channel.setUserLimit(limit);
+      void logTempChange(channel.guild, channelId, interaction.user.id, `👥 changed the limit from ${oldLimit || "none"} to ${limit || "none"}`).catch(() => null);
       return void (await say(limit ? `👥 Limit set to ${limit}.` : "👥 No limit."));
     }
   } catch (err) {

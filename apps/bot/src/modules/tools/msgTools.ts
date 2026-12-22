@@ -14,6 +14,7 @@ import {
 import { tool } from "../../lib/toolSettings";
 import { isLeader } from "../../lib/leader";
 import { moverHook } from "../../lib/webhooks";
+import { getSaved } from "../logging/messageStore";
 
 // Message tools: pin archive, repost a deleted message, quotes, find and
 // replace across Spartacus's posts.
@@ -94,9 +95,14 @@ export async function handleRepostButton(i: ButtonInteraction) {
     await i.reply({ content: "You need Manage Messages to repost.", ephemeral: true });
     return;
   }
-  const d = recentlyDeleted.get(i.customId.split(":")[1]);
+  const id = i.customId.split(":")[1];
+  let d = recentlyDeleted.get(id);
   if (!d) {
-    await i.reply({ content: "That message isn't remembered any more (Spartacus restarted, or it was long ago). Copy the text from the log instead.", ephemeral: true });
+    const copy = await getSaved(id);
+    if (copy?.content && !copy.authorBot) d = { channelId: copy.channelId, name: copy.authorName, avatar: copy.authorAvatar ?? "", content: copy.content.slice(0, 2000), at: Date.now() };
+  }
+  if (!d) {
+    await i.reply({ content: "That message isn't saved any more (it was too long ago). Copy the text from the log instead.", ephemeral: true });
     return;
   }
   const ch = i.guild.channels.cache.get(d.channelId);
@@ -107,13 +113,13 @@ export async function handleRepostButton(i: ButtonInteraction) {
   const hook = await moverHook(ch);
   const files = [...i.message.attachments.values()].map((a) => ({ attachment: a.url, name: a.name })); // copies the log saved
   const ok = hook
-    ? await hook.hook.send({ content: d.content, username: d.name.slice(0, 80), avatarURL: d.avatar, threadId: hook.threadId, files, allowedMentions: { parse: [] } }).then(() => true).catch(() => false)
+    ? await hook.hook.send({ content: d.content, username: d.name.slice(0, 80), avatarURL: d.avatar || undefined, threadId: hook.threadId, files, allowedMentions: { parse: [] } }).then(() => true).catch(() => false)
     : false;
   if (!ok) {
     await i.reply({ content: "Couldn't repost it. Spartacus needs Manage Webhooks in that channel.", ephemeral: true });
     return;
   }
-  recentlyDeleted.delete(i.customId.split(":")[1]);
+  recentlyDeleted.delete(id);
   await i.update({ components: [] });
   await i.followUp({ content: `↩️ Reposted in <#${d.channelId}> by <@${i.user.id}>.`, allowedMentions: { parse: [] } });
 }

@@ -51,6 +51,14 @@ async function route(interaction: Interaction) {
     return;
   }
 
+  // Reviews: the button, the star picker and the question pop-up. The
+  // application review is asked in a DM, so this sits before the guild gate.
+  if ((interaction.isButton() && interaction.customId.startsWith("rv:")) || (interaction.isModalSubmit() && interaction.customId.startsWith("rvm:"))) {
+    const { handleReview } = await import("../modules/support/reviews");
+    await handleReview(interaction);
+    return;
+  }
+
   // Economy Hub: the shop, its panel, and loot crates.
   if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith("eshop:")) {
     const shop = await import("../modules/economy/shop");

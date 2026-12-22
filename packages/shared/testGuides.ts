@@ -306,6 +306,14 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/reviews": {
+    prepared: "Nothing is posted ahead of time. Review buttons you post from the dashboard show up here.",
+    tryIt: [
+      "Make a Forum channel, then open Reviews and tap + New review button.",
+      "Pick The server, keep the questions, pick the forum and post the button in this channel.",
+      "Tap ⭐ Leave a review, pick 4 stars, answer, and open the new post in the forum.",
+    ],
+  },
   "/questionnaires": {
     prepared: "Nothing is posted ahead of time. Questionnaires you post from the dashboard show up here.",
     tryIt: [

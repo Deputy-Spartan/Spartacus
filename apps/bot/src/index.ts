@@ -243,6 +243,7 @@ export { openTournament, tournamentCheckIn, startTournamentNow, setTieWinner, re
 export { syncPlayingNowPanel, createPlayingNowRoles } from "./modules/engagement/playingNow";
 export { postApplicationPanelNow } from "./jobs/applicationPanelPoster";
 export { sendApplicationToUser } from "./modules/support/applications";
+export { postReviewPanel, removeReviewPanel } from "./modules/support/reviews";
 export { createJoinLink, deleteJoinLink } from "./modules/support/applicationJoinLinks";
 export { syncRaidAlertPanel } from "./modules/community/raidAlerts";
 export { syncFindPanel } from "./modules/community/memberTools";

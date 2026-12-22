@@ -53,6 +53,7 @@ export const LOG_TOGGLE_GROUP: Record<string, LogGroup> = {
   logCommands: "commands",
   logDashboardChanges: "dashboard",
   logGhostPings: "mod",
+  logReviews: "mod",
   logMassMentions: "mod",
   logTimeoutEnds: "mod",
   weeklyModReport: "mod",

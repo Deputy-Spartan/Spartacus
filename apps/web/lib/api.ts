@@ -1151,6 +1151,7 @@ export interface LoggingConfig {
   logAutoMod: boolean;
   logDashboardChanges: boolean;
   logGhostPings: boolean;
+  logReviews: boolean;
   logMassMentions: boolean;
   logJoinFlags: boolean;
   logTimeoutEnds: boolean;
@@ -1658,6 +1659,8 @@ export interface ApplicationTypeRow {
   removeRoleIds: string[];
   /** Offered in /apply's application list. */
   slashCommand?: boolean;
+  /** The review step after Accept / Deny. */
+  review?: import("@spartacus/shared").AppReviewSetup | null;
 }
 
 /** A copy of the DM Spartacus sent, shown after "Send to DMs". */
@@ -2649,6 +2652,46 @@ export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "
 export interface TimersView {
   timers: TimerRow[];
 }
+// Support › Reviews.
+export interface ReviewPanelRow {
+  id: string;
+  kind: string;
+  name: string;
+  emoji: string;
+  questions: import("@spartacus/shared").ReviewQuestion[];
+  forumId: string | null;
+  tagStars: boolean;
+  anon: boolean;
+  replies: boolean;
+  once: boolean;
+  staffLog: boolean;
+  title: string;
+  text: string;
+  buttonLabel: string;
+  color: string;
+  channelId: string | null;
+  messageId: string | null;
+  count: number;
+  average: number | null;
+}
+export type ReviewPanelInput = Omit<ReviewPanelRow, "id" | "messageId" | "count" | "average">;
+export interface ReviewRow {
+  id: string;
+  userId: string;
+  name: string;
+  stars: number;
+  answers: Array<{ label: string; answer: string }>;
+  result: string | null;
+  threadId: string | null;
+  what: string;
+  at: string;
+}
+export interface ReviewsView {
+  panels: ReviewPanelRow[];
+  latest: ReviewRow[];
+}
+type ReviewSaveResult = ReviewPanelRow & { result: { ok: boolean; message: string } };
+
 // Posts & Stats › Questionnaires.
 export interface QnAnswer {
   id: string;
@@ -2895,6 +2938,12 @@ export const api = {
   createRaidAlertPanel: (guildId: string, name: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels`, { method: "POST", body: JSON.stringify({ name }) }),
   deleteRaidAlertPanel: (guildId: string, panel: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels/${encodeURIComponent(panel)}`, { method: "DELETE" }),
   getTimers: (guildId: string) => request<TimersView>(`/guilds/${guildId}/timers`),
+  getReviews: (guildId: string) => request<ReviewsView>(`/guilds/${guildId}/review-panels`),
+  addReviewPanel: (guildId: string, p: ReviewPanelInput) => request<ReviewSaveResult>(`/guilds/${guildId}/review-panels`, { method: "POST", body: JSON.stringify(p) }),
+  updateReviewPanel: (guildId: string, id: string, p: Partial<ReviewPanelInput>) =>
+    request<ReviewSaveResult>(`/guilds/${guildId}/review-panels/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
+  repostReviewPanel: (guildId: string, id: string) => request<{ message: string }>(`/guilds/${guildId}/review-panels/${id}/repost`, { method: "POST" }),
+  deleteReviewPanel: (guildId: string, id: string) => request(`/guilds/${guildId}/review-panels/${id}`, { method: "DELETE" }),
   getQuestionnaires: (guildId: string) => request<QnView>(`/guilds/${guildId}/questionnaires`),
   postQuestionnaire: (guildId: string, q: import("@spartacus/shared").QnInput) => request<QnView>(`/guilds/${guildId}/questionnaires`, { method: "POST", body: JSON.stringify(q) }),
   changeQuestionnaire: (guildId: string, id: string, p: { show?: "everyone" | "hidden"; locked?: boolean; open?: boolean; live?: boolean }) =>

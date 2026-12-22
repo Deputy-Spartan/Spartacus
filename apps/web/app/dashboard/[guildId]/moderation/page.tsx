@@ -253,6 +253,7 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logModerationUnban", "Moderation unban", "Log when a member is unbanned via a mod command."],
       ["logKicks", "Kicked / pruned", "Who kicked them and why, or how many were pruned."],
       ["logAutoMod", "AutoMod", "AutoMod rules made, changed or deleted, and every message AutoMod blocks or flags, with the word it caught."],
+      ["logReviews", "Reviews", "Every review from the Reviews page and from applications, with who wrote it (even anonymous ones) and a link to the post."],
       ["logGhostPings", "Ghost pings", "Someone pings people, then deletes the message or edits the ping out within 5 minutes: who did it and who got pinged."],
       ["logMassMentions", "@everyone and mass mentions", "Every @everyone, @here or ping of 5+ people or roles, even when Discord blocks it."],
       ["logTimeoutEnds", "Timeouts running out", "When a timeout ends on its own: who gave it, how long, and why."],

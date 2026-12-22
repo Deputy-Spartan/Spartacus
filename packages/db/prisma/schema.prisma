@@ -321,6 +321,51 @@ model TimeoutWatch {
   @@index([until])
 }
 
+// A "Leave a review" button for anything (Reviews page). Each review
+// becomes a post in forumId.
+model ReviewPanel {
+  id          String   @id @default(cuid())
+  guildId     String
+  kind        String   @default("server")
+  name        String // what's being reviewed: "The server"
+  emoji       String   @default("⭐")
+  questions   Json     @default("[]") // ReviewQuestion[] (max 5)
+  forumId     String?
+  tagStars    Boolean  @default(true)
+  anon        Boolean  @default(false)
+  replies     Boolean  @default(true)
+  once        Boolean  @default(true) // reviewing again edits their old review
+  staffLog    Boolean  @default(true)
+  title       String
+  text        String
+  buttonLabel String   @default("Leave a review")
+  color       String   @default("#f2b33d")
+  channelId   String?
+  messageId   String?
+  createdAt   DateTime @default(now())
+
+  @@index([guildId])
+}
+
+// One review: from a panel (source "panel", sourceId = panel id) or after an
+// application decision (source "app", sourceId = application id).
+model Review {
+  id        String   @id @default(cuid())
+  guildId   String
+  source    String
+  sourceId  String
+  userId    String
+  stars     Int
+  answers   Json     @default("[]") // [{ label, answer }]
+  result    String? // "accepted" | "denied" for application reviews
+  threadId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([guildId, createdAt])
+  @@index([source, sourceId, userId])
+}
+
 model DailyMessageCount {
   id      String   @id @default(cuid())
   guildId String
@@ -697,6 +742,7 @@ model LoggingConfig {
   reportHour          Int     @default(9)
   reportTimeZone      String  @default("America/New_York")
   lastReportWeek      String? // the local date it last posted, so a week only posts once
+  logReviews          Boolean @default(true) // every review, with who wrote it (even anonymous ones)
   logChannels         Json    @default("{}") // { messages: channelId, mod: channelId, … } (LOG_GROUPS); missing = logChannelId
 
   // Ignored / Additional settings
@@ -2659,6 +2705,7 @@ model ApplicationType {
   acceptRoleIds    Json     @default("[]") // roles given when staff tap Accept
   removeRoleIds    Json     @default("[]") // roles taken away when staff tap Accept
   slashCommand     Boolean  @default(false) // offered in /apply's application list
+  review           Json? // the review step after Accept / Deny (AppReviewSetup in @spartacus/shared); null = off
 
   @@index([guildId])
 }

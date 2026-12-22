@@ -59,7 +59,7 @@ const OLD: Record<string, string[]> = {
   Community: ["Welcome", "Reaction Roles", "Sticky Messages", "Starboard", "Temp Channels", "Channel Tools", "Voice Tools", "Forum Tools", "AI Chat", "Birthdays", "Member Milestones", "Anonymous", "Event Scheduler", "LFG"],
   Engagement: ["Embed Creator", "Announcements", "Announcement Tools", "Message Tools", "Quote of the Day", "Matchmaking", "Playing Now", "Alert Buttons", "Member Tools", "Game Tools", "Giveaways", "Invite Tracker", "Polls", "Poll Tools", "Going Live", "Stream Schedule", "Stream Extras", "Stream Growth", "Chat Commands", "Follow Reminder", "Pre-Stream Checklist", "Overlays", "Stream Deck", "Custom Commands", "Command Rules", "Weekly Recap", "Bump Reminder", "Timers", "Info Board", "Questionnaires", "Write-in Polls", "Suggestion Analytics", "Server Partnerships", "Counting Game"],
   "Levelling & Economy": ["Economy Hub"],
-  Support: ["Tickets", "Applications", "Support DM"],
+  Support: ["Tickets", "Applications", "Reviews", "Support DM"],
   Utility: ["Role Manager", "Role Tools", "Channel Locks", "Slow Mode", "Server Stat Channels", "Status Channel", "Server Config Templates", "Growth Analytics"],
 };
 const OLD_EXTRA: Record<string, string[]> = { "Quote of the Day": ["question-of-the-day"], "Stream Extras": ["stream-clips"], "Stream Growth": ["stream-raids", "game-nights"] };
@@ -102,7 +102,7 @@ const ELEVEN: Record<string, string[]> = {
   "Fun & Engagement": ["Giveaways", "Invite Tracker", "Polls", "Poll Tools", "Starboard", "Counting Game", "Anonymous", "AI Chat", "Birthdays"],
   "Levelling & Economy": ["Economy Hub"],
   "Roles & Channels": ["Role Manager", "Role Tools", "Reaction Roles", "Temp Channels", "Channel Tools", "Voice Tools", "Forum Tools", "Server Config Templates", "Server Partnerships"],
-  Support: ["Tickets", "Applications", "Support DM"],
+  Support: ["Tickets", "Applications", "Reviews", "Support DM"],
   Insights: ["Weekly Recap", "Growth Analytics", "Suggestion Analytics", "Member Milestones", "Server Stat Channels", "Status Channel"],
 };
 

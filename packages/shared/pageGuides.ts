@@ -980,6 +980,23 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["See the countdown in the channel, shown in their own time zone.", "Get one ping when it's posted, and one more at the end only if you turned that on."],
     tips: ["The big clock is updated once a minute. Edits never send a notification.", "Use +5 min to push a running timer back, or Stop to remove the post."],
   },
+  "/reviews": {
+    title: "Reviews",
+    purpose: "A review button for anything: the server, a stream, the store, staff, an event. Members pick 1–5 stars and answer up to 5 questions, and each review becomes its own forum post.",
+    before: ["A Forum channel for the reviews (Create Channel › Forum). Give Spartacus Manage Channels there so it can add star tags and lock posts.", "A channel for the button."],
+    steps: [
+      "Tap + New review button and pick what it's for, or name your own.",
+      "Change the questions. Stars are always asked first.",
+      "Pick the forum and the switches: star tags, anonymous, replies, one review each, staff copy.",
+      "Write the message, pick the channel and tap Post the button.",
+    ],
+    members: ["Tap ⭐ Leave a review, pick the stars, answer the pop-up.", "Their review shows up as its own post in the forum. Reviewing again changes it when one review each is on."],
+    tips: [
+      "Reviews after an application are set up on the application itself: Applications › edit › Review step.",
+      "Anonymous reviews still show who wrote them in the Reviews log (Moderation › Audit Log › Reviews).",
+      "Delete a button and the reviews already posted stay in the forum.",
+    ],
+  },
   "/questionnaires": {
     title: "Questionnaires",
     purpose: "Post up to 5 questions with an Answer button. Every answer collects in one embed that keeps updating, shown to everyone or kept for staff only.",

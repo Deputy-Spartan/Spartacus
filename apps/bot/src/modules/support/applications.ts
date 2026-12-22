@@ -673,6 +673,12 @@ export async function handleApplicationReview(interaction: ButtonInteraction, ap
       : `Ask a staff member in **${guild.name}** for an invite to join.`;
     await applicant.send(note).catch(() => null);
   }
+
+  // The review step: ask how applying went, when the type is set to.
+  if (applicant) {
+    const { sendReviewRequest } = await import("./reviews");
+    await sendReviewRequest(applicant, application.id).catch(() => null);
+  }
 }
 
 /**

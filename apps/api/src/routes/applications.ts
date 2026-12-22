@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanIdList, cleanRoleIds } from "@spartacus/shared";
+import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanAppReview, cleanIdList, cleanRoleIds } from "@spartacus/shared";
 import { createGuildRole, deleteChannelMessage, editChannelMessage, forgetGuildRoles, getGuildRoles } from "../lib/discordRest";
 import { getBotClient } from "../lib/botClient";
 import { memberNames } from "../lib/memberNames";
@@ -226,6 +226,7 @@ router.post("/guilds/:guildId/application-types", requireAuth, requireGuildPermi
       acceptRoleIds: cleanRoleIds(req.body.acceptRoleIds),
       removeRoleIds: cleanRoleIds(req.body.removeRoleIds),
       slashCommand: req.body.slashCommand === true,
+      review: req.body.review === undefined ? Prisma.JsonNull : (cleanAppReview(req.body.review) as unknown as Prisma.InputJsonValue),
       enabled: req.body.enabled !== false,
     },
   });
@@ -252,6 +253,7 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
   for (const f of fields) if (req.body[f] !== undefined) data[f] = req.body[f];
   if (req.body.questions !== undefined) data.questions = cleanAppQuestions(req.body.questions);
   if (req.body.flow !== undefined) data.flow = cleanAppFlow(req.body.flow);
+  if (req.body.review !== undefined) data.review = cleanAppReview(req.body.review);
   if (req.body.acceptRoleIds !== undefined) data.acceptRoleIds = cleanRoleIds(req.body.acceptRoleIds);
   if (req.body.removeRoleIds !== undefined) data.removeRoleIds = cleanRoleIds(req.body.removeRoleIds);
   const row = await prisma.applicationType.update({ where: { id: req.params.id }, data });

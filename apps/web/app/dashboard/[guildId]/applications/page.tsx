@@ -15,6 +15,7 @@ import { ReplyMessage, ReplyEmbedsProvider } from "../../../../components/embedC
 import { useMemberNames } from "../../../../lib/useMemberNames";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage, DiscordSelect } from "../../../../components/ui/DiscordPreview";
 import { ChoiceCard, StepIntro, Stepper, WizardNav, type WizardStep } from "../../../../components/applications/Wizard";
+import { ForumPicker, ReviewPostPreview, ReviewQuestionsEditor } from "../../../../components/reviews/ReviewParts";
 import {
   APP_FLOW_DEFAULTS,
   CLAN_ACCEPT_KEYS,
@@ -35,7 +36,9 @@ import {
   appOptionsMax,
   cleanAppFlow,
   cleanAppQuestions,
+  cleanAppReview,
   isChoiceKind,
+  type AppReviewSetup,
   type AppButtonStyle,
   type AppFlow,
   type AppQuestion,
@@ -1172,6 +1175,7 @@ const TYPE_STEPS: WizardStep[] = [
   { key: "accept", label: "If accepted", title: "What happens when staff accept", intro: "Spartacus does this the moment someone presses Accept. Nothing to do by hand.", tip: "Give a starter role (like Trial Mod) instead of the full one, so new people can prove themselves first." },
   { key: "messages", label: "Messages", title: "The DMs members get", intro: "What Spartacus says when they start, when they finish, and when they're accepted or denied. Leave any box empty to use the default.", tip: "Tell people when they'll hear back. It stops \"did you get my application?\" messages." },
   { key: "look", label: "Look", title: "How the questions look", intro: "The colour and extras on every question in their DMs. The preview changes right away.", tip: "Leave the progress bar on. People finish more often when they can see how many are left." },
+  { key: "rate", label: "Review", title: "Ask for a review afterwards", intro: "After staff press Accept or Deny, Spartacus can DM the applicant asking how applying went: stars first, then your questions. Each review becomes its own post in a forum.", tip: "Ask everyone, accepted and denied. Denied people often tell you the most about what was unclear." },
   { key: "finish", label: "Turn on", title: "Check and turn it on", intro: "Here's everything you set up. Fix anything with a ⚠️, then save.", tip: "Put it on a panel so members have a button to tap. Turn off /apply if it's invite-only." },
 ];
 
@@ -1521,6 +1525,8 @@ function TypeWizard({
   const setFlow = (c: Partial<AppFlow>) => setT((x) => ({ ...x, flow: { ...cleanAppFlow(x.flow), ...c } }));
   const key = steps[step].key;
   const qs = t.questions ?? [];
+  const rv = cleanAppReview(t.review);
+  const setRv = (c: Partial<AppReviewSetup>) => setT((x) => ({ ...x, review: { ...cleanAppReview(x.review), ...c } }));
 
   function blockerFor(k: string): string | null {
     if (k === "start") return !tpl ? "Pick a starting point to go on." : tpl === "clan" && !clanReady ? "Press Set up clan below. It makes the clan roles first." : null;
@@ -1531,10 +1537,15 @@ function TypeWizard({
       return bad >= 0 ? `Question ${bad + 1}: ${questionProblem(qs[bad])}` : null;
     }
     if (k === "review") return t.reviewChannelId || hasDefaultChannel ? null : "Pick a review channel to go on.";
+    if (k === "rate" && rv.on) {
+      if (!rv.forumId) return "Pick a forum for the reviews, or turn the review off.";
+      const empty = (t.review?.questions ?? []).findIndex((q) => !q.label.trim());
+      if (empty >= 0) return `Review question ${empty + 1} is empty. Type it or remove it.`;
+    }
     return null;
   }
   const blocker = blockerFor(key);
-  const saveBlocker = ["name", "questions", "review"].map(blockerFor).find((b) => b) ?? null;
+  const saveBlocker = ["name", "questions", "review", "rate"].map(blockerFor).find((b) => b) ?? null;
 
   function go(i: number) {
     setDone((d) => new Set(d).add(step));
@@ -1863,6 +1874,62 @@ function TypeWizard({
             </NeonCard>
           )}
 
+          {key === "rate" && (
+            <div className="space-y-4">
+              <NeonCard>
+                <SwitchRow label="Ask for a review after a decision" hint="Spartacus DMs them right after the Accept or Deny message" enabled={rv.on} onChange={(on) => setRv({ on })} />
+                {rv.on && (
+                  <>
+                    <p className="mb-1 mt-4 text-xs uppercase tracking-wide text-slate-500">Who gets asked</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {(
+                        [
+                          ["accepted", "✅ Accepted", "Only people you accept"],
+                          ["denied", "❌ Denied", "Only people you deny"],
+                          ["both", "Both", "Everyone who gets an answer"],
+                        ] as Array<[AppReviewSetup["who"], string, string]>
+                      ).map(([w, l, d]) => (
+                        <button key={w} type="button" aria-pressed={rv.who === w} onClick={() => setRv({ who: w })} className={chipClass(rv.who === w)}>
+                          <span className="block font-medium">{l}</span>
+                          <span className="block text-xs text-slate-500">{d}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <label className="mb-1 mt-4 block text-xs uppercase tracking-wide text-slate-500">The DM asking for a review</label>
+                    <textarea
+                      className="w-full rounded-lg border border-white/10 bg-base-950 px-3 py-2 text-sm outline-none focus:border-neon-blue/60"
+                      rows={3}
+                      maxLength={1500}
+                      value={rv.dm}
+                      onChange={(e) => setRv({ dm: e.target.value })}
+                    />
+                    <p className="text-xs text-slate-500">
+                      <code>{"{application}"}</code> becomes &quot;{t.name || "the application"}&quot;. The 1–5 star buttons go under it.
+                    </p>
+                  </>
+                )}
+              </NeonCard>
+              {rv.on && (
+                <>
+                  <NeonCard>
+                    <p className="mb-2 font-medium">Review questions</p>
+                    <ReviewQuestionsEditor value={rv.questions} onChange={(questions) => setRv({ questions })} />
+                  </NeonCard>
+                  <NeonCard>
+                    <p className="mb-2 font-medium">Where reviews go</p>
+                    <ForumPicker guildId={guildId} value={rv.forumId} onChange={(forumId) => setRv({ forumId })} />
+                    <div className="mt-3">
+                      <SwitchRow label="Tag Accepted or Denied" hint="Adds a ✅ Accepted or ❌ Denied tag to the post" enabled={rv.tagResult} onChange={(tagResult) => setRv({ tagResult })} />
+                      <SwitchRow label="Tag by stars" hint="Adds a ⭐ 4 stars tag, so you can filter the forum" enabled={rv.tagStars} onChange={(tagStars) => setRv({ tagStars })} />
+                      <SwitchRow label="Hide who wrote it" hint="Posted as Anonymous. Staff still see the name in the Reviews log" enabled={rv.anon} onChange={(anon) => setRv({ anon })} />
+                    </div>
+                    <p className="mt-2 text-xs text-slate-500">Each applicant can review once. Reviewing again changes their post. Replies are off on these posts.</p>
+                  </NeonCard>
+                </>
+              )}
+            </div>
+          )}
+
           {key === "finish" && (
             <div className="space-y-4">
               <NeonCard>
@@ -1875,6 +1942,7 @@ function TypeWizard({
                     ["If accepted", (t.acceptRoleIds ?? []).length ? `Gives ${roleNames(roles, t.acceptRoleIds).join(", ")}` : "No role (optional)", "accept"],
                     ["Messages", [t.introMessage, t.submittedMessage, t.acceptMessage, t.denyMessage].filter(Boolean).length ? "Your own wording" : "Default wording", "messages"],
                     ["Look", `${flow.showBar ? "Progress bar" : "No bar"} · ${flow.cancelButton ? "Cancel button" : "No Cancel button"}`, "look"],
+                    ["Review", rv.on ? (rv.forumId ? `Asks ${rv.who === "both" ? "everyone" : rv.who === "accepted" ? "accepted people" : "denied people"} · ${rv.questions.length} question${rv.questions.length === 1 ? "" : "s"}` : null) : "Off (optional)", "rate"],
                   ] as Array<[string, string | null, string]>
                 ).map(([l, v, k]) => (
                   <div key={l} className="grid grid-cols-[24px_110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/5 py-2 text-sm last:border-0">
@@ -1927,7 +1995,15 @@ function TypeWizard({
               onToggleSlash={(slashCommand) => patch({ slashCommand })}
             />
           </div>
-          <TypeDiscordPreview t={t} stepKey={key} openQ={openQ} roles={roles} panels={panels} types={types} panelIds={panelIds} />
+          {key === "rate" ? (
+            rv.on ? (
+              <ReviewPostPreview what={`${t.name || "Your"} application`} emoji={t.emoji || "📝"} questions={rv.questions} anon={rv.anon} tagStars={rv.tagStars} result={rv.tagResult ? (rv.who === "denied" ? "denied" : "accepted") : null} locked />
+            ) : (
+              <p className="rounded-lg border border-white/10 p-4 text-sm text-slate-400">Turn on the review to see what applicants get.</p>
+            )
+          ) : (
+            <TypeDiscordPreview t={t} stepKey={key} openQ={openQ} roles={roles} panels={panels} types={types} panelIds={panelIds} />
+          )}
         </aside>
       </div>
 

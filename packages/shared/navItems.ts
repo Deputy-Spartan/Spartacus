@@ -72,6 +72,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/partnerships", label: "Server Partnerships", icon: "🤝" }, // no module toggle of its own
       { href: "/tickets", label: "Tickets", icon: "🎟️", moduleKey: "TICKETS" },
       { href: "/applications", label: "Applications", icon: "📝", moduleKey: "APPLICATIONS" },
+      { href: "/reviews", label: "Reviews", icon: "⭐" }, // no module toggle of its own
       { href: "/support-intake", label: "Support DM", icon: "📨", moduleKey: "SUPPORT_INTAKE" },
     ],
   },

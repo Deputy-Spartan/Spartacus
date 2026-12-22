@@ -62,6 +62,7 @@ const DEFAULT_CONFIG = {
   logVoiceDetails: false,
   saveDeletedFiles: true,
   logGhostPings: true,
+  logReviews: true,
   logMassMentions: true,
   logJoinFlags: true,
   logTimeoutEnds: true,

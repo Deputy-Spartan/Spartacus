@@ -52,6 +52,21 @@ export const LOG_TOGGLE_GROUP: Record<string, LogGroup> = {
   logScheduledEvents: "server",
   logCommands: "commands",
   logDashboardChanges: "dashboard",
+  logGhostPings: "mod",
+  logMassMentions: "mod",
+  logTimeoutEnds: "mod",
+  weeklyModReport: "mod",
+  logJoinFlags: "members",
+  logJoinInvite: "members",
+  logOnboarding: "members",
+  logServerProfiles: "members",
+  logVoiceTime: "voice",
+  logSoundboard: "voice",
+  logVoiceStatus: "voice",
+  logPollVotes: "messages",
+  logThreadActivity: "messages",
+  logAnnouncePublish: "messages",
+  logEventInterest: "server",
 };
 
 export function logGroupOf(toggle: string): LogGroup {

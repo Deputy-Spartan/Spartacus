@@ -61,6 +61,24 @@ const DEFAULT_CONFIG = {
   logReactions: false,
   logVoiceDetails: false,
   saveDeletedFiles: true,
+  logGhostPings: true,
+  logMassMentions: true,
+  logJoinFlags: true,
+  logTimeoutEnds: true,
+  logJoinInvite: true,
+  logOnboarding: true,
+  logServerProfiles: true,
+  logVoiceTime: true,
+  logSoundboard: false,
+  logVoiceStatus: true,
+  logPollVotes: false,
+  logEventInterest: true,
+  logThreadActivity: true,
+  logAnnouncePublish: true,
+  weeklyModReport: false,
+  reportDay: 1,
+  reportHour: 9,
+  reportTimeZone: "America/New_York",
   logChannels: {} as Record<string, string>,
 
   // Ignored / Additional settings
@@ -81,6 +99,18 @@ router.put("/guilds/:guildId/logging", requireAuth, requireGuildPermission, asyn
   for (const key of CONFIG_KEYS) {
     if (req.body[key] !== undefined) data[key] = req.body[key];
   }
+  if (data.reportDay !== undefined) data.reportDay = Math.min(6, Math.max(0, Math.floor(Number(data.reportDay)) || 0));
+  if (data.reportHour !== undefined) data.reportHour = Math.min(23, Math.max(0, Math.floor(Number(data.reportHour)) || 0));
+  if (data.reportTimeZone !== undefined) {
+    const tz = String(data.reportTimeZone);
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      data.reportTimeZone = tz;
+    } catch {
+      delete data.reportTimeZone;
+    }
+  }
+  for (const k of Object.keys(data)) if (typeof DEFAULT_CONFIG[k as keyof typeof DEFAULT_CONFIG] === "boolean") data[k] = data[k] === true;
   if (data.logChannels !== undefined) {
     const raw = (data.logChannels && typeof data.logChannels === "object" ? data.logChannels : {}) as Record<string, unknown>;
     const groups = new Set<string>(LOG_GROUPS.map((g) => g.id));

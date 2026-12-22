@@ -252,7 +252,10 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logModerationBan", "Moderation ban", "Log when a member is banned via a mod command."],
       ["logModerationUnban", "Moderation unban", "Log when a member is unbanned via a mod command."],
       ["logKicks", "Kicked / pruned", "Who kicked them and why, or how many were pruned."],
-      ["logAutoMod", "AutoMod", "AutoMod rules made, changed or deleted, and every message AutoMod blocks or flags."],
+      ["logAutoMod", "AutoMod", "AutoMod rules made, changed or deleted, and every message AutoMod blocks or flags, with the word it caught."],
+      ["logGhostPings", "Ghost pings", "Someone pings people, then deletes the message or edits the ping out within 5 minutes: who did it and who got pinged."],
+      ["logMassMentions", "@everyone and mass mentions", "Every @everyone, @here or ping of 5+ people or roles, even when Discord blocks it."],
+      ["logTimeoutEnds", "Timeouts running out", "When a timeout ends on its own: who gave it, how long, and why."],
     ],
   },
   {
@@ -268,6 +271,9 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logReactions", "Reactions", "Someone adding or removing a reaction, and mods clearing reactions, with whose message it was and what it said. Busy servers get a lot of these."],
       ["saveDeletedFiles", "Save deleted pictures and files", "Re-posts a deleted message's pictures and files with the log (up to 24 MB), before Discord removes them."],
       ["logInvitePosted", "Invites", "Invites made, changed or deleted: channel, max uses and when it expires."],
+      ["logPollVotes", "Each poll vote", "Every vote and every vote taken back, with the totals. Busy polls make a lot of these."],
+      ["logThreadActivity", "Thread activity", "Threads closing or reopening on their own, and members joining or leaving threads."],
+      ["logAnnouncePublish", "Announcements published", "Posts in announcement channels sent out to the servers that follow them."],
     ],
   },
   {
@@ -279,6 +285,10 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logJoinsLeaves", "Joins, leaves and boosts", "Account age on join, roles they had on leave, and boosts started or stopped."],
       ["logMemberUnbanned", "Member unbanned", "Who unbanned them (any source)."],
       ["logUserUpdated", "Profile updated", "Old and new username, display name and avatar."],
+      ["logJoinFlags", "Flagged new accounts", "On join: Discord marking the account as a likely spammer, quarantined, or let in without the rules check."],
+      ["logJoinInvite", "How they joined", "On join: which invite they used and who made it."],
+      ["logOnboarding", "Onboarding and rules", "Finishing onboarding (and the roles it gave them), and accepting the rules."],
+      ["logServerProfiles", "Server profile changes", "Avatar, banner and server tag set just for this server."],
     ],
   },
   {
@@ -297,6 +307,9 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
     items: [
       ["logVoice", "Voice activity", "Joins, leaves and moves, plus mods moving, disconnecting, muting or deafening members."],
       ["logVoiceDetails", "Voice details", "Members muting or deafening themselves, streaming, and turning cameras on or off. Very busy."],
+      ["logVoiceTime", "Time spent in voice", "Adds how long they stayed to every voice leave and move."],
+      ["logVoiceStatus", "Voice channel status", "Who set or cleared a voice channel's status, and what it said before and after."],
+      ["logSoundboard", "Soundboard and effects", "Who played which sound or emoji effect, and where. Busy."],
     ],
   },
   {
@@ -316,6 +329,7 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logWebhooks", "Webhooks", "Webhooks made, changed or deleted. Webhooks can post as anyone, so watch these."],
       ["logIntegrations", "Bots and apps", "Bots, apps and integrations added, changed or removed, and who added them."],
       ["logScheduledEvents", "Events and stages", "Scheduled events and stages made, changed or ended."],
+      ["logEventInterest", "Event interest", "Who presses Interested on a server event, or takes it back."],
     ],
   },
   {
@@ -632,6 +646,38 @@ function AuditLogTab({ guildId }: { guildId: string }) {
           </NeonCard>
         );
       })}
+
+      <NeonCard className="max-w-lg">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <span>📊</span>
+              <span>Weekly mod report</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">One post a week with bans, kicks, timeouts, deleted messages and AutoMod blocks, what each mod did, the busiest day, and how it compares to the week before. Posts with the Moderation logs.</p>
+          </div>
+          <ToggleSwitch enabled={config.weeklyModReport} onChange={(v) => persist({ ...config, weeklyModReport: v })} label="Weekly mod report" />
+        </div>
+        {config.weeklyModReport && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
+            <select aria-label="Day" className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-[44px]" value={config.reportDay} onChange={(e) => persist({ ...config, reportDay: Number(e.target.value) })}>
+              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
+                <option key={d} value={i}>{d}</option>
+              ))}
+            </select>
+            <select aria-label="Time" className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-[44px]" value={config.reportHour} onChange={(e) => persist({ ...config, reportHour: Number(e.target.value) })}>
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>{`${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`}</option>
+              ))}
+            </select>
+            <select aria-label="Time zone" className="bg-base-950 border border-white/10 rounded-lg p-2.5 text-sm min-h-[44px]" value={config.reportTimeZone} onChange={(e) => persist({ ...config, reportTimeZone: e.target.value })}>
+              {["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Phoenix", "America/Anchorage", "Pacific/Honolulu", "Europe/London", "Europe/Berlin", "Australia/Sydney", "UTC"].map((z) => (
+                <option key={z} value={z}>{z.replace("_", " ")}</option>
+              ))}
+            </select>
+          </div>
+        )}
+      </NeonCard>
 
       <NeonCard className="max-w-lg">
         <h3 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">

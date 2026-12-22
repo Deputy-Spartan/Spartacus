@@ -5,6 +5,7 @@ dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 import { saveMessage } from "./modules/logging/messageStore";
 import { saveMember, onMemberChanged, startMemberSave } from "./modules/logging/memberStore";
 import { rememberAutoModHit } from "./modules/logging/automodHits";
+import * as extra from "./modules/logging/extraLogs";
 import { ActivityType, Client, Events, GatewayIntentBits, Options, Partials, type PresenceStatusData } from "discord.js";
 import { logError, notifyStoreJoin, prisma, setGuildOwnerLookup } from "@spartacus/db";
 import { commands } from "./commands";
@@ -291,6 +292,8 @@ export function startBot() {
       GatewayIntentBits.GuildInvites, // invite-use tracking
       GatewayIntentBits.GuildEmojisAndStickers, // audit log: emoji create/update/delete
       GatewayIntentBits.AutoModerationExecution, // what AutoMod caught, for the AutoMod log
+      GatewayIntentBits.GuildMessagePolls, // each poll vote, for the poll votes log
+      GatewayIntentBits.GuildScheduledEvents, // Interested on events, for the event interest log
     ],
     partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.Channel],
     // Cap every default cache — without this, discord.js caches every
@@ -337,6 +340,8 @@ export function startBot() {
 
     startEventReminderJob(c);
     startMemberSave(c);
+    extra.startTimeoutWatch(c);
+    extra.startWeeklyReport(c);
     startEventSyncJob(c);
     startStatChannelsJob(c);
     startStatusChannelPosterJob(c);
@@ -485,6 +490,21 @@ export function startBot() {
   client.on(Events.MessageCreate, (m) => void logger.onMessageCreate(m).catch(() => null));
   client.on(Events.MessageCreate, (m) => void saveMessage(m).catch(() => null));
   client.on(Events.AutoModerationActionExecution, (e) => rememberAutoModHit(e));
+  // The 15 logs added 2026-12-22 (extraLogs.ts).
+  client.on(Events.MessageCreate, (m) => void extra.onMassMention(m).catch(() => null));
+  client.on(Events.GuildMemberUpdate, (o, m) => void extra.onTimeoutChange(o, m).catch(() => null));
+  client.on(Events.GuildMemberUpdate, (o, m) => void extra.onOnboardingChange(o, m).catch(() => null));
+  client.on(Events.GuildMemberUpdate, (o, m) => void extra.onServerProfileChange(o, m).catch(() => null));
+  client.on(Events.UserUpdate, (o, u) => void extra.onServerTagChange(o, u).catch(() => null));
+  client.on(Events.VoiceChannelEffectSend, (e) => void extra.onVoiceEffect(e).catch(() => null));
+  client.on(Events.Raw, (p: { t?: string | null; d?: unknown }) => void extra.onRawPacket(client, p).catch(() => null));
+  client.on(Events.MessagePollVoteAdd, (a, u) => void extra.onPollVote(a, u, true).catch(() => null));
+  client.on(Events.MessagePollVoteRemove, (a, u) => void extra.onPollVote(a, u, false).catch(() => null));
+  client.on(Events.GuildScheduledEventUserAdd, (e, u) => void extra.onEventInterest(e, u, true).catch(() => null));
+  client.on(Events.GuildScheduledEventUserRemove, (e, u) => void extra.onEventInterest(e, u, false).catch(() => null));
+  client.on(Events.ThreadMembersUpdate, (a, r, t) => void extra.onThreadMembers(a, r, t).catch(() => null));
+  client.on(Events.ThreadUpdate, (o, t) => void extra.onThreadArchiveChange(o, t).catch(() => null));
+  client.on(Events.MessageUpdate, (o, m) => void extra.onAnnouncePublish(o, m).catch(() => null));
   client.on(Events.MessageReactionAdd, (r, u) => void logger.onReactionAdd(r, u).catch(() => null));
   client.on(Events.MessageReactionRemove, (r, u) => void logger.onReactionRemove(r, u).catch(() => null));
   client.on(Events.GuildMemberAdd, (m) => void saveMember(m).catch(() => null));

@@ -27,6 +27,7 @@ import { postLog, wantsLog, loggingConfig, isIgnoredChannel } from "./logSink";
 import { rememberDeleted, repostRow } from "../tools/msgTools";
 import { noteTempRename } from "../community/tempChannelLog";
 import { getSavedMember, markLeft } from "./memberStore";
+import { joinExtras, voiceStarted, voiceEnded, duration } from "./extraLogs";
 import { getSaved, getSavedMany, markDeleted, updateSaved, MESSAGE_COPY_DAYS } from "./messageStore";
 
 // Logs for things Discord's audit log doesn't cover: messages, reactions,
@@ -97,15 +98,50 @@ export const name = Events.MessageDelete;
 
 const NOT_SAVED = `*(not saved: sent before Spartacus started keeping copies of messages, or more than ${MESSAGE_COPY_DAYS} days ago)*`;
 
+// ---- Ghost pings ----
+// Pings in a message's text: people (not the author), roles, @everyone/@here.
+export function pingsIn(text: string, authorId?: string) {
+  const users = [...new Set([...text.matchAll(/<@!?(\d{15,21})>/g)].map((m) => m[1]))].filter((id) => id !== authorId);
+  const roles = [...new Set([...text.matchAll(/<@&(\d{15,21})>/g)].map((m) => m[1]))];
+  const all = [...users.map((id) => `<@${id}>`), ...roles.map((id) => `<@&${id}>`)];
+  if (/@everyone/.test(text)) all.push("@everyone");
+  if (/@here/.test(text)) all.push("@here");
+  return all;
+}
+const GHOST_WINDOW_MS = 5 * 60_000;
+
+async function ghostPing(guildId: string, client: Message["client"], channelId: string, authorId: string, pings: string[], sentAt: number, how: string, text: string, url?: string) {
+  const s = Math.max(1, Math.round((Date.now() - sentAt) / 1000));
+  const lines = [
+    `👻 **Ghost ping in** <#${channelId}>${url ? ` · [Jump to message](${url})` : ""}`,
+    `**By:** <@${authorId}> · ${how} ${s < 60 ? `${s} s` : `${Math.round(s / 60)} min`} after sending`,
+    `**Pinged:** ${pings.slice(0, 25).join(", ")}`,
+    `**Message:** ${text.slice(0, 1200) || "*(only the pings)*"}`,
+  ];
+  await postLog(client, guildId, "logGhostPings", embed(0xa855f7).setDescription(lines.join("\n")), { aboutChannelId: channelId });
+}
+
 export async function onMessageDelete(message: Message | PartialMessage) {
   if (!message.guildId || !message.guild) return;
-  if (!(await wantsLog(message.guildId, "logDeletes", message.channelId))) return;
+  const ghostOn = await wantsLog(message.guildId, "logGhostPings", message.channelId);
+  const deletesOn = await wantsLog(message.guildId, "logDeletes", message.channelId);
+  if (!ghostOn && !deletesOn) return;
   const config = await loggingConfig(message.guildId);
   // Spartacus forgets messages after a while and on every restart: the saved copy fills in.
   const copy = message.partial || !message.author ? await getSaved(message.id) : null;
   void markDeleted([message.id]);
   const authorId = message.author?.id ?? copy?.authorId;
   const authorBot = message.author?.bot ?? copy?.authorBot;
+
+  // Pinged people, then deleted it themselves within 5 minutes.
+  if (ghostOn && authorId && !authorBot && Date.now() - message.createdTimestamp < GHOST_WINDOW_MS) {
+    const text = message.content || copy?.content || "";
+    const pings = pingsIn(text, authorId);
+    if (pings.length && !(await deletedBy(message.guild, authorId, message.channelId))) {
+      await ghostPing(message.guildId, message.client, message.channelId, authorId, pings, message.createdTimestamp, "deleted it", text);
+    }
+  }
+  if (!deletesOn) return;
   if (config?.ignoreBots && authorBot) return;
 
   const attachments = message.attachments?.size
@@ -166,6 +202,13 @@ export async function onMessageUpdate(oldMessage: Message | PartialMessage, newM
   const removedFiles = oldFiles.filter((a) => !newFiles.has(a.id));
   // Nothing worth logging when the old text isn't known and there's no new text
   // (e.g. a bot changing only its embed).
+  // Pings edited out within 5 minutes are ghost pings too.
+  if (known && before && after !== null && newMessage.author && !newMessage.author.bot && Date.now() - newMessage.createdTimestamp < GHOST_WINDOW_MS) {
+    const gone = pingsIn(before, newMessage.author.id).filter((p) => !pingsIn(after, newMessage.author!.id).includes(p));
+    if (gone.length && (await wantsLog(newMessage.guildId, "logGhostPings", newMessage.channelId))) {
+      await ghostPing(newMessage.guildId, newMessage.client, newMessage.channelId, newMessage.author.id, gone, newMessage.createdTimestamp, "edited the ping out", before, newMessage.url);
+    }
+  }
   const textChanged = after !== null && (known ? (before ?? "") !== after : after !== "");
   if (!textChanged && !removedFiles.length) return;
   if (!(await wantsLog(newMessage.guildId, "logEdits", newMessage.channelId))) return;
@@ -363,9 +406,19 @@ export async function onMemberAdd(member: GuildMember) {
     `**Member number:** ${member.guild.memberCount}`,
   ];
   if (member.user.bot) lines.push("**This is a bot.**");
-  const e = embed(0x34d399).setDescription(lines.join("\n"));
-  if (!config?.hideThumbnails) e.setThumbnail(member.user.displayAvatarURL());
-  await postLog(member.client, member.guild.id, "logJoinsLeaves", e);
+  // Which invite, and Discord's flags on the account (their own switches).
+  const extra = await joinExtras(member).catch(() => ({ flagLines: [] as string[], inviteLine: null as string | null }));
+  if (config?.logJoinsLeaves) {
+    if (extra.inviteLine) lines.push(extra.inviteLine);
+    if (extra.flagLines.length) lines.push("", "**Discord's flags on this account:**", ...extra.flagLines);
+    const e = embed(extra.flagLines.some((l) => l.startsWith("🚩")) ? RED : 0x34d399).setDescription(lines.join("\n"));
+    if (!config?.hideThumbnails) e.setThumbnail(member.user.displayAvatarURL());
+    await postLog(member.client, member.guild.id, "logJoinsLeaves", e);
+    return;
+  }
+  // Joins and leaves switched off: the extras still post on their own.
+  if (extra.flagLines.length) await postLog(member.client, member.guild.id, "logJoinFlags", embed(RED).setDescription([`📥 <@${member.id}> (${member.user.tag}) joined`, "**Discord's flags on this account:**", ...extra.flagLines].join("\n")));
+  if (extra.inviteLine) await postLog(member.client, member.guild.id, "logJoinInvite", embed(0x34d399).setDescription([`📥 <@${member.id}> (${member.user.tag}) joined`, extra.inviteLine].join("\n")));
 }
 
 export async function onMemberRemove(member: GuildMember | PartialGuildMember) {
@@ -460,9 +513,18 @@ export async function onVoiceStateUpdate(oldState: VoiceState, newState: VoiceSt
   }
 
   let desc: string;
+  // How long they were in the channel they left (saved, so it survives restarts).
+  let stayed = "";
+  if (await wantsLog(guildId, "logVoiceTime")) {
+    if (oldState.channelId) {
+      const ms = await voiceEnded(guildId, newState.id, oldState.channelId);
+      if (ms !== null) stayed = ` after **${duration(ms)}**`;
+    }
+    if (newState.channelId) void voiceStarted(guildId, newState.id, newState.channelId);
+  }
   if (!oldState.channelId && newState.channelId) desc = `🔊 ${who(newState)} joined voice channel ${vc(newState, newState.channelId)}`;
-  else if (oldState.channelId && !newState.channelId) desc = `🔇 ${who(newState)} left voice channel ${vc(oldState, oldState.channelId)}`;
-  else desc = `🔀 ${who(newState)} moved from ${vc(oldState, oldState.channelId!)} to ${vc(newState, newState.channelId!)}`;
+  else if (oldState.channelId && !newState.channelId) desc = `🔇 ${who(newState)} left voice channel ${vc(oldState, oldState.channelId)}${stayed}`;
+  else desc = `🔀 ${who(newState)} moved from ${vc(oldState, oldState.channelId!)}${stayed} to ${vc(newState, newState.channelId!)}`;
   await postLog(newState.client, guildId, "logVoice", embed().setDescription(desc), { authorIsBot: !!newState.member?.user.bot });
 }
 

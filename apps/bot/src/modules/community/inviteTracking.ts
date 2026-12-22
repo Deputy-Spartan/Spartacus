@@ -28,6 +28,7 @@ import { prisma } from "../../lib/prisma";
 import { isModuleEnabled } from "../../lib/moduleGate";
 import { isSendableChannel } from "../../lib/channels";
 import { addBalance } from "../../lib/economy";
+import { wantsLog } from "../logging/logSink";
 
 // Invite Tracker: works out whose invite each new member used, records who
 // stays or leaves, hands out goal rewards, and answers the /invites command.
@@ -49,7 +50,7 @@ const joinLinks = () => import("../support/applicationJoinLinks");
 export async function primeAllGuildInvites(client: Client) {
   const withLinks = await (await joinLinks()).guildsWithJoinLinks().catch(() => new Set<string>());
   for (const guild of client.guilds.cache.values()) {
-    if (withLinks.has(guild.id) || (await isModuleEnabled(guild.id, "INVITE_TRACKING"))) await cacheGuildInvites(guild);
+    if (withLinks.has(guild.id) || (await isModuleEnabled(guild.id, "INVITE_TRACKING")) || (await wantsLog(guild.id, "logJoinInvite"))) await cacheGuildInvites(guild);
   }
 }
 
@@ -72,12 +73,32 @@ async function logLine(guild: Guild, channelId: string | null | undefined, text:
 
 const recentJoins = new Set<string>();
 
+// What the join log shows under "How they joined". Filled in by execute()
+// below; the log waits a few seconds for it.
+export interface JoinSource {
+  code: string | null;
+  inviterId: string | null;
+  uses: number | null;
+}
+const joinSources = new Map<string, JoinSource | null>();
+export async function joinSourceOf(guildId: string, memberId: string, waitMs = 6000): Promise<JoinSource | null> {
+  const key = `${guildId}:${memberId}`;
+  const until = Date.now() + waitMs;
+  while (!joinSources.has(key) && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+  return joinSources.get(key) ?? null;
+}
+function setJoinSource(key: string, src: JoinSource | null) {
+  joinSources.set(key, src);
+  setTimeout(() => joinSources.delete(key), 60_000);
+}
+
 export const name = Events.GuildMemberAdd;
 
 export async function execute(member: GuildMember) {
   const tracking = await isModuleEnabled(member.guild.id, "INVITE_TRACKING");
   const links = await (await joinLinks()).hasJoinLinks(member.guild.id).catch(() => false);
-  if (!tracking && !links) return;
+  const wantLog = await wantsLog(member.guild.id, "logJoinInvite").catch(() => false);
+  if (!tracking && !links && !wantLog) return;
   const key = `${member.guild.id}:${member.id}`;
   if (recentJoins.has(key)) return; // Discord sometimes sends a join twice
   recentJoins.add(key);
@@ -101,6 +122,9 @@ export async function execute(member: GuildMember) {
     }
   }
   if (after) inviteCache.set(member.guild.id, snap(after));
+  // null = couldn't see the invites at all.
+  setJoinSource(key, after && before ? { code, inviterId: linkOwnerOf(code) ?? inviterId, uses: code ? (after.get(code)?.uses ?? null) : null } : null);
+  if (!before && after) setJoinSource(key, null);
 
   // Applications › Join links: their roles and application.
   if (links) await (await joinLinks()).onJoinLinkUsed(member, code).catch(() => null);

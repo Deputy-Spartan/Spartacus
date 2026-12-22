@@ -299,6 +299,28 @@ model SavedMember {
   @@id([guildId, userId])
 }
 
+// When each member joined their current voice channel, for "left after 1 h".
+model VoiceSessionStart {
+  guildId   String
+  userId    String
+  channelId String
+  since     DateTime
+
+  @@id([guildId, userId])
+}
+
+// Timeouts being watched so the log can say when one runs out on its own.
+model TimeoutWatch {
+  guildId String
+  userId  String
+  until   DateTime
+  byId    String?
+  reason  String?
+
+  @@id([guildId, userId])
+  @@index([until])
+}
+
 model DailyMessageCount {
   id      String   @id @default(cuid())
   guildId String
@@ -654,6 +676,27 @@ model LoggingConfig {
   logReactions        Boolean @default(false) // removed + cleared reactions; busy servers get a lot
   logVoiceDetails     Boolean @default(false) // self mute/deafen, streaming, camera; noisy
   saveDeletedFiles    Boolean @default(true) // re-post a deleted message's pictures/files to the log
+
+  // 2026-12-22: 15 more
+  logGhostPings       Boolean @default(true) // pings deleted or edited away within 5 minutes
+  logMassMentions     Boolean @default(true) // @everyone, @here, 5+ mentions (even when not allowed)
+  logJoinFlags        Boolean @default(true) // Discord's spammer / quarantine / skipped-verification flags on join
+  logTimeoutEnds      Boolean @default(true) // timeouts that run out on their own
+  logJoinInvite       Boolean @default(true) // which invite and who made it, in the join log
+  logOnboarding       Boolean @default(true) // finished onboarding (roles it gave), accepted the rules
+  logServerProfiles   Boolean @default(true) // server-only avatar / banner, server tag
+  logVoiceTime        Boolean @default(true) // "after 1 h 12 min" on voice leaves and moves
+  logSoundboard       Boolean @default(false) // soundboard sounds and emoji effects in voice; busy
+  logVoiceStatus      Boolean @default(true) // voice channel status set or cleared
+  logPollVotes        Boolean @default(false) // every vote and vote taken back; busy
+  logEventInterest    Boolean @default(true) // Interested added / removed on server events
+  logThreadActivity   Boolean @default(true) // threads archiving on their own, members joining or leaving threads
+  logAnnouncePublish  Boolean @default(true) // announcement posts published to following servers
+  weeklyModReport     Boolean @default(false)
+  reportDay           Int     @default(1) // 0 Sunday … 6 Saturday
+  reportHour          Int     @default(9)
+  reportTimeZone      String  @default("America/New_York")
+  lastReportWeek      String? // the local date it last posted, so a week only posts once
   logChannels         Json    @default("{}") // { messages: channelId, mod: channelId, … } (LOG_GROUPS); missing = logChannelId
 
   // Ignored / Additional settings

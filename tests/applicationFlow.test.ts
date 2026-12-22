@@ -5,6 +5,7 @@ import {
   appFillTokens,
   appHowToAnswer,
   appWordCount,
+  appWordTag,
   appPanelComponents,
   appProgressBar,
   cleanAppFlow,
@@ -120,4 +121,22 @@ test("minimum words: kept on typed answers, dropped on choices, capped", () => {
 test("word count ignores extra spaces and new lines", () => {
   assert.equal(appWordCount(""), 0);
   assert.equal(appWordCount("  one   two\nthree  "), 3);
+});
+
+test("word count tag in each style", () => {
+  assert.equal(appWordTag(62, 50, "short"), "62 words");
+  assert.equal(appWordTag(1, 0, "short"), "1 word");
+  assert.equal(appWordTag(62, 50, "vs"), "62 / 50 words");
+  assert.equal(appWordTag(12, 0, "vs"), "12 words");
+  assert.equal(appWordTag(62, 50, "check"), "✓ 62 words");
+  assert.equal(appWordTag(12, 50, "check"), "✗ 12 words");
+});
+
+test("minimum words are enforced unless switched off, and the hint says so", () => {
+  assert.equal(cleanAppFlow({}).enforceMinWords, true);
+  assert.equal(cleanAppFlow({ enforceMinWords: false }).enforceMinWords, false);
+  assert.equal(cleanAppFlow({ wordCountStyle: "nope" }).wordCountStyle, "short");
+  const [q] = cleanAppQuestions([{ label: "Why?", kind: "long", minWords: 30 }]);
+  assert.match(appHowToAnswer(q, { enforceMinWords: false }), /aim for at least 30 words/);
+  assert.match(appHowToAnswer(q, { enforceMinWords: true }), /\(at least 30 words\)/);
 });

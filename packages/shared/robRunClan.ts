@@ -74,6 +74,10 @@ export const CLAN_FLOW: AppFlow = {
   showNumber: true,
   showBar: true,
   cancelButton: true,
+  enforceMinWords: true,
+  wordCountDm: true,
+  wordCountStaff: true,
+  wordCountStyle: "short",
 };
 
 export const CLAN_APPLICATION = {

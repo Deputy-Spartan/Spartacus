@@ -29,6 +29,7 @@ import {
   cleanRoleIds,
   isChoiceKind,
   appWordCount,
+  appWordTag,
 } from "@spartacus/shared";
 import { prisma } from "../../lib/prisma";
 import { replyBody } from "../../lib/replyEmbed";
@@ -69,7 +70,7 @@ function questionMessage(type: TypeRow, questions: AppQuestion[], index: number)
     embed.setAuthor({ name: `${emoji}${type.name} · Question ${index + 1} of ${total}`.slice(0, 256) });
   }
   embed.setDescription(
-    (q.hint ? `${q.hint}\n\n` : "") + `*${appHowToAnswer(q)}*` + (q.required ? "" : "\n*Optional, you can skip this one.*")
+    (q.hint ? `${q.hint}\n\n` : "") + `*${appHowToAnswer(q, flow)}*` + (q.required ? "" : "\n*Optional, you can skip this one.*")
   );
   if (flow.showBar) embed.setFooter({ text: `${appProgressBar(index, total)}  ${index + 1}/${total}` });
 
@@ -345,7 +346,7 @@ export async function execute(message: Message) {
 // A message typed before the current question showed up (a second message for
 // the last answer, or typing ahead) is added to the previous typed answer. It
 // never answers a question the person hasn't seen yet.
-async function addToPreviousAnswer(message: Message, draft: { id: string; questionIndex: number; answers: unknown }, questions: AppQuestion[]) {
+async function addToPreviousAnswer(message: Message, draft: { id: string; questionIndex: number; answers: unknown }, questions: AppQuestion[], flow: AppFlow) {
   const text = message.content.trim();
   const prevIndex = draft.questionIndex - 1;
   const prev = questions[prevIndex];
@@ -359,6 +360,7 @@ async function addToPreviousAnswer(message: Message, draft: { id: string; questi
   const updated = [...answers.slice(0, -1), { label: last.label, answer: joined.slice(0, 1024) }];
   const r = await prisma.applicationDraft.updateMany({ where: { id: draft.id, questionIndex: draft.questionIndex }, data: { answers: updated } });
   if (r.count) {
+    if (flow.wordCountDm) await stampWordCount(message, prev.label, appWordTag(appWordCount(joined), prev.minWords ?? 0, flow.wordCountStyle));
     await message
       .reply(`➕ Added that to your answer for question ${prevIndex + 1}. Answer the question above when you're ready.`)
       .catch(() => null);
@@ -398,7 +400,7 @@ async function handleDm(message: Message) {
 
   // Sent before this question was on screen: it isn't this question's answer.
   if (!draft.askedAt || message.createdAt < draft.askedAt) {
-    await addToPreviousAnswer(message, draft, questions);
+    await addToPreviousAnswer(message, draft, questions, flowOf(type));
     return;
   }
 
@@ -413,10 +415,13 @@ async function handleDm(message: Message) {
     return;
   }
 
-  // Too short for this question's word minimum: ask again, don't move on.
+  // Too short for this question's word minimum: ask again, don't move on
+  // (unless this application lets short answers through).
+  const flow = flowOf(type);
   const min = current.minWords ?? 0;
-  if (answer && min > 0) {
-    const n = appWordCount(answer);
+  const count = appWordCount(answer);
+  if (answer && min > 0 && flow.enforceMinWords) {
+    const n = count;
     if (n < min) {
       await message
         .reply(`✏️ That's **${n}** word${n === 1 ? "" : "s"}. This question needs at least **${min}**. Please write a bit more and send your whole answer again.`)
@@ -427,8 +432,23 @@ async function handleDm(message: Message) {
 
   const answers = [...answersOf(draft), { label: current.label, answer: (answer || "(no answer)").slice(0, 1024) }];
   const next = await claimAnswer(draft.id, draft.questionIndex, answers, questions.length);
+  if (next && answer && flow.wordCountDm) await stampWordCount(message, current.label, appWordTag(count, min, flow.wordCountStyle));
   if (next === "next") await sendQuestion(message.author, type, questions, draft.questionIndex + 1);
   if (next === "done") await finalizeApplication(message.client, message.author, draft.guildId, draft.panelId, type, answers);
+}
+
+// "✍️ 62 words" on the answered question in their DMs, after the progress
+// bar, like a timestamp. Its buttons go too, since that question is done.
+const STAMP = "✍️ ";
+async function stampWordCount(message: Message, label: string, tag: string) {
+  const recent = await message.channel.messages.fetch({ limit: 15, before: message.id }).catch(() => null);
+  const botId = message.client.user?.id;
+  const asked = recent?.find((m) => m.author.id === botId && m.embeds[0]?.title === label.slice(0, 256));
+  if (!asked) return;
+  const old = asked.embeds[0];
+  const base = (old.footer?.text ?? "").split(STAMP)[0].replace(/\s*·\s*$/, "").trim();
+  const embed = EmbedBuilder.from(old).setFooter({ text: base ? `${base}  ·  ${STAMP}${tag}` : `${STAMP}${tag}` });
+  await asked.edit({ embeds: [embed], components: [] }).catch(() => null);
 }
 
 // Start, Cancel, Skip, a choice button or a drop-down pick, all in the DM.
@@ -521,13 +541,37 @@ async function finalizeApplication(client: Client, user: User, guildId: string, 
   const settingsRoleIds = settings && Array.isArray(settings.supportRoleIds) ? (settings.supportRoleIds as string[]) : [];
   const pingRoles = [...new Set([...staffRoleIds, ...settingsRoleIds])];
 
+  // Word counts next to each typed answer (skipped / blank ones get none).
+  const flow = flowOf(type);
+  const typed = new Map<string, string>();
+  let typedTotal: number | null = null;
+  if (flow.wordCountStaff) {
+    for (const q of questionsOf(type)) {
+      if (isChoiceKind(q.kind)) continue;
+      const a = answers.find((x) => x.label === q.label);
+      if (!a || a.answer === "(no answer)" || a.answer === "(skipped)") continue;
+      const n = appWordCount(a.answer);
+      typed.set(q.label, appWordTag(n, q.minWords ?? 0, flow.wordCountStyle));
+      typedTotal = (typedTotal ?? 0) + n;
+    }
+  }
+
   // A Discord embed caps at 25 fields; the dashboard always has the full list.
   const embed = new EmbedBuilder()
     .setColor(0x4c8dff)
     .setTitle(`New Application — ${type.name}`)
     .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-    .addFields(answers.slice(0, 25).map((a, i) => ({ name: `${i + 1}. ${a.label}`.slice(0, 256), value: a.answer.slice(0, 1024) || "​" })))
-    .setFooter({ text: `Applicant ID: ${user.id}${answers.length > 25 ? ` · ${answers.length - 25} more answer(s) on the dashboard` : ""}` })
+    .addFields(
+      answers.slice(0, 25).map((a, i) => {
+        const tag = typed.get(a.label);
+        // Keep the count when a long question is cut to fit Discord's 256.
+        const name = tag ? `${`${i + 1}. ${a.label}`.slice(0, 256 - tag.length - 3)} · ${tag}` : `${i + 1}. ${a.label}`.slice(0, 256);
+        return { name, value: a.answer.slice(0, 1024) || "​" };
+      })
+    )
+    .setFooter({
+      text: `Applicant ID: ${user.id}${typedTotal !== null ? ` · ${typedTotal} typed word${typedTotal === 1 ? "" : "s"} in all` : ""}${answers.length > 25 ? ` · ${answers.length - 25} more answer(s) on the dashboard` : ""}`,
+    })
     .setTimestamp();
 
   const customResponses = Array.isArray(type.customResponses) ? (type.customResponses as Array<{ label: string }>) : [];

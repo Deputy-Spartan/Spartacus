@@ -29,6 +29,7 @@ import {
   appHowToAnswer,
   appProgressBar,
   appWordCount,
+  appWordTag,
   clanRoleBareName,
   cleanClanRoles,
   appOptionsMax,
@@ -39,6 +40,7 @@ import {
   type AppFlow,
   type AppQuestion,
   type AppQuestionKind,
+  type AppWordCountStyle,
   type ClanRoleDef,
   type ClanRoleGroup,
 } from "@spartacus/shared";
@@ -232,8 +234,11 @@ function QuestionsEditor({
   questions,
   onChange,
   onOpenChange,
+  enforceMin = true,
 }: {
   questions: AppQuestion[];
+  /** Off: answers under the minimum still go through. */
+  enforceMin?: boolean;
   onChange: (next: AppQuestion[]) => void;
   /** Tells the live preview which question is open. */
   onOpenChange?: (i: number | null) => void;
@@ -400,7 +405,11 @@ function QuestionsEditor({
                       <span>
                         <span className="block text-sm">Minimum words</span>
                         <span className="block text-xs text-slate-500">
-                          {q.minWords ? `Answers under ${q.minWords} words are sent back and they're asked to write more.` : "0 = off. Stops one-word answers like \"yes\"."}
+                          {q.minWords
+                            ? enforceMin
+                              ? `Answers under ${q.minWords} words are sent back and they're asked to write more.`
+                              : `Shorter answers still go through. Staff see the count next to it.`
+                            : "0 = off. Stops one-word answers like \"yes\"."}
                         </span>
                       </span>
                       <input
@@ -1345,11 +1354,12 @@ function TypeDiscordPreview({
             color="#4C8DFF"
             author="shadowfox"
             title={`New Application — ${name}`}
-            fields={(qs.length ? qs : [tq("Their answers show here", "short", "")]).slice(0, 3).map((q, i) => ({
-              name: `${i + 1}. ${q.label || "Untitled question"}`,
-              value: q.options[1] ?? q.options[0] ?? SAMPLE_ANSWERS[i] ?? "…",
-            }))}
-            footer="Applicant ID: 000000000000000000"
+            fields={(qs.length ? qs : [tq("Their answers show here", "short", "")]).slice(0, 3).map((q, i) => {
+              const value = q.options[1] ?? q.options[0] ?? SAMPLE_ANSWERS[i] ?? "…";
+              const tag = flow.wordCountStaff && qs.length && !isChoiceKind(q.kind) ? `  · ${appWordTag(appWordCount(value), q.minWords ?? 0, flow.wordCountStyle)}` : "";
+              return { name: `${i + 1}. ${q.label || "Untitled question"}${tag}`, value };
+            })}
+            footer={`Applicant ID: 000000000000000000${flow.wordCountStaff && qs.some((q) => !isChoiceKind(q.kind)) ? " · typed words in all" : ""}`}
           />
           <DiscordButtonRow>
             <span className={stepKey === "accept" ? "rounded-lg ring-2 ring-white ring-offset-2 ring-offset-[#313338]" : ""}>
@@ -1408,6 +1418,8 @@ function TypeDiscordPreview({
   const q = qs[i];
   const words = appWordCount(tryText);
   const min = isChoiceKind(q.kind) ? 0 : q.minWords ?? 0;
+  // Once the test answer would be taken, show the stamp it gets in their DMs.
+  const stamp = flow.wordCountDm && !isChoiceKind(q.kind) && tryText.trim() !== "" && (!min || words >= min || !flow.enforceMinWords);
   return (
     <div>
       {label(`In Discord · question ${i + 1} of ${qs.length}`)}
@@ -1416,8 +1428,13 @@ function TypeDiscordPreview({
           color={flow.questionColor}
           author={flow.showNumber ? `${emoji}${name} · Question ${i + 1} of ${qs.length}` : null}
           title={q.label || "Untitled question"}
-          description={(q.hint ? `${q.hint}\n\n` : "") + `*${appHowToAnswer(q)}*` + (q.required ? "" : "\n*Optional, you can skip this one.*")}
-          footer={flow.showBar ? `${appProgressBar(i, qs.length)}  ${i + 1}/${qs.length}` : null}
+          description={(q.hint ? `${q.hint}\n\n` : "") + `*${appHowToAnswer(q, flow)}*` + (q.required ? "" : "\n*Optional, you can skip this one.*")}
+          footer={[
+            flow.showBar ? `${appProgressBar(i, qs.length)}  ${i + 1}/${qs.length}` : "",
+            stamp ? `✍️ ${appWordTag(words, min, flow.wordCountStyle)}` : "",
+          ]
+            .filter(Boolean)
+            .join("  ·  ") || null}
         />
         {q.kind === "buttons" && (
           <DiscordButtonRow>
@@ -1445,7 +1462,8 @@ function TypeDiscordPreview({
               <span className="text-slate-500">{min ? `Needs at least ${min} words.` : "Any answer goes through."}</span>
             ) : min && words < min ? (
               <span className="text-amber-300">
-                {words} of {min} words. Spartacus would send it back and ask for more.
+                {words} of {min} words.{" "}
+                {flow.enforceMinWords ? "Spartacus would send it back and ask for more." : "It goes through, and staff see it's short."}
               </span>
             ) : (
               <span className="text-emerald-400">✓ {words} words. Spartacus takes this answer.</span>
@@ -1693,7 +1711,19 @@ function TypeWizard({
                 </b>{" "}
                 <span className="text-slate-500">{qs.length === 0 ? "Pick an answer type below to add your first one." : qs.length < 5 ? "Try to have at least 5." : qs.length > 12 ? "That's a lot. Most people stop after about 10." : "Good amount."}</span>
               </p>
-              <QuestionsEditor questions={qs} onChange={(questions) => patch({ questions })} onOpenChange={setOpenQ} />
+              <div className="mb-3 rounded-lg border border-white/10 bg-base-950 px-3">
+                <SwitchRow
+                  label="Make them reach the minimum words"
+                  hint={
+                    flow.enforceMinWords
+                      ? "On: a shorter answer is sent back, and they type more before it counts."
+                      : "Off: shorter answers still go through. Staff see the word count next to them."
+                  }
+                  enabled={flow.enforceMinWords}
+                  onChange={(enforceMinWords) => setFlow({ enforceMinWords })}
+                />
+              </div>
+              <QuestionsEditor questions={qs} onChange={(questions) => patch({ questions })} onOpenChange={setOpenQ} enforceMin={flow.enforceMinWords} />
             </NeonCard>
           )}
 
@@ -1811,6 +1841,25 @@ function TypeWizard({
               <SwitchRow label="Show “Question 2 of 5”" hint="Small line at the top of each question" enabled={flow.showNumber} onChange={(showNumber) => setFlow({ showNumber })} />
               <SwitchRow label="Show progress bar" hint="▰▰▱▱▱ at the bottom of each question" enabled={flow.showBar} onChange={(showBar) => setFlow({ showBar })} />
               <SwitchRow label="Cancel button" hint="Lets them stop the application any time" enabled={flow.cancelButton} onChange={(cancelButton) => setFlow({ cancelButton })} />
+              <p className="mb-1 mt-5 text-xs uppercase tracking-wide text-slate-500">Word count on typed answers</p>
+              <SwitchRow label="Show it on their answer" hint="Stamps ✍️ 62 words on the question in their DMs once they answer" enabled={flow.wordCountDm} onChange={(wordCountDm) => setFlow({ wordCountDm })} />
+              <SwitchRow label="Show it to staff" hint="Next to each typed answer on the review post, plus the total" enabled={flow.wordCountStaff} onChange={(wordCountStaff) => setFlow({ wordCountStaff })} />
+              {(flow.wordCountDm || flow.wordCountStaff) && (
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      ["short", "62 words", "Just the count"],
+                      ["vs", "62 / 50 words", "Count and the minimum"],
+                      ["check", "✓ 62 words", "✗ when it's short"],
+                    ] as Array<[AppWordCountStyle, string, string]>
+                  ).map(([s, l, d]) => (
+                    <button key={s} type="button" aria-pressed={flow.wordCountStyle === s} onClick={() => setFlow({ wordCountStyle: s })} className={chipClass(flow.wordCountStyle === s)}>
+                      <span className="block font-medium">{l}</span>
+                      <span className="block text-xs text-slate-500">{d}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </NeonCard>
           )}
 

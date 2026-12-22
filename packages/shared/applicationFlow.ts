@@ -28,7 +28,17 @@ export interface AppFlow {
   showNumber: boolean;
   showBar: boolean;
   cancelButton: boolean;
+  // On: an answer under a question's minimum words is sent back. Off: it
+  // goes through, and staff can see it's short.
+  enforceMinWords: boolean;
+  // Stamp "62 words" on the answered question in their DMs / on the staff post.
+  wordCountDm: boolean;
+  wordCountStaff: boolean;
+  wordCountStyle: AppWordCountStyle;
 }
+
+export type AppWordCountStyle = "short" | "vs" | "check";
+export const APP_WORD_COUNT_STYLES: AppWordCountStyle[] = ["short", "vs", "check"];
 
 export const APP_KINDS: AppQuestionKind[] = ["short", "long", "buttons", "menu"];
 export const APP_BUTTON_STYLES: AppButtonStyle[] = ["primary", "secondary", "success", "danger"];
@@ -54,6 +64,10 @@ export const APP_FLOW_DEFAULTS: AppFlow = {
   showNumber: true,
   showBar: true,
   cancelButton: true,
+  enforceMinWords: true,
+  wordCountDm: true,
+  wordCountStaff: true,
+  wordCountStyle: "short",
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -125,6 +139,10 @@ export function cleanAppFlow(raw: unknown): AppFlow {
     showNumber: typeof r.showNumber === "boolean" ? r.showNumber : d.showNumber,
     showBar: typeof r.showBar === "boolean" ? r.showBar : d.showBar,
     cancelButton: typeof r.cancelButton === "boolean" ? r.cancelButton : d.cancelButton,
+    enforceMinWords: typeof r.enforceMinWords === "boolean" ? r.enforceMinWords : d.enforceMinWords,
+    wordCountDm: typeof r.wordCountDm === "boolean" ? r.wordCountDm : d.wordCountDm,
+    wordCountStaff: typeof r.wordCountStaff === "boolean" ? r.wordCountStaff : d.wordCountStaff,
+    wordCountStyle: APP_WORD_COUNT_STYLES.includes(r.wordCountStyle as AppWordCountStyle) ? (r.wordCountStyle as AppWordCountStyle) : d.wordCountStyle,
   };
 }
 
@@ -140,14 +158,26 @@ export function appProgressBar(index: number, total: number): string {
   return "▰".repeat(filled) + "▱".repeat(width - filled);
 }
 
-export function appHowToAnswer(q: AppQuestion): string {
+// "62 words", "62 / 50 words" or "✓ 62 words" (✗ when under the minimum,
+// which only happens when short answers are allowed through).
+export function appWordTag(count: number, min: number, style: AppWordCountStyle): string {
+  const w = `word${count === 1 ? "" : "s"}`;
+  if (style === "vs" && min > 0) return `${count} / ${min} words`;
+  if (style === "check" && min > 0) return `${count >= min ? "✓" : "✗"} ${count} ${w}`;
+  return `${count} ${w}`;
+}
+
+export function appHowToAnswer(q: AppQuestion, flow?: Pick<AppFlow, "enforceMinWords">): string {
+  const min = q.minWords
+    ? flow?.enforceMinWords === false
+      ? `aim for at least ${q.minWords} words`
+      : `at least ${q.minWords} words`
+    : "";
   switch (q.kind) {
     case "short":
-      return q.minWords ? `Type your answer below (at least ${q.minWords} words).` : "Type your answer below.";
+      return min ? `Type your answer below (${min}).` : "Type your answer below.";
     case "long":
-      return q.minWords
-        ? `Type your answer below (at least ${q.minWords} words). It can be a few lines.`
-        : "Type your answer below. It can be a few lines.";
+      return min ? `Type your answer below (${min}). It can be a few lines.` : "Type your answer below. It can be a few lines.";
     case "buttons":
       return "Tap a button below.";
     case "menu":

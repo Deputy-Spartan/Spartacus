@@ -37,8 +37,11 @@ import {
   cleanAppFlow,
   cleanAppQuestions,
   cleanAppReview,
+  cleanAppDecide,
+  appReasonWords,
   isChoiceKind,
   type AppReviewSetup,
+  type AppDecide,
   type AppButtonStyle,
   type AppFlow,
   type AppQuestion,
@@ -61,14 +64,16 @@ import {
   type ApplicationTypeRow,
   type DiscordChannelOption,
   type DiscordRoleOption,
+  type TrialCallRow,
 } from "../../../../lib/api";
 
-type Tab = "panels" | "types" | "submissions" | "settings";
+type Tab = "panels" | "types" | "submissions" | "trial" | "settings";
 
 const TABS: Array<{ key: Tab; label: string; icon: string }> = [
   { key: "types", label: "Applications", icon: "📝" },
   { key: "panels", label: "Panels", icon: "📌" },
   { key: "submissions", label: "Submissions", icon: "📥" },
+  { key: "trial", label: "Trial Mods", icon: "📋" },
   { key: "settings", label: "Settings", icon: "⚙️" },
 ];
 
@@ -157,6 +162,7 @@ export default function ApplicationsPage({ params }: { params: { guildId: string
       {tab === "panels" && <PanelsTab guildId={params.guildId} onGoToTypes={() => setTab("types")} />}
       {tab === "types" && <TypesTab guildId={params.guildId} onGoToPanels={() => setTab("panels")} />}
       {tab === "submissions" && <SubmissionsTab guildId={params.guildId} />}
+      {tab === "trial" && <TrialReport guildId={params.guildId} />}
       {tab === "settings" && <SettingsTab guildId={params.guildId} />}
     </div>
   );
@@ -1172,6 +1178,7 @@ const TYPE_STEPS: WizardStep[] = [
   { key: "name", label: "Name", title: "Name your application", intro: "This is what members see on the apply button and in /apply.", tip: "Keep the name short, like \"Moderator\" or \"Clan member\". The description is one line that says who should apply." },
   { key: "questions", label: "Questions", title: "Add your questions", intro: "Spartacus sends these in the member's DMs, one at a time. Tap a question to open it and change it.", tip: "Ask 5–10 questions. Use buttons for quick facts (age, yes/no) and long answers for \"why\" and \"what would you do\". Set Minimum words so people can't just answer \"yes\"." },
   { key: "review", label: "Where it goes", title: "Where finished applications go", intro: "When someone finishes, Spartacus posts their answers in this channel with Accept and Deny buttons.", tip: "Pick a channel only staff can see. Ping the role that should check it, so nobody misses one." },
+  { key: "decide", label: "Who decides", title: "Who can accept and deny", intro: "Pick who has the final say, and who makes a call that a higher role has to check first. Nothing happens to the applicant until a trial call is checked.", tip: "Put Trial Mods under Needs a check. Their calls show on the Trial Mods tab, so you can see how they judge before giving them more access." },
   { key: "accept", label: "If accepted", title: "What happens when staff accept", intro: "Spartacus does this the moment someone presses Accept. Nothing to do by hand.", tip: "Give a starter role (like Trial Mod) instead of the full one, so new people can prove themselves first." },
   { key: "messages", label: "Messages", title: "The DMs members get", intro: "What Spartacus says when they start, when they finish, and when they're accepted or denied. Leave any box empty to use the default.", tip: "Tell people when they'll hear back. It stops \"did you get my application?\" messages." },
   { key: "look", label: "Look", title: "How the questions look", intro: "The colour and extras on every question in their DMs. The preview changes right away.", tip: "Leave the progress bar on. People finish more often when they can see how many are left." },
@@ -1526,6 +1533,8 @@ function TypeWizard({
   const key = steps[step].key;
   const qs = t.questions ?? [];
   const rv = cleanAppReview(t.review);
+  const dc = cleanAppDecide(t.decide);
+  const setDc = (c: Partial<AppDecide>) => setT((x) => ({ ...x, decide: { ...cleanAppDecide(x.decide), ...c } }));
   const setRv = (c: Partial<AppReviewSetup>) => setT((x) => ({ ...x, review: { ...cleanAppReview(x.review), ...c } }));
 
   function blockerFor(k: string): string | null {
@@ -1874,6 +1883,100 @@ function TypeWizard({
             </NeonCard>
           )}
 
+          {key === "decide" && (
+            <div className="space-y-4">
+              <NeonCard>
+                <p className="font-medium">✅ Final say</p>
+                <p className="mb-3 text-xs text-slate-500">Their Accept or Deny goes through right away. They also confirm or overrule trial calls. People who can manage the server always have the final say.</p>
+                <RoleChipPicker guildId={guildId} value={dc.finalRoleIds} onChange={(ids) => setDc({ finalRoleIds: ids, trialRoleIds: dc.trialRoleIds.filter((id) => !ids.includes(id)) })} />
+              </NeonCard>
+              <NeonCard>
+                <p className="font-medium">⏳ Needs a check</p>
+                <p className="mb-3 text-xs text-slate-500">Their Accept or Deny is only a suggestion. A final-say role has to press Confirm or Overrule before anything happens.</p>
+                <RoleChipPicker guildId={guildId} value={dc.trialRoleIds} onChange={(ids) => setDc({ trialRoleIds: ids, finalRoleIds: dc.finalRoleIds.filter((id) => !ids.includes(id)) })} />
+                {dc.trialRoleIds.length > 0 && (
+                  <>
+                    <SwitchRow label="Ping the final-say roles" hint="Posts a ping when a trial call is waiting to be checked" enabled={dc.pingFinal} onChange={(pingFinal) => setDc({ pingFinal })} />
+                    <SwitchRow label="Tell the trial mod the outcome" hint="DMs them when their call is confirmed or overruled, with the reason" enabled={dc.tellTrial} onChange={(tellTrial) => setDc({ tellTrial })} />
+                    <SwitchRow label="One trial call per application" hint="Off lets every trial mod add their own call before the check" enabled={dc.oneTrial} onChange={(oneTrial) => setDc({ oneTrial })} />
+                  </>
+                )}
+              </NeonCard>
+              <NeonCard>
+                <p className="font-medium">✍️ Reason for the decision</p>
+                <SwitchRow label="Ask why" hint="A pop-up asks for a short reason before the decision goes through" enabled={dc.reasonOn} onChange={(reasonOn) => setDc({ reasonOn })} />
+                {dc.reasonOn && (
+                  <>
+                    <p className="mb-1 mt-4 text-xs uppercase tracking-wide text-slate-500">Ask when they</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {(
+                        [
+                          ["both", "Accept or deny"],
+                          ["accept", "Accept only"],
+                          ["deny", "Deny only"],
+                        ] as Array<[AppDecide["reasonFor"], string]>
+                      ).map(([k, l]) => (
+                        <button key={k} type="button" aria-pressed={dc.reasonFor === k} onClick={() => setDc({ reasonFor: k })} className={chipClass(dc.reasonFor === k)}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mb-1 mt-4 text-xs uppercase tracking-wide text-slate-500">Ask who</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(
+                        [
+                          ["all", "Everyone", "Final say and trial roles"],
+                          ["trial", "Trial roles only", "Final say decides with one tap"],
+                        ] as Array<[AppDecide["reasonWho"], string, string]>
+                      ).map(([k, l, d]) => (
+                        <button key={k} type="button" aria-pressed={dc.reasonWho === k} onClick={() => setDc({ reasonWho: k })} className={chipClass(dc.reasonWho === k)}>
+                          <span className="block font-medium">{l}</span>
+                          <span className="block text-xs text-slate-500">{d}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mb-1 mt-4 text-xs uppercase tracking-wide text-slate-500">Minimum words</p>
+                    <div className="flex items-center gap-2">
+                      <button type="button" className="h-9 w-9 rounded-lg border border-white/10" onClick={() => setDc({ minWords: Math.max(0, dc.minWords - 5) })} aria-label="5 fewer">
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        max={200}
+                        value={dc.minWords}
+                        onChange={(e) => setDc({ minWords: Math.max(0, Math.min(200, Math.round(Number(e.target.value) || 0))) })}
+                        className="w-20 rounded-lg border border-white/10 bg-base-950 px-2 py-1.5 text-center text-sm"
+                        aria-label="Minimum words"
+                      />
+                      <button type="button" className="h-9 w-9 rounded-lg border border-white/10" onClick={() => setDc({ minWords: Math.min(200, dc.minWords + 5) })} aria-label="5 more">
+                        +
+                      </button>
+                      <span className="text-xs text-slate-500">{dc.minWords ? `about ${Math.max(1, Math.round(dc.minWords / 12))} sentence${dc.minWords > 12 ? "s" : ""}` : "no minimum"}</span>
+                    </div>
+                    <SwitchRow label="Enforce the minimum" hint="On: too short is sent back to try again, words kept. Off: it goes through, marked ⚠️ short" enabled={dc.enforce} onChange={(enforce) => setDc({ enforce })} />
+                    <p className="mb-1 mt-4 text-xs uppercase tracking-wide text-slate-500">Send the reason to the applicant</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {(
+                        [
+                          ["never", "Never", "Staff only"],
+                          ["deny", "When denied", "So they know what to fix"],
+                          ["both", "Always", "Accept and deny"],
+                        ] as Array<[AppDecide["toApplicant"], string, string]>
+                      ).map(([k, l, d]) => (
+                        <button key={k} type="button" aria-pressed={dc.toApplicant === k} onClick={() => setDc({ toApplicant: k })} className={chipClass(dc.toApplicant === k)}>
+                          <span className="block font-medium">{l}</span>
+                          <span className="block text-xs text-slate-500">{d}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-slate-500">Trial mods&apos; reasons are never sent to the applicant. Only the final reason is.</p>
+                  </>
+                )}
+              </NeonCard>
+            </div>
+          )}
+
           {key === "rate" && (
             <div className="space-y-4">
               <NeonCard>
@@ -1939,6 +2042,7 @@ function TypeWizard({
                     ["Questions", qs.length ? `${qs.length} question${qs.length === 1 ? "" : "s"}${qs.some((q) => q.minWords) ? ` · ${qs.filter((q) => q.minWords).length} with a word minimum` : ""}` : null, "questions"],
                     ["Goes to", channelName(channels, t.reviewChannelId) ?? (hasDefaultChannel ? "Default log channel" : null), "review"],
                     ["Pings", roleNames(roles, t.staffRoleIds).join(", ") || "Nobody (optional)", "review"],
+                    ["Who decides", `${dc.finalRoleIds.length ? roleNames(roles, dc.finalRoleIds).join(", ") : "Server managers"}${dc.trialRoleIds.length ? ` · ${roleNames(roles, dc.trialRoleIds).join(", ")} need a check` : ""}${dc.reasonOn ? ` · reason${dc.minWords ? ` (${dc.minWords}+ words)` : ""}` : ""}`, "decide"],
                     ["If accepted", (t.acceptRoleIds ?? []).length ? `Gives ${roleNames(roles, t.acceptRoleIds).join(", ")}` : "No role (optional)", "accept"],
                     ["Messages", [t.introMessage, t.submittedMessage, t.acceptMessage, t.denyMessage].filter(Boolean).length ? "Your own wording" : "Default wording", "messages"],
                     ["Look", `${flow.showBar ? "Progress bar" : "No bar"} · ${flow.cancelButton ? "Cancel button" : "No Cancel button"}`, "look"],
@@ -2723,6 +2827,107 @@ function SettingsTab({ guildId }: { guildId: string }) {
         <p className="text-xs text-slate-500 mb-2">Pinged on every submission in addition to each type's own staff roles.</p>
         <RoleChipPicker guildId={guildId} value={settings.supportRoleIds} onChange={(ids) => persist({ ...settings, supportRoleIds: ids })} />
       </NeonCard>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Trial Mods: every trial call, and whether a final-say role agreed.
+// ---------------------------------------------------------------------------
+
+function TrialReport({ guildId }: { guildId: string }) {
+  const [calls, setCalls] = useState<TrialCallRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .getApplicationTrialReport(guildId)
+      .then((r) => setCalls(r.calls))
+      .catch((e: Error) => setError(e.message || "Couldn't load the report."));
+  }, [guildId]);
+
+  if (error) return <FormError message={error} />;
+  if (!calls) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!calls.length)
+    return (
+      <EmptyState
+        icon="📋"
+        title="No trial calls yet"
+        desc="Edit an application, open the Who decides step, and put your Trial Mod role under Needs a check. Every call they make shows up here."
+      />
+    );
+
+  const people = [...new Set(calls.map((c) => c.by))].map((by) => {
+    const mine = calls.filter((c) => c.by === by);
+    const checked = mine.filter((c) => c.final);
+    const agreed = checked.filter((c) => c.final === c.decision).length;
+    const avg = Math.round(mine.reduce((n, c) => n + appReasonWords(c.reason || ""), 0) / mine.length);
+    return { by, name: mine[0].byName, mine, checked: checked.length, agreed, avg };
+  });
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-slate-400">Every call a Trial Mod made in the last 6 months, and whether a final-say role agreed. Use it to decide who&apos;s ready for more access.</p>
+      {people.map((p) => {
+        const pct = p.checked ? Math.round((p.agreed / p.checked) * 100) : null;
+        return (
+          <NeonCard key={p.by}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-lg font-semibold">{p.name}</p>
+              <span className={`font-bold ${pct === null ? "text-slate-500" : pct >= 75 ? "text-emerald-400" : pct >= 50 ? "text-amber-300" : "text-red-400"}`}>
+                {pct === null ? "No checked calls yet" : `${pct}% agreed`}
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <StatCard label="Calls made" value={p.mine.length} />
+              <StatCard label="Confirmed" value={p.agreed} />
+              <StatCard label="Overruled" value={p.checked - p.agreed} />
+              <StatCard label="Avg reason" value={`${p.avg} words`} />
+            </div>
+            <button type="button" onClick={() => setOpen(open === p.by ? null : p.by)} className="mt-3 text-sm text-neon-blue hover:underline">
+              {open === p.by ? "Hide their calls" : `Show their ${p.mine.length} call${p.mine.length === 1 ? "" : "s"}`}
+            </button>
+            {open === p.by && (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs uppercase text-slate-500">
+                      <th className="py-1.5 pr-3">Applicant</th>
+                      <th className="py-1.5 pr-3">Their call</th>
+                      <th className="py-1.5">Checked</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {p.mine.map((c) => (
+                      <tr key={c.applicationId + c.at} className="border-t border-white/5 align-top">
+                        <td className="py-2 pr-3">
+                          {c.applicant}
+                          <span className="block text-xs text-slate-500">{c.type} · {new Date(c.at).toLocaleDateString()}</span>
+                        </td>
+                        <td className="py-2 pr-3">
+                          {c.decision === "accept" ? "✅ Accept" : "❌ Deny"}
+                          {c.reason && <span className="block text-xs text-slate-400">“{c.reason}”{c.short ? " ⚠️ short" : ""}</span>}
+                        </td>
+                        <td className="py-2">
+                          {!c.final ? (
+                            <span className="text-amber-300">⏳ Waiting</span>
+                          ) : (
+                            <>
+                              <span className={c.final === c.decision ? "text-emerald-400" : "text-red-400"}>{c.final === c.decision ? "✓ Confirmed" : "↩️ Overruled"}</span>
+                              {c.finalBy && <span className="text-slate-500"> by {c.finalBy}</span>}
+                              {c.finalReason && <span className="block text-xs text-slate-400">“{c.finalReason}”</span>}
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </NeonCard>
+        );
+      })}
     </div>
   );
 }

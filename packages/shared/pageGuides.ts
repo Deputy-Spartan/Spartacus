@@ -980,6 +980,23 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     members: ["See the countdown in the channel, shown in their own time zone.", "Get one ping when it's posted, and one more at the end only if you turned that on."],
     tips: ["The big clock is updated once a minute. Edits never send a notification.", "Use +5 min to push a running timer back, or Stop to remove the post."],
   },
+  "/multi-part-polls": {
+    title: "Multi-part Polls",
+    purpose: "A vote in parts. Each button can lead to a different next question, and any part can take a written answer. Good for picking a night, then a time.",
+    before: ["A channel to post in. Roles to ping, if you want."],
+    steps: [
+      "Tap + New multi-part poll. Start from the meeting vote or blank, give it a title and pick the channel.",
+      "Add parts. For each button, pick where it goes next: a later part, or Finish. Turn on ✏️ write your own where people might need another answer.",
+      "Check the Paths step: every part needs something leading to it.",
+      "Pick who sees results and when it closes, then tap Post the vote.",
+    ],
+    members: ["Tap 🗳️ Vote and answer one question at a time in a private message. Back undoes the last answer.", "Change their vote later, when that is turned on."],
+    tips: [
+      "Try every path in the Try it box before posting.",
+      "Written answers that match (friday, Friday!) count as one.",
+      "Close, reopen, change who sees results, or remove a vote any time from this page.",
+    ],
+  },
   "/reviews": {
     title: "Reviews",
     purpose: "A review button for anything: the server, a stream, the store, staff, an event. Members pick 1–5 stars and answer up to 5 questions, and each review becomes its own forum post.",

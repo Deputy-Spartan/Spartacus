@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { Prisma, prisma } from "@spartacus/db";
-import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanAppReview, cleanIdList, cleanRoleIds } from "@spartacus/shared";
+import { appPanelComponents, clanRoleBareName, cleanClanRoles, cleanAppFlow, cleanAppQuestions, cleanAppReview, cleanAppDecide, cleanAppCalls, cleanIdList, cleanRoleIds } from "@spartacus/shared";
 import { createGuildRole, deleteChannelMessage, editChannelMessage, forgetGuildRoles, getGuildRoles } from "../lib/discordRest";
 import { getBotClient } from "../lib/botClient";
 import { memberNames } from "../lib/memberNames";
@@ -226,6 +226,7 @@ router.post("/guilds/:guildId/application-types", requireAuth, requireGuildPermi
       acceptRoleIds: cleanRoleIds(req.body.acceptRoleIds),
       removeRoleIds: cleanRoleIds(req.body.removeRoleIds),
       slashCommand: req.body.slashCommand === true,
+      decide: req.body.decide === undefined ? Prisma.JsonNull : (cleanAppDecide(req.body.decide) as unknown as Prisma.InputJsonValue),
       review: req.body.review === undefined ? Prisma.JsonNull : (cleanAppReview(req.body.review) as unknown as Prisma.InputJsonValue),
       enabled: req.body.enabled !== false,
     },
@@ -254,6 +255,7 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
   if (req.body.questions !== undefined) data.questions = cleanAppQuestions(req.body.questions);
   if (req.body.flow !== undefined) data.flow = cleanAppFlow(req.body.flow);
   if (req.body.review !== undefined) data.review = cleanAppReview(req.body.review);
+  if (req.body.decide !== undefined) data.decide = cleanAppDecide(req.body.decide);
   if (req.body.acceptRoleIds !== undefined) data.acceptRoleIds = cleanRoleIds(req.body.acceptRoleIds);
   if (req.body.removeRoleIds !== undefined) data.removeRoleIds = cleanRoleIds(req.body.removeRoleIds);
   const row = await prisma.applicationType.update({ where: { id: req.params.id }, data });
@@ -263,6 +265,29 @@ router.patch("/guilds/:guildId/application-types/:id", requireAuth, requireGuild
     for (const p of panels) if (cleanIdList(p.typeIds).includes(row.id)) await refreshPanelButtons(p.id).catch(() => null);
   }
   res.json(row);
+});
+
+// Trial Mod report card: every trial call, and whether a final-say role agreed.
+router.get("/guilds/:guildId/application-trial-report", requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const since = new Date(Date.now() - 180 * 86_400_000);
+  const rows = await prisma.application.findMany({ where: { guildId, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, take: 500 });
+  const withCalls = rows.filter((r) => cleanAppCalls(r.calls).length);
+  const types = await prisma.applicationType.findMany({ where: { guildId }, select: { id: true, name: true } });
+  const ids = [...new Set(withCalls.flatMap((r) => [r.userId, ...(r.reviewedBy ? [r.reviewedBy] : [])]))];
+  const names = await memberNames(guildId, ids).catch(() => ({}) as Record<string, string>);
+  const calls = withCalls.flatMap((r) =>
+    cleanAppCalls(r.calls).map((c) => ({
+      ...c,
+      applicationId: r.id,
+      applicant: names[r.userId] ?? r.userId,
+      type: types.find((t) => t.id === r.typeId)?.name ?? "Application",
+      final: r.status === "PENDING" ? null : r.status === "ACCEPTED" ? "accept" : "deny",
+      finalBy: r.reviewedBy ? (names[r.reviewedBy] ?? r.reviewedBy) : null,
+      finalReason: r.reason,
+    }))
+  );
+  res.json({ calls });
 });
 
 router.delete("/guilds/:guildId/application-types/:id", requireAuth, requireGuildPermission, ownedByGuild("applicationType"), async (req, res) => {

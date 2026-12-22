@@ -43,6 +43,8 @@ export * from "./raidAlerts";
 export * from "./timers";
 export * from "./questionnaires";
 export * from "./reviews";
+export * from "./multiPolls";
+export * from "./appDecide";
 export * from "./writeInPolls";
 export * from "./channelLockText";
 export * from "./channelLockImage";

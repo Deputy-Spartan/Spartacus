@@ -256,6 +256,7 @@ export { postTimer, refreshTimer, stopTimer, clanServerStart } from "./modules/u
 export { syncInfoPost, removeInfoPost } from "./modules/utility/infoPosts";
 export { syncQuestionnaire, removeQuestionnaire } from "./modules/utility/questionnaires";
 export { syncWriteInPoll, removeWriteInPoll } from "./modules/utility/writeInPolls";
+export { syncMultiPoll, removeMultiPoll } from "./modules/utility/multiPolls";
 export { syncLockAutomod, removeLockAutomod, syncGuildLockAutomod } from "./modules/utility/channelLockAutomod";
 export { syncTempPanel } from "./modules/community/tempChannelPanel";
 export { logDashboardChange } from "./modules/logging/logger";
@@ -343,6 +344,7 @@ export function startBot() {
     startMemberSave(c);
     extra.startTimeoutWatch(c);
     extra.startWeeklyReport(c);
+    void import("./modules/utility/multiPolls").then((m) => m.startMultiPollCloser(c));
     startEventSyncJob(c);
     startStatChannelsJob(c);
     startStatusChannelPosterJob(c);

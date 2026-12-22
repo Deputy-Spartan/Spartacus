@@ -14,6 +14,10 @@ import {
   PermissionFlagsBits,
   StringSelectMenuBuilder,
   StringSelectMenuInteraction,
+  TextInputBuilder,
+  TextInputStyle,
+  ModalBuilder,
+  type ModalSubmitInteraction,
   User,
 } from "discord.js";
 import {
@@ -30,7 +34,18 @@ import {
   isChoiceKind,
   appWordCount,
   appWordTag,
+  appNeedsReason,
+  appReasonWords,
+  appTierOf,
+  cleanAppCalls,
+  cleanAppDecide,
+  flipDecision,
+  type AppCall,
+  type AppDecide,
+  type AppDecision,
+  type AppTier,
 } from "@spartacus/shared";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { replyBody } from "../../lib/replyEmbed";
 import { isModuleEnabled } from "../../lib/moduleGate";
@@ -574,31 +589,32 @@ async function finalizeApplication(client: Client, user: User, guildId: string, 
     })
     .setTimestamp();
 
-  const customResponses = Array.isArray(type.customResponses) ? (type.customResponses as Array<{ label: string }>) : [];
-
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`application:${application.id}:accept`).setLabel("Accept").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`application:${application.id}:deny`).setLabel("Deny").setStyle(ButtonStyle.Danger),
-    // Extra staff-defined buttons (capped at 3 in the dashboard) — each just
-    // DMs the applicant its message and doesn't touch the status.
-    ...customResponses.slice(0, 3).map((r, i) =>
-      new ButtonBuilder().setCustomId(`application:${application.id}:custom:${i}`).setLabel(r.label.slice(0, 80)).setStyle(ButtonStyle.Secondary)
-    )
-  );
+  const rows = reviewRows(application.id, type, [], cleanAppDecide(type.decide));
 
   const sent = await reviewChannel
-    .send({ content: pingRoles.map((r) => `<@&${r}>`).join(" ") || undefined, embeds: [embed], components: [row] })
+    .send({ content: pingRoles.map((r) => `<@&${r}>`).join(" ") || undefined, embeds: [embed], components: rows })
     .catch(() => null);
   if (sent) await prisma.application.update({ where: { id: application.id }, data: { reviewMessageId: sent.id } });
 }
 
+type ReviewAction = "accept" | "deny" | "confirm" | "overrule";
+type ReviewInteraction = ButtonInteraction | ModalSubmitInteraction;
+type AppRow = NonNullable<Awaited<ReturnType<typeof prisma.application.findUnique>>>;
+
+const CALL_FIELD = "🗳️ Trial call";
+const WAIT_FIELD = "⏳ Waiting for a check";
+const REASON_FIELD = "✍️ Reason";
+const ASK: Record<ReviewAction, string> = { accept: "Why accept?", deny: "Why deny?", confirm: "Why confirm this call?", overrule: "Why overrule this call?" };
+
+// A reason that was too short, kept so "Try again" opens the box with their words still in it.
+const retryText = new Map<string, string>();
+
 // Gives and takes away the roles set for this type. Returns a short line for
 // the review embed's footer.
-async function applyAcceptRoles(interaction: ButtonInteraction, userId: string, type: TypeRow | null): Promise<string> {
+async function applyAcceptRoles(guild: Guild | null, actorTag: string, userId: string, type: TypeRow | null): Promise<string> {
   const give = cleanRoleIds(type?.acceptRoleIds);
   const take = cleanRoleIds(type?.removeRoleIds).filter((id) => !give.includes(id));
   if (!give.length && !take.length) return "";
-  const guild = interaction.guild;
   const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
   if (!guild) return "";
   if (!member) return give.length ? " · Not in the server yet: roles are given when they join" : "";
@@ -609,7 +625,7 @@ async function applyAcceptRoles(interaction: ButtonInteraction, userId: string, 
   };
   const toGive = give.map(usable).filter((r) => r !== null);
   const toTake = take.map(usable).filter((r) => r !== null && member.roles.cache.has(r.id));
-  const reason = `Application accepted by ${interaction.user.tag}`;
+  const reason = `Application accepted by ${actorTag}`;
   let failed = false;
   if (toGive.length) await member.roles.add(toGive.map((r) => r!.id), reason).catch(() => (failed = true));
   if (toTake.length) await member.roles.remove(toTake.map((r) => r!.id), reason).catch(() => (failed = true));
@@ -621,51 +637,188 @@ async function applyAcceptRoles(interaction: ButtonInteraction, userId: string, 
   return bits.length ? ` · ${bits.join(" · ")}` : "";
 }
 
-export async function handleApplicationReview(interaction: ButtonInteraction, applicationId: string, decision: "accept" | "deny") {
-  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-    await interaction.reply({ content: "You don't have permission to review applications.", ephemeral: true });
-    return;
-  }
+function memberRoleIds(i: ReviewInteraction): string[] {
+  const roles = i.member?.roles;
+  if (!roles) return [];
+  return Array.isArray(roles) ? roles : [...roles.cache.keys()];
+}
+const actorName = (i: ReviewInteraction) =>
+  (i.member && "displayName" in i.member ? i.member.displayName : i.member?.nick) ?? i.user.globalName ?? i.user.username;
+const checkers = (d: AppDecide) => (d.finalRoleIds.length ? d.finalRoleIds.map((r) => `<@&${r}>`).join(" or ") : "a server manager");
+const decisionWord = (d: AppDecision) => (d === "accept" ? "Accept" : "Deny");
+const wordsLine = (text: string, d: AppDecide, short: boolean) => `*${appReasonWords(text)} words${short ? ` · ⚠️ under ${d.minWords}` : ""}*`;
 
+/** Who's pressing, and what their press means. Returns a sentence when they can't. */
+async function checkPress(
+  i: ReviewInteraction,
+  applicationId: string,
+  action: ReviewAction
+): Promise<string | { application: AppRow; type: TypeRow | null; d: AppDecide; tier: AppTier; decision: AppDecision; calls: AppCall[] }> {
   const application = await prisma.application.findUnique({ where: { id: applicationId } });
-  if (!application) {
-    await interaction.reply({ content: "This application no longer exists.", ephemeral: true });
-    return;
-  }
-  if (application.status !== "PENDING") {
-    await interaction.reply({ content: `This application was already ${application.status.toLowerCase()}.`, ephemeral: true });
-    return;
-  }
-
+  if (!application) return "This application no longer exists.";
   const type = application.typeId ? await prisma.applicationType.findUnique({ where: { id: application.typeId } }) : null;
+  const d = cleanAppDecide(type?.decide);
+  const tier = appTierOf(d, memberRoleIds(i), !!i.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
+  if (!tier) return "You don't have permission to review applications.";
+  if (application.status !== "PENDING") return `This application was already ${application.status.toLowerCase()}.`;
+  const calls = cleanAppCalls(application.calls);
+  if (action === "confirm" || action === "overrule") {
+    if (!calls.length) return "There's no trial call to check on this one.";
+    if (tier !== "final") return `⏳ This needs a check from ${checkers(d)}.`;
+    return { application, type, d, tier, calls, decision: action === "confirm" ? calls[0].decision : flipDecision(calls[0].decision) };
+  }
+  if (tier === "trial") {
+    if (calls.some((c) => c.by === i.user.id)) return "You already made a call on this one. It's waiting for a check.";
+    if (calls.length && d.oneTrial) return `${calls[0].byName} already made a call. It's waiting for a check.`;
+  }
+  return { application, type, d, tier, calls, decision: action };
+}
+
+async function reviewMessage(i: ReviewInteraction, application: AppRow, type: TypeRow | null): Promise<Message | null> {
+  if (!application.reviewMessageId) return null;
+  const here = i.channel && "messages" in i.channel ? await i.channel.messages.fetch(application.reviewMessageId).catch(() => null) : null;
+  if (here) return here;
+  const settings = await prisma.applicationSettings.findUnique({ where: { guildId: application.guildId } });
+  const channelId = type?.reviewChannelId ?? settings?.logChannelId;
+  const channel = channelId ? await i.client.channels.fetch(channelId).catch(() => null) : null;
+  return isSendableChannel(channel) ? await channel.messages.fetch(application.reviewMessageId).catch(() => null) : null;
+}
+
+// The Accept / Deny row, or Confirm / Overrule while a trial call waits; staff's own reply buttons after.
+function reviewRows(applicationId: string, type: TypeRow | null, calls: AppCall[], d: AppDecide) {
+  const b = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`application:${applicationId}:${id}`).setLabel(label).setStyle(style);
+  const buttons = calls.length
+    ? [
+        b("confirm", calls.length > 1 ? "✓ Go with the first call" : "✓ Confirm", ButtonStyle.Success),
+        b("overrule", calls.length > 1 ? "↩️ Do the opposite" : "↩️ Overrule", ButtonStyle.Danger),
+        ...(d.oneTrial ? [] : [b("accept", "Accept", ButtonStyle.Secondary), b("deny", "Deny", ButtonStyle.Secondary)]),
+      ]
+    : [b("accept", "Accept", ButtonStyle.Success), b("deny", "Deny", ButtonStyle.Danger)];
+  const customResponses = Array.isArray(type?.customResponses) ? (type!.customResponses as Array<{ label: string }>) : [];
+  // Extra staff-defined buttons (capped at 3): each just DMs the applicant its message.
+  buttons.push(...customResponses.slice(0, 3).map((r, i) => b(`custom:${i}`, r.label.slice(0, 80), ButtonStyle.Secondary)));
+  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
+  for (let k = 0; k < buttons.length; k += 5) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(k, k + 5)));
+  return rows;
+}
+
+function reviewEmbed(original: Message | null, calls: AppCall[], d: AppDecide, final?: { decision: AppDecision; reason: string; short: boolean }) {
+  const e = original?.embeds[0] ? EmbedBuilder.from(original.embeds[0]) : new EmbedBuilder().setTitle("Application");
+  const base = (e.data.fields ?? []).filter((f) => !f.name.startsWith(CALL_FIELD) && !f.name.startsWith(WAIT_FIELD) && !f.name.startsWith(REASON_FIELD));
+  const extra = calls.map((c) => ({
+    name: `${CALL_FIELD} · ${c.byName} says ${decisionWord(c.decision)}`.slice(0, 256),
+    value: `${c.reason ? `> ${c.reason.slice(0, 850).replace(/\n/g, "\n> ")}\n${wordsLine(c.reason, d, c.short)}` : "No reason given."}${final ? `\n${final.decision === c.decision ? "✓ Agreed" : "↩️ Overruled"}` : ""}`.slice(0, 1024),
+  }));
+  if (!final && calls.length) extra.push({ name: WAIT_FIELD, value: `Nothing happens to the applicant until ${checkers(d)} presses Confirm or Overrule.` });
+  if (final?.reason) extra.push({ name: `${REASON_FIELD} · ${final.decision === "accept" ? "Accepted" : "Denied"}`, value: `${final.reason.slice(0, 950)}\n${wordsLine(final.reason, d, final.short)}`.slice(0, 1024) });
+  e.setFields([...base.slice(0, 25 - extra.length), ...extra]);
+  if (final) e.setColor(final.decision === "accept" ? 0x22c55e : 0xef4444);
+  else if (calls.length) e.setColor(0xf2b33d);
+  return e;
+}
+
+export async function handleApplicationReview(interaction: ButtonInteraction, applicationId: string, action: ReviewAction) {
+  const press = await checkPress(interaction, applicationId, action);
+  if (typeof press === "string") return void (await interaction.reply({ content: press, ephemeral: true }));
+  const { d, tier, decision } = press;
+  if (appNeedsReason(d, tier, decision)) {
+    const input = new TextInputBuilder()
+      .setCustomId("why")
+      .setLabel(ASK[action])
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(true)
+      .setMaxLength(1000)
+      .setPlaceholder(d.minWords ? `At least ${d.minWords} words` : "A short reason");
+    const kept = retryText.get(`${interaction.user.id}:${applicationId}:${action}`);
+    if (kept) input.setValue(kept);
+    const modal = new ModalBuilder()
+      .setCustomId(`appwhy:${applicationId}:${action}`)
+      .setTitle(`${decisionWord(decision)}: ${press.type?.name ?? "application"}`.slice(0, 45))
+      .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
+    return void (await interaction.showModal(modal));
+  }
+  await decide(interaction, press, action, "", false);
+}
+
+/** The reason pop-up: checks the word count, then makes the call or the decision. */
+export async function handleApplicationReason(interaction: ModalSubmitInteraction, applicationId: string, action: ReviewAction) {
+  const press = await checkPress(interaction, applicationId, action);
+  if (typeof press === "string") return void (await interaction.reply({ content: press, ephemeral: true }));
+  const { d } = press;
+  const text = interaction.fields.getTextInputValue("why").trim();
+  const n = appReasonWords(text);
+  const short = d.minWords > 0 && n < d.minWords;
+  const key = `${interaction.user.id}:${applicationId}:${action}`;
+  if (short && d.enforce) {
+    if (retryText.size > 500) retryText.clear();
+    retryText.set(key, text);
+    const again = new ButtonBuilder().setCustomId(`application:${applicationId}:${action}`).setLabel("✏️ Try again (your words are kept)").setStyle(ButtonStyle.Primary);
+    await interaction.reply({
+      content: `❌ **That's ${n} word${n === 1 ? "" : "s"}.** Reasons need at least **${d.minWords}**. Nothing was changed.`,
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(again)],
+      ephemeral: true,
+    });
+    return;
+  }
+  retryText.delete(key);
+  await decide(interaction, press, action, text, short);
+}
+
+async function decide(
+  i: ReviewInteraction,
+  press: Exclude<Awaited<ReturnType<typeof checkPress>>, string>,
+  action: ReviewAction,
+  reason: string,
+  short: boolean
+) {
+  const { application, type, d, tier, decision, calls } = press;
+
+  // A trial call: saved and shown, nothing happens to the applicant yet.
+  if (tier === "trial") {
+    const call: AppCall = { by: i.user.id, byName: actorName(i).slice(0, 80), decision, reason, short, at: new Date().toISOString() };
+    const all = [...calls, call];
+    await prisma.application.update({ where: { id: application.id }, data: { calls: all as unknown as Prisma.InputJsonValue } });
+    const msg = await reviewMessage(i, application, type);
+    await msg?.edit({ embeds: [reviewEmbed(msg, all, d)], components: reviewRows(application.id, type, all, d) }).catch(() => null);
+    if (msg && d.pingFinal && !calls.length && d.finalRoleIds.length && isSendableChannel(msg.channel)) {
+      await msg.channel
+        .send({
+          content: `${d.finalRoleIds.map((r) => `<@&${r}>`).join(" ")} **${call.byName}** made a call on <@${application.userId}>'s ${type?.name ?? ""} application: **${decisionWord(decision)}**. It needs your check: ${msg.url}`,
+          allowedMentions: { roles: d.finalRoleIds },
+        })
+        .catch(() => null);
+    }
+    await i.reply({
+      content: `⏳ **Your call is in: ${decisionWord(decision)}.** Nothing happens to the applicant until ${checkers(d)} checks it.${d.tellTrial ? " You'll get a DM with the result." : ""}`,
+      allowedMentions: { parse: [] },
+      ephemeral: true,
+    });
+    return;
+  }
 
   const status = decision === "accept" ? "ACCEPTED" : "DENIED";
-  const claimed = await prisma.application.updateMany({ where: { id: applicationId, status: "PENDING" }, data: { status, reviewedBy: interaction.user.id } });
-  if (!claimed.count) {
-    await interaction.reply({ content: "Someone else just reviewed this application.", ephemeral: true });
-    return;
-  }
+  const claimed = await prisma.application.updateMany({ where: { id: application.id, status: "PENDING" }, data: { status, reviewedBy: i.user.id, reason: reason || null } });
+  if (!claimed.count) return void (await i.reply({ content: "Someone else just reviewed this application.", ephemeral: true }));
+  if (i.isButton() && i.message.id === application.reviewMessageId) await i.deferUpdate();
+  else await i.deferReply({ ephemeral: true });
 
-  await interaction.deferUpdate();
-  const roleNote = decision === "accept" ? await applyAcceptRoles(interaction, application.userId, type) : "";
-
-  const original = interaction.message;
-  const embed = EmbedBuilder.from(original.embeds[0])
-    .setColor(decision === "accept" ? 0x22c55e : 0xef4444)
-    .setFooter({ text: `${decision === "accept" ? "Accepted" : "Denied"} by ${interaction.user.tag}${roleNote}`.slice(0, 2048) });
-  await interaction.editReply({ embeds: [embed], components: [] }).catch(() => null);
+  const guild = i.guild;
+  const roleNote = decision === "accept" ? await applyAcceptRoles(guild, i.user.tag, application.userId, type) : "";
+  const msg = await reviewMessage(i, application, type);
+  const embed = reviewEmbed(msg, calls, d, { decision, reason, short }).setFooter({
+    text: `${decision === "accept" ? "Accepted" : "Denied"} by ${i.user.tag}${action === "confirm" ? " (confirmed the trial call)" : action === "overrule" ? " (overruled the trial call)" : ""}${roleNote}`.slice(0, 2048),
+  });
+  await msg?.edit({ embeds: [embed], components: [] }).catch(() => null);
 
   const template = decision === "accept" ? type?.acceptMessage : type?.denyMessage;
-  const dmText = (template || (decision === "accept" ? "🎉 Your application was accepted!" : "Your application was not accepted this time.")).replace(
-    /{type}/g,
-    type?.name ?? "this role"
-  );
-
-  const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
+  const dmText = (template || (decision === "accept" ? "🎉 Your application was accepted!" : "Your application was not accepted this time.")).replace(/{type}/g, type?.name ?? "this role");
+  const applicant = await i.client.users.fetch(application.userId).catch(() => null);
   await applicant?.send(await replyBody(application.guildId, type?.replyEmbeds, decision === "accept" ? "acceptMessage" : "denyMessage", dmText, { type: type?.name ?? "this role" })).catch(() => null);
+  // Only the final reason is ever sent to the applicant, never a trial mod's.
+  const sendWhy = !!reason && (d.toApplicant === "both" || (d.toApplicant === "deny" && decision === "deny"));
+  if (sendWhy) await applicant?.send({ embeds: [new EmbedBuilder().setColor(decision === "accept" ? 0x22c55e : 0xef4444).setTitle("Why").setDescription(reason.slice(0, 4096))] }).catch(() => null);
 
   // Accepted but not in the server (sent to their DMs from the dashboard): give them a way in.
-  const guild = interaction.guild;
   if (decision === "accept" && applicant && guild && !(await guild.members.fetch(applicant.id).catch(() => null))) {
     const url = await inviteFor(guild, application.panelId);
     const note = url
@@ -674,13 +827,29 @@ export async function handleApplicationReview(interaction: ButtonInteraction, ap
     await applicant.send(note).catch(() => null);
   }
 
+  // Tell each trial mod how their call went.
+  if (d.tellTrial && calls.length) {
+    const who = applicant?.globalName ?? applicant?.username ?? "the applicant";
+    for (const c of calls) {
+      const agreed = c.decision === decision;
+      const user = await i.client.users.fetch(c.by).catch(() => null);
+      const e = new EmbedBuilder()
+        .setColor(agreed ? 0x22c55e : 0xf2b33d)
+        .setTitle(agreed ? "✓ Your call was confirmed" : "↩️ Your call was overruled")
+        .setDescription(`You said **${decisionWord(c.decision)}** on ${who}'s ${type?.name ?? ""} application in **${guild?.name ?? "the server"}**. ${actorName(i)} ${agreed ? "agreed" : `went with **${decisionWord(decision)}**`}.`);
+      if (reason) e.addFields({ name: "Their reason", value: reason.slice(0, 1024) });
+      await user?.send({ embeds: [e] }).catch(() => null);
+    }
+  }
+
   // The review step: ask how applying went, when the type is set to.
   if (applicant) {
     const { sendReviewRequest } = await import("./reviews");
     await sendReviewRequest(applicant, application.id).catch(() => null);
   }
+  if (i.deferred && !i.isButton()) await i.editReply(`${decision === "accept" ? "✅ Accepted" : "❌ Denied"}.${sendWhy ? " Your reason was sent to them." : ""}`).catch(() => null);
+  else if (i.deferred && i.isButton() && i.message.id !== application.reviewMessageId) await i.editReply(`${decision === "accept" ? "✅ Accepted" : "❌ Denied"}.`).catch(() => null);
 }
-
 /**
  * Someone accepted by application joins (or rejoins) within 30 days: give
  * them the type's roles then, since they couldn't be given while they were
@@ -705,7 +874,9 @@ export async function giveAcceptedRolesOnJoin(member: GuildMember) {
 // message (e.g. "Waitlisted", "Need more info") without changing the
 // application's status, so Accept/Deny stay usable afterward.
 export async function handleApplicationCustomResponse(interaction: ButtonInteraction, applicationId: string, indexStr: string) {
-  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+  const owner = await prisma.application.findUnique({ where: { id: applicationId }, select: { typeId: true } });
+  const ownerType = owner?.typeId ? await prisma.applicationType.findUnique({ where: { id: owner.typeId }, select: { decide: true } }) : null;
+  if (appTierOf(cleanAppDecide(ownerType?.decide), memberRoleIds(interaction), !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) !== "final") {
     await interaction.reply({ content: "You don't have permission to review applications.", ephemeral: true });
     return;
   }

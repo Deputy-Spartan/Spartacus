@@ -175,6 +175,19 @@ async function route(interaction: Interaction) {
     await handleInfoPost(interaction);
     return;
   }
+  // Applications: the reason pop-up for Accept / Deny / Confirm / Overrule.
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("appwhy:")) {
+    const [, id, action] = interaction.customId.split(":");
+    const { handleApplicationReason } = await import("../modules/support/applications");
+    await handleApplicationReason(interaction, id, action as "accept" | "deny" | "confirm" | "overrule");
+    return;
+  }
+  // Multi-part Polls: the Vote button, each part's buttons, and the write-your-own pop-up.
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("mp:")) {
+    const { handleMultiPoll } = await import("../modules/utility/multiPolls");
+    await handleMultiPoll(interaction);
+    return;
+  }
   // Questionnaires: the Answer button and its pop-up.
   if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("qn:")) {
     const { handleQuestionnaire } = await import("../modules/utility/questionnaires");
@@ -929,7 +942,7 @@ async function route(interaction: Interaction) {
       return;
     }
     const { handleApplicationReview } = await import("../modules/support/applications");
-    await handleApplicationReview(interaction, applicationParts[1], applicationParts[2] as "accept" | "deny");
+    await handleApplicationReview(interaction, applicationParts[1], applicationParts[2] as "accept" | "deny" | "confirm" | "overrule");
     return;
   }
 

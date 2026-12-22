@@ -306,6 +306,14 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "Nothing extra.",
   },
+  "/multi-part-polls": {
+    prepared: "Nothing is posted ahead of time. Multi-part polls you post from the dashboard show up here.",
+    tryIt: [
+      "Open Multi-part Polls, tap + New multi-part poll, keep the meeting vote and post it in this channel.",
+      "Tap 🗳️ Vote, pick Neither, then write your own night. Check you got the what-night-instead question.",
+      "Vote again as Wednesday and check the results update on the post.",
+    ],
+  },
   "/reviews": {
     prepared: "Nothing is posted ahead of time. Review buttons you post from the dashboard show up here.",
     tryIt: [

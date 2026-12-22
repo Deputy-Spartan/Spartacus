@@ -1661,7 +1661,17 @@ export interface ApplicationTypeRow {
   slashCommand?: boolean;
   /** The review step after Accept / Deny. */
   review?: import("@spartacus/shared").AppReviewSetup | null;
+  /** Who can accept / deny, trial calls and reasons. */
+  decide?: import("@spartacus/shared").AppDecide | null;
 }
+export type TrialCallRow = import("@spartacus/shared").AppCall & {
+  applicationId: string;
+  applicant: string;
+  type: string;
+  final: "accept" | "deny" | null;
+  finalBy: string | null;
+  finalReason: string | null;
+};
 
 /** A copy of the DM Spartacus sent, shown after "Send to DMs". */
 export interface ApplicationDmPreview {
@@ -2652,6 +2662,36 @@ export interface TimerRow extends Omit<import("@spartacus/shared").TimerInput, "
 export interface TimersView {
   timers: TimerRow[];
 }
+// Posts & Stats › Multi-part Polls.
+export interface MultiPollVoteRow {
+  id: string;
+  userId: string;
+  name: string;
+  answers: import("@spartacus/shared").MpAnswer[];
+  at: string;
+}
+export interface MultiPollRow {
+  id: string;
+  channelId: string;
+  messageId: string | null;
+  title: string;
+  intro: string;
+  color: string;
+  parts: import("@spartacus/shared").MpPart[];
+  results: import("@spartacus/shared").MpResults;
+  change: boolean;
+  names: boolean;
+  open: boolean;
+  closesAt: string | null;
+  createdAt: string;
+  votes: MultiPollVoteRow[];
+}
+export interface MultiPollView {
+  polls: MultiPollRow[];
+  warning?: string;
+  id?: string;
+}
+
 // Support › Reviews.
 export interface ReviewPanelRow {
   id: string;
@@ -2938,6 +2978,13 @@ export const api = {
   createRaidAlertPanel: (guildId: string, name: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels`, { method: "POST", body: JSON.stringify({ name }) }),
   deleteRaidAlertPanel: (guildId: string, panel: string) => request<RaidAlertsView>(`/guilds/${guildId}/raid-alerts/panels/${encodeURIComponent(panel)}`, { method: "DELETE" }),
   getTimers: (guildId: string) => request<TimersView>(`/guilds/${guildId}/timers`),
+  getMultiPolls: (guildId: string) => request<MultiPollView>(`/guilds/${guildId}/multi-polls`),
+  postMultiPoll: (guildId: string, p: import("@spartacus/shared").MpInput) => request<MultiPollView>(`/guilds/${guildId}/multi-polls`, { method: "POST", body: JSON.stringify(p) }),
+  changeMultiPoll: (guildId: string, id: string, p: { open?: boolean; change?: boolean; names?: boolean; results?: import("@spartacus/shared").MpResults }) =>
+    request<MultiPollView>(`/guilds/${guildId}/multi-polls/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
+  removeMultiPollVote: (guildId: string, id: string, voteId: string) => request<MultiPollView>(`/guilds/${guildId}/multi-polls/${id}/votes/${voteId}`, { method: "DELETE" }),
+  deleteMultiPoll: (guildId: string, id: string) => request<MultiPollView>(`/guilds/${guildId}/multi-polls/${id}`, { method: "DELETE" }),
+  getApplicationTrialReport: (guildId: string) => request<{ calls: TrialCallRow[] }>(`/guilds/${guildId}/application-trial-report`),
   getReviews: (guildId: string) => request<ReviewsView>(`/guilds/${guildId}/review-panels`),
   addReviewPanel: (guildId: string, p: ReviewPanelInput) => request<ReviewSaveResult>(`/guilds/${guildId}/review-panels`, { method: "POST", body: JSON.stringify(p) }),
   updateReviewPanel: (guildId: string, id: string, p: Partial<ReviewPanelInput>) =>

@@ -321,6 +321,43 @@ model TimeoutWatch {
   @@index([until])
 }
 
+// Posts & Stats › Multi-part Polls: a vote in parts, where each answer can
+// lead to a different next question (MpPart[] in @spartacus/shared).
+model MultiPoll {
+  id          String          @id @default(cuid())
+  guildId     String
+  channelId   String
+  messageId   String?
+  title       String
+  intro       String          @default("")
+  color       String          @default("#f2b33d")
+  parts       Json            @default("[]")
+  results     String          @default("live") // live | closed | staff
+  change      Boolean         @default(true)
+  names       Boolean         @default(true)
+  pingRoleIds Json            @default("[]")
+  open        Boolean         @default(true)
+  closesAt    DateTime?
+  createdAt   DateTime        @default(now())
+  votes       MultiPollVote[]
+
+  @@index([guildId])
+  @@index([open, closesAt])
+}
+
+model MultiPollVote {
+  id        String    @id @default(cuid())
+  pollId    String
+  poll      MultiPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId    String
+  name      String
+  answers   Json      @default("[]") // MpAnswer[]: their path through the parts
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([pollId, userId])
+}
+
 // A "Leave a review" button for anything (Reviews page). Each review
 // becomes a post in forumId.
 model ReviewPanel {
@@ -2706,6 +2743,7 @@ model ApplicationType {
   removeRoleIds    Json     @default("[]") // roles taken away when staff tap Accept
   slashCommand     Boolean  @default(false) // offered in /apply's application list
   review           Json? // the review step after Accept / Deny (AppReviewSetup in @spartacus/shared); null = off
+  decide           Json? // who can accept / deny, trial calls and reasons (AppDecide in @spartacus/shared); null = server managers only
 
   @@index([guildId])
 }
@@ -2727,6 +2765,8 @@ model Application {
   status          ApplicationStatus @default(PENDING)
   reviewedBy      String?
   reviewMessageId String?
+  calls           Json              @default("[]") // trial calls waiting for (or given) a check: AppCall[]
+  reason          String? // why it was accepted / denied, when a reason was asked for
   createdAt       DateTime          @default(now())
 
   @@index([guildId, status])

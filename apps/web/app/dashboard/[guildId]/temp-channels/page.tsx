@@ -11,6 +11,7 @@ import { api, type DiscordChannelOption, type TempChannelLobbyRow } from "../../
 import { BLUEPRINT_GAMES, DEFAULT_BLUEPRINT_GAMES, MAX_TEMP_GAMES, SERVER_EMOJI, SERVER_EMOJI_LOOSE, TEMP_GUIDE_DEFAULT, blueprintGameChoices, fillTempName, type TempGameChoice } from "@spartacus/shared";
 import { EmojiPicker } from "../../../../components/ui/EmojiPicker";
 import { ToggleSwitch } from "../../../../components/ui/ToggleSwitch";
+import { RolesPicker } from "../../../../components/ui/RolesPicker";
 import { EditableText } from "../../../../components/ui/EditableText";
 import { ModuleMessage, designFrom } from "../../../../components/embedCreator/ModuleMessage";
 import { useDiscordNames } from "../../../../components/ui/DiscordMarkdown";
@@ -500,6 +501,34 @@ function LobbyFields({
   );
 }
 
+// Roles that can still join after a squad owner presses Lock (all lobbies).
+function LockStaff({ guildId }: { guildId: string }) {
+  const [ids, setIds] = useState<string[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    api.getTempChannelSettings(guildId).then((s) => setIds(s.lockStaffRoleIds)).catch(() => setIds([]));
+  }, [guildId]);
+  async function change(next: string[]) {
+    setIds(next);
+    setNote("Saving…");
+    try {
+      const s = await api.setTempChannelSettings(guildId, { lockStaffRoleIds: next });
+      setIds(s.lockStaffRoleIds);
+      setNote("Saved.");
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Couldn't save.");
+    }
+  }
+  return (
+    <NeonCard className="mb-5">
+      <p className="font-medium">🔒 Staff who can always join locked channels</p>
+      <p className="text-xs text-slate-500 mb-3">When someone presses Lock on their squad channel, everyone else is kept out, except these roles. Works for every lobby. Server admins can always join.</p>
+      {ids ? <RolesPicker guildId={guildId} value={ids} onChange={change} empty="No staff picked: Lock keeps everyone out." add="Add a staff role…" /> : <p className="text-sm text-slate-500">Loading…</p>}
+      {note && <p className="text-xs text-slate-400 mt-2">{note}</p>}
+    </NeonCard>
+  );
+}
+
 export default function TempChannelsPage({ params }: { params: { guildId: string } }) {
   const confirm = useConfirm();
   const guildId = params.guildId;
@@ -564,6 +593,8 @@ export default function TempChannelsPage({ params }: { params: { guildId: string
         title="Temp Channels"
         description="Members joining the lobby voice channel get their own personal voice channel spawned under the chosen category — it deletes itself once empty."
       />
+
+      <LockStaff guildId={guildId} />
 
       <div className="flex gap-1 mb-5 border-b border-white/5">
         <button

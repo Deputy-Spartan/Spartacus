@@ -182,13 +182,19 @@ export async function handleTempChannelControl(interaction: ButtonInteraction | 
         }
         // Role allows beat an @everyone deny, so every role that can join is closed off,
         // and the people already inside get their own pass.
-        const roles = [...channel.permissionOverwrites.cache.values()].filter((o) => o.type === OverwriteType.Role && (o.allow.has("Connect") || o.id === everyone)).map((o) => o.id);
+        // Staff roles picked on the dashboard keep a pass, so mods can always get in.
+        const g = await prisma.guild.findUnique({ where: { id: interaction.guildId! }, select: { tempLockStaffRoleIds: true } });
+        const staff = (g?.tempLockStaffRoleIds ?? []).filter((id) => id !== everyone && interaction.guild!.roles.cache.has(id));
+        const roles = [...channel.permissionOverwrites.cache.values()]
+          .filter((o) => o.type === OverwriteType.Role && (o.allow.has("Connect") || o.id === everyone) && !staff.includes(o.id))
+          .map((o) => o.id);
         if (!roles.includes(everyone)) roles.push(everyone);
         await Promise.all([
           ...roles.map((id) => channel.permissionOverwrites.edit(id, { Connect: false })),
+          ...staff.map((id) => channel.permissionOverwrites.edit(id, { ViewChannel: true, Connect: true })),
           ...[...channel.members.keys()].map((id) => channel.permissionOverwrites.edit(id, { Connect: true })),
         ]);
-        return void (await say("🔒 Locked. Only the people inside now can join."));
+        return void (await say(staff.length ? "🔒 Locked. Only the people inside now (and staff) can join." : "🔒 Locked. Only the people inside now can join."));
       }
     }
 

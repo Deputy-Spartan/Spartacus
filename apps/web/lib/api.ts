@@ -3108,6 +3108,14 @@ export const api = {
   setAiConfig: (guildId: string, config: Partial<AiConfigRow>) =>
     request<AiConfigRow>(`/guilds/${guildId}/ai-config`, { method: "PUT", body: JSON.stringify(config) }),
 
+  getServerCleanup: (guildId: string) =>
+    request<{
+      available: boolean;
+      steps?: Array<{ id: string; label: string; todo: boolean; detail: string }>;
+      blockers?: string[];
+      job?: { running: boolean; log: string[]; blockers: string[]; error?: string; finishedAt?: string } | null;
+    }>(`/guilds/${guildId}/cleanup`),
+  applyServerCleanup: (guildId: string) => request<{ started: boolean }>(`/guilds/${guildId}/cleanup/apply`, { method: "POST" }),
   getServerSnapshot: (guildId: string) => request<{ text: string; name: string; takenAt: string }>(`/guilds/${guildId}/snapshot`),
   getServerBackups: (guildId: string) => request<ServerBackupRow[]>(`/guilds/${guildId}/backups`),
   createServerBackup: (guildId: string, name: string) =>
@@ -3423,6 +3431,9 @@ export const api = {
   setStarboard: (guildId: string, config: Partial<StarboardConfig>) =>
     request<StarboardConfig>(`/guilds/${guildId}/starboard`, { method: "PUT", body: JSON.stringify(config) }),
 
+  getTempChannelSettings: (guildId: string) => request<{ lockStaffRoleIds: string[] }>(`/guilds/${guildId}/temp-channels/settings`),
+  setTempChannelSettings: (guildId: string, body: { lockStaffRoleIds: string[] }) =>
+    request<{ lockStaffRoleIds: string[] }>(`/guilds/${guildId}/temp-channels/settings`, { method: "PUT", body: JSON.stringify(body) }),
   getTempChannelLobbies: (guildId: string) => request<TempChannelLobbyRow[]>(`/guilds/${guildId}/temp-channels/lobbies`),
   addTempChannelLobby: (guildId: string, body: Partial<TempChannelLobbyRow>) =>
     request<TempChannelLobbyRow>(`/guilds/${guildId}/temp-channels/lobbies`, { method: "POST", body: JSON.stringify(body) }),

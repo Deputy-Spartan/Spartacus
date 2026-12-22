@@ -68,7 +68,20 @@ function redrawPanel(lobbyId: string) {
   );
 }
 
-router.get("/guilds/:guildId/temp-channels/lobbies", requireAuth, requireGuildPermission, async (req, res) => {
+// Server-wide temp channel settings (all lobbies).
+router.get("/guilds/:guildId/temp-channels/settings", requireAuth, requireGuildPermission, async (req, res) => {
+  const g = await prisma.guild.findUnique({ where: { id: req.params.guildId }, select: { tempLockStaffRoleIds: true } });
+  res.json({ lockStaffRoleIds: g?.tempLockStaffRoleIds ?? [] });
+});
+
+router.put("/guilds/:guildId/temp-channels/settings", requireAuth, requireGuildPermission, async (req, res) => {
+  const raw = (req.body as { lockStaffRoleIds?: unknown }).lockStaffRoleIds;
+  const ids = Array.isArray(raw) ? [...new Set(raw.map(String).filter((s) => /^\d{17,20}$/.test(s)))].slice(0, 25) : [];
+  const g = await prisma.guild.update({ where: { id: req.params.guildId }, data: { tempLockStaffRoleIds: ids }, select: { tempLockStaffRoleIds: true } });
+  res.json({ lockStaffRoleIds: g.tempLockStaffRoleIds });
+});
+
+router.get("/guilds/:guildId/temp-channels/lobbies",requireAuth, requireGuildPermission, async (req, res) => {
   const rows = await prisma.tempChannelLobby.findMany({ where: { guildId: req.params.guildId } });
   res.json(rows);
 });

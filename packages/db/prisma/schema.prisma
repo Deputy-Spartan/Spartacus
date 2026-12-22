@@ -14,7 +14,9 @@ model Guild {
   // dashboard's "upload an image" controls send — Discord's CDN needs a
   // real message to attach a file to, so this is where those messages live.
   assetChannelId              String?
-  modules                     ModuleToggle[]
+  // Roles that can still join a temp voice channel after its owner presses Lock.
+  tempLockStaffRoleIds        String[]                     @default([])
+  modules                    ModuleToggle[]
   welcomeConfig               WelcomeConfig?
   customCommands              CustomCommand[]
   events                      Event[]

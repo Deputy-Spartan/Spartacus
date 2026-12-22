@@ -8,6 +8,7 @@ import { RoleSelect } from "../ui/RoleSelect";
 import { RolesPicker } from "../ui/RolesPicker";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { ServerSnapshot } from "./ServerSnapshot";
+import { ServerCleanup } from "./ServerCleanup";
 import { SaveStatus } from "../ui/SaveStatus";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { NumberInput, SettingRow, SettingsSection } from "../ui/Settings";
@@ -642,6 +643,8 @@ export default function UpkeepPage({ params }: { params: { guildId: string } }) 
       <SettingsSection title="📸 Server snapshot" description="Reads the whole server into plain text: every role (and how many have it), every category and channel, who can see or post where, when each was last used, and which Spartacus features use it. Ends with a list of things worth tidying. Changes nothing.">
         <ServerSnapshot guildId={guildId} />
       </SettingsSection>
+
+      <ServerCleanup guildId={guildId} />
 
       <SettingsSection title="🩺 Server health check" description="Settings that point at deleted channels or roles, channels Spartacus can't use, roles above Spartacus, and missing permissions. Also /health in Discord.">
         <Health guildId={guildId} />

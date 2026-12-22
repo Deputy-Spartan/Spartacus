@@ -1,0 +1,1 @@
+ALTER TABLE "Guild" ADD COLUMN "tempLockStaffRoleIds" TEXT[] DEFAULT ARRAY[]::TEXT[];

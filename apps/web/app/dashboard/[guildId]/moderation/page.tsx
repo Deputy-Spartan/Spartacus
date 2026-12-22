@@ -265,7 +265,7 @@ const AUDIT_LOG_SECTIONS: Array<{ title: string; icon: string; items: Array<[key
       ["logPins", "Message pinned / unpinned", "Who pinned it and what it says."],
       ["logThreads", "Threads and forum posts", "Threads made, renamed, archived, locked or deleted, and new forum posts with their title, tags and text."],
       ["logPolls", "Polls", "Polls made, and the results when they end. Deleted polls show their answers."],
-      ["logReactions", "Reactions removed", "Someone removing their reaction, and mods clearing reactions. Busy servers get a lot of these."],
+      ["logReactions", "Reactions", "Someone adding or removing a reaction, and mods clearing reactions, with whose message it was and what it said. Busy servers get a lot of these."],
       ["saveDeletedFiles", "Save deleted pictures and files", "Re-posts a deleted message's pictures and files with the log (up to 24 MB), before Discord removes them."],
       ["logInvitePosted", "Invites", "Invites made, changed or deleted: channel, max uses and when it expires."],
     ],

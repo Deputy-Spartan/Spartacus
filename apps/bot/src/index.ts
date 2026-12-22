@@ -3,6 +3,7 @@ import * as dotenv from "dotenv";
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
 import { saveMessage } from "./modules/logging/messageStore";
+import { saveMember, onMemberChanged, startMemberSave } from "./modules/logging/memberStore";
 import { rememberAutoModHit } from "./modules/logging/automodHits";
 import { ActivityType, Client, Events, GatewayIntentBits, Options, Partials, type PresenceStatusData } from "discord.js";
 import { logError, notifyStoreJoin, prisma, setGuildOwnerLookup } from "@spartacus/db";
@@ -335,6 +336,7 @@ export function startBot() {
       .catch((err) => console.error("[bot] Failed to auto-register slash commands on boot:", err));
 
     startEventReminderJob(c);
+    startMemberSave(c);
     startEventSyncJob(c);
     startStatChannelsJob(c);
     startStatusChannelPosterJob(c);
@@ -483,7 +485,10 @@ export function startBot() {
   client.on(Events.MessageCreate, (m) => void logger.onMessageCreate(m).catch(() => null));
   client.on(Events.MessageCreate, (m) => void saveMessage(m).catch(() => null));
   client.on(Events.AutoModerationActionExecution, (e) => rememberAutoModHit(e));
+  client.on(Events.MessageReactionAdd, (r, u) => void logger.onReactionAdd(r, u).catch(() => null));
   client.on(Events.MessageReactionRemove, (r, u) => void logger.onReactionRemove(r, u).catch(() => null));
+  client.on(Events.GuildMemberAdd, (m) => void saveMember(m).catch(() => null));
+  client.on(Events.GuildMemberUpdate, (o, m) => void onMemberChanged(o, m).catch(() => null));
   client.on(Events.MessageReactionRemoveAll, (m, r) => void logger.onReactionRemoveAll(m, r).catch(() => null));
   client.on(Events.MessageReactionRemoveEmoji, (r) => void logger.onReactionRemoveEmoji(r).catch(() => null));
   client.on(Events.ThreadCreate, (t, n) => void logger.onThreadCreate(t, n).catch(() => null));

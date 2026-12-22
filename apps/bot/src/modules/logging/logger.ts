@@ -26,6 +26,7 @@ import {
 import { postLog, wantsLog, loggingConfig, isIgnoredChannel } from "./logSink";
 import { rememberDeleted, repostRow } from "../tools/msgTools";
 import { noteTempRename } from "../community/tempChannelLog";
+import { getSavedMember, markLeft } from "./memberStore";
 import { getSaved, getSavedMany, markDeleted, updateSaved, MESSAGE_COPY_DAYS } from "./messageStore";
 
 // Logs for things Discord's audit log doesn't cover: messages, reactions,
@@ -246,14 +247,39 @@ function messageLink(r: MessageReaction | PartialMessageReaction) {
   return `[this message](https://discord.com/channels/${m.guildId}/${m.channelId}/${m.id}) in <#${m.channelId}>`;
 }
 
-export async function onReactionRemove(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser) {
+// Whose message it was and the start of what it said, from memory or the saved copy.
+async function reactedTo(reaction: MessageReaction | PartialMessageReaction) {
+  const m = reaction.message;
+  const copy = m.partial || !m.author ? await getSaved(m.id) : null;
+  const authorId = m.author?.id ?? copy?.authorId;
+  const text = (m.content || copy?.content || "").replace(/\s+/g, " ").trim();
+  const embedTitle = m.embeds?.[0]?.title ?? copy?.embedTitle;
+  const what = text ? `"${text.length > 150 ? `${text.slice(0, 150)}…` : text}"` : embedTitle ? `(post: ${embedTitle})` : null;
+  return [authorId ? `**Message by:** <@${authorId}>` : null, what ? `**It says:** ${what}` : null].filter(Boolean).join("\n");
+}
+
+export async function onReactionAdd(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser) {
   const guildId = reaction.message.guildId;
-  if (!guildId) return;
+  if (!guildId || !(await wantsLog(guildId, "logReactions", reaction.message.channelId))) return;
+  const about = await reactedTo(reaction);
   await postLog(
     reaction.client,
     guildId,
     "logReactions",
-    embed(BLUE).setDescription(`➖ <@${user.id}> removed their ${reaction.emoji.toString()} reaction from ${messageLink(reaction)}`),
+    embed(0x22c55e).setDescription(`➕ <@${user.id}> reacted ${reaction.emoji.toString()} to ${messageLink(reaction)}${about ? `\n${about}` : ""}`),
+    { aboutChannelId: reaction.message.channelId, authorIsBot: !!user.bot }
+  );
+}
+
+export async function onReactionRemove(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser) {
+  const guildId = reaction.message.guildId;
+  if (!guildId || !(await wantsLog(guildId, "logReactions", reaction.message.channelId))) return;
+  const about = await reactedTo(reaction);
+  await postLog(
+    reaction.client,
+    guildId,
+    "logReactions",
+    embed(BLUE).setDescription(`➖ <@${user.id}> removed their ${reaction.emoji.toString()} reaction from ${messageLink(reaction)}${about ? `\n${about}` : ""}`),
     { aboutChannelId: reaction.message.channelId, authorIsBot: !!user.bot }
   );
 }
@@ -344,10 +370,21 @@ export async function onMemberAdd(member: GuildMember) {
 
 export async function onMemberRemove(member: GuildMember | PartialGuildMember) {
   const config = await loggingConfig(member.guild.id);
-  const roles = member.roles?.cache?.filter((r) => r.id !== member.guild.id).map((r) => `<@&${r.id}>`) ?? [];
+  // Spartacus may not have had them in memory (e.g. after a restart): the saved copy fills in.
+  const copy = member.partial ? await getSavedMember(member.guild.id, member.id) : null;
+  void markLeft(member.guild.id, member.id);
+  const live = member.roles?.cache?.filter((r) => r.id !== member.guild.id).map((r) => r.id) ?? [];
+  const roleIds = member.partial && copy ? copy.roleIds : live;
+  const roles = roleIds.map((id) => (member.guild.roles.cache.has(id) ? `<@&${id}>` : "a deleted role"));
+  const nick = member.nickname ?? copy?.nick;
+  const joined = member.joinedTimestamp ?? copy?.joinedAt?.getTime() ?? null;
   const lines = [`📤 <@${member.id}> (${member.user.tag}) left the server.`];
-  if (member.joinedTimestamp) lines.push(`**Joined:** ${ts(member.joinedTimestamp)}`);
-  lines.push(`**Roles they had:** ${roles.length ? roles.join(", ").slice(0, 1500) : member.partial ? "not saved" : "none"}`);
+  if (nick) lines.push(`**Nickname:** ${nick}`);
+  if (joined) {
+    const days = Math.floor((Date.now() - joined) / 86_400_000);
+    lines.push(`**Joined:** ${ts(joined, "D")} (${ts(joined)}) · in the server ${days < 1 ? "less than a day" : `${days} day${days === 1 ? "" : "s"}`}`);
+  }
+  lines.push(`**Roles they had (${roles.length}):** ${roles.length ? roles.join(", ").slice(0, 1500) : member.partial && !copy ? "not saved (they left before Spartacus saved their roles)" : "none"}`);
   const e = embed(0xfb7185).setDescription(lines.join("\n"));
   if (!config?.hideThumbnails) e.setThumbnail(member.user.displayAvatarURL());
   await postLog(member.client, member.guild.id, "logJoinsLeaves", e);

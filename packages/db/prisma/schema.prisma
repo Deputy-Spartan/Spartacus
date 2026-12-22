@@ -284,6 +284,21 @@ model SavedMessage {
   @@index([sentAt])
 }
 
+// Each member's roles, kept up to date, so the leave log (and roles given
+// back on rejoin) still know them after Spartacus restarts.
+model SavedMember {
+  guildId   String
+  userId    String
+  name      String
+  nick      String?
+  roleIds   String[]  @default([])
+  joinedAt  DateTime?
+  leftAt    DateTime?
+  updatedAt DateTime  @updatedAt
+
+  @@id([guildId, userId])
+}
+
 model DailyMessageCount {
   id      String   @id @default(cuid())
   guildId String

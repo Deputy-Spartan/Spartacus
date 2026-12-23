@@ -599,7 +599,7 @@ function UpdatePostCard({
         <div>
           <p className="text-sm text-slate-200">Pin the newest update</p>
           <p className="text-xs text-slate-500">
-            Unpins the last update when a new one goes up. A forum can only have one pinned post, so if something else is pinned there (like a how-to post), the update isn't pinned. In a forum, Spartacus keeps one ROB RUN Tool post: each new version updates it and adds a short reply so it jumps to the top. It's left unlocked, because Discord turns off buttons in locked posts for everyone but staff.
+            Unpins the last update when a new one goes up. A forum can only have one pinned post, so if something else is pinned there (like a how-to post), the update isn't pinned. In a forum, Spartacus keeps one ROB RUN Tool post: each new version just updates it (no reply is sent). It's left unlocked, because Discord turns off buttons in locked posts for everyone but staff.
           </p>
         </div>
         <ToggleSwitch enabled={s.announcePin} onChange={(v) => save({ announcePin: v }, v ? "pin newest update on" : "pin off")} label="Pin the newest update" />

@@ -6,6 +6,7 @@ import {
   ChannelFlags,
   ChannelType,
   EmbedBuilder,
+  MessageType,
   type Message,
   type MessageCreateOptions,
   ModalBuilder,
@@ -142,10 +143,11 @@ async function afterPost(client: Client, forumPost: boolean, id: string, message
   return note;
 }
 
-// In a forum, keep ONE ROB RUN Tool post: edit it to the new version, rename it,
-// and add a short reply so it jumps to the top of the forum and followers get
-// a ping. Returns null when there's no earlier post of ours to reuse.
-async function reuseForumPost(client: Client, threadId: string, forumId: string, version: string, payload: ReturnType<typeof updatePost>, bump: boolean) {
+// In a forum, keep ONE ROB RUN Tool post: edit it to the new version and rename it.
+// No reply is sent, and our own clutter in it (the "changed the post title" lines
+// and the old "vX is out" replies) is deleted, so the post is just the post.
+// Returns null when there's no earlier post of ours to reuse.
+async function reuseForumPost(client: Client, threadId: string, forumId: string, version: string, payload: ReturnType<typeof updatePost>) {
   const thread = await client.channels.fetch(threadId).catch(() => null);
   if (!thread?.isThread() || thread.parentId !== forumId) return null;
   if (thread.archived) await thread.setArchived(false, "ROB RUN Tool update").catch(() => null);
@@ -153,11 +155,13 @@ async function reuseForumPost(client: Client, threadId: string, forumId: string,
   if (!starter || starter.author.id !== client.user?.id) return null;
   const edited = await starter.edit({ content: null, embeds: payload.embeds, components: payload.components }).catch(() => null);
   if (!edited) return null;
-  await thread.setName(`ROB RUN Tool v${version} is out`.slice(0, 100), "ROB RUN Tool update").catch(() => null);
-  if (bump)
-    await thread
-    .send({ content: `🚀 **v${version} is out.** What's new is at the top of this post.${payload.content ? ` ${payload.content}` : ""}`, allowedMentions: payload.allowedMentions })
-    .catch(() => null);
+  const name = `ROB RUN Tool v${version} is out`.slice(0, 100);
+  if (thread.name !== name) await thread.setName(name, "ROB RUN Tool update").catch(() => null);
+  await new Promise((r) => setTimeout(r, 1500)); // (the rename line shows up a moment later)
+  const recent = await thread.messages.fetch({ limit: 100 }).catch(() => null);
+  for (const m of recent?.values() ?? [])
+    if (m.id !== starter.id && m.author.id === client.user?.id && (m.type === MessageType.ChannelNameChange || /^🚀 \*\*v[\d.]+ is out\.\*\*/.test(m.content)))
+      await m.delete().catch(() => null);
   return { message: edited, where: thread.id } as { message: Message | null; where: string; error?: string };
 }
 
@@ -193,7 +197,7 @@ export async function checkForUpdatePost(client: Client) {
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
     const payload = updatePost(version, notes, s.announcePingRoleId, s.suggestChannelId);
     const lastId = s.announcePostLink ? null : s.lastPostId || (await findOurForumPost(client, s.announceChannelId));
-    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, version, payload, isNew || version !== s.lastAnnounced) : null;
+    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, version, payload) : null;
     const r = reused ?? (await postIn(client, s.announceChannelId, payload, `ROB RUN Tool v${version} is out`));
     if (r.error) logError("bot", new Error(`ROB RUN Tool update post: ${r.error}`), s.announceGuildId ?? undefined);
     const forumPost = r.where !== s.announceChannelId;

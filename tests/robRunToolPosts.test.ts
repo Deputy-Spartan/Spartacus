@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cmpVersion, updatePost } from "../apps/bot/src/modules/tools/robRunToolPosts";
+import { cmpVersion, FORUM_TITLE, updatePost } from "../apps/bot/src/modules/tools/robRunToolPosts";
 
 test("ROB RUN Tool versions compare as numbers", () => {
   assert.ok(cmpVersion("1.3.10", "1.3.9") > 0);
@@ -19,6 +19,11 @@ test("update post has the version, notes, Download link and Suggest button", () 
   assert.equal(buttons[1].custom_id, "rrt:sug");
   assert.equal(p.content, undefined);
   assert.deepEqual(p.allowedMentions.roles, []);
+});
+
+test("the forum title has no version in it, so it never needs renaming, and we can still find our post by it", () => {
+  assert.doesNotMatch(FORUM_TITLE, /\d/);
+  assert.ok(FORUM_TITLE.startsWith("ROB RUN Tool"));
 });
 
 test("update post pings only the chosen role, and falls back to default notes", () => {

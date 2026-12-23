@@ -6,7 +6,6 @@ import {
   ChannelFlags,
   ChannelType,
   EmbedBuilder,
-  MessageType,
   type Message,
   type MessageCreateOptions,
   ModalBuilder,
@@ -33,6 +32,9 @@ const RELEASE_API = "https://api.github.com/repos/Deputy-Spartan/Spartacus/relea
 const PAGE = "https://spartc.us/rob-run-tool";
 const LOGO = "https://spartc.us/rob-run-tool.png";
 const GOLD = 0xf2b33d;
+// The forum post's title never changes: every rename leaves a "changed the post title" line
+// in the post, and Discord doesn't let anyone delete those. The version is in the post itself.
+export const FORUM_TITLE = "ROB RUN Tool: newest version";
 
 export function cmpVersion(a: string, b: string) {
   const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
@@ -143,11 +145,11 @@ async function afterPost(client: Client, forumPost: boolean, id: string, message
   return note;
 }
 
-// In a forum, keep ONE ROB RUN Tool post: edit it to the new version and rename it.
-// No reply is sent, and our own clutter in it (the "changed the post title" lines
-// and the old "vX is out" replies) is deleted, so the post is just the post.
+// In a forum, keep ONE ROB RUN Tool post: edit it to the new version. Its title stays the
+// same (a post from before that rule is renamed once). No reply is sent, and our old
+// "vX is out" replies in it are deleted, so the post is just the post.
 // Returns null when there's no earlier post of ours to reuse.
-async function reuseForumPost(client: Client, threadId: string, forumId: string, version: string, payload: ReturnType<typeof updatePost>) {
+async function reuseForumPost(client: Client, threadId: string, forumId: string, payload: ReturnType<typeof updatePost>) {
   const thread = await client.channels.fetch(threadId).catch(() => null);
   if (!thread?.isThread() || thread.parentId !== forumId) return null;
   if (thread.archived) await thread.setArchived(false, "ROB RUN Tool update").catch(() => null);
@@ -155,12 +157,10 @@ async function reuseForumPost(client: Client, threadId: string, forumId: string,
   if (!starter || starter.author.id !== client.user?.id) return null;
   const edited = await starter.edit({ content: null, embeds: payload.embeds, components: payload.components }).catch(() => null);
   if (!edited) return null;
-  const name = `ROB RUN Tool v${version} is out`.slice(0, 100);
-  if (thread.name !== name) await thread.setName(name, "ROB RUN Tool update").catch(() => null);
-  await new Promise((r) => setTimeout(r, 1500)); // (the rename line shows up a moment later)
+  if (thread.name !== FORUM_TITLE) await thread.setName(FORUM_TITLE, "ROB RUN Tool update").catch(() => null);
   const recent = await thread.messages.fetch({ limit: 100 }).catch(() => null);
   for (const m of recent?.values() ?? [])
-    if (m.id !== starter.id && m.author.id === client.user?.id && (m.type === MessageType.ChannelNameChange || /^🚀 \*\*v[\d.]+ is out\.\*\*/.test(m.content)))
+    if (m.id !== starter.id && m.author.id === client.user?.id && /^🚀 \*\*v[\d.]+ is out\.\*\*/.test(m.content))
       await m.delete().catch(() => null);
   return { message: edited, where: thread.id } as { message: Message | null; where: string; error?: string };
 }
@@ -197,8 +197,8 @@ export async function checkForUpdatePost(client: Client) {
     const notes = isNew ? s.whatsNew || (await releaseNotes()) : s.whatsNew || s.lastNotes;
     const payload = updatePost(version, notes, s.announcePingRoleId, s.suggestChannelId);
     const lastId = s.announcePostLink ? null : s.lastPostId || (await findOurForumPost(client, s.announceChannelId));
-    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, version, payload) : null;
-    const r = reused ?? (await postIn(client, s.announceChannelId, payload, `ROB RUN Tool v${version} is out`));
+    const reused = lastId ? await reuseForumPost(client, lastId, s.announceChannelId, payload) : null;
+    const r = reused ?? (await postIn(client, s.announceChannelId, payload, FORUM_TITLE));
     if (r.error) logError("bot", new Error(`ROB RUN Tool update post: ${r.error}`), s.announceGuildId ?? undefined);
     const forumPost = r.where !== s.announceChannelId;
     const note = r.error ? null : await afterPost(client, forumPost, r.where, r.message, s.announcePin, s.lastPostId).catch(() => null);

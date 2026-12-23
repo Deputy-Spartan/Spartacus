@@ -495,7 +495,14 @@ export const TEST_GUIDES: Record<string, TestGuide> = {
     ],
     needs: "A real stream for recaps and Viewer of the Week. A connected Twitch or Kick account for /title and follower counts.",
   },
-  "/follow-reminder": {
+  "/new-posts": {
+    prepared: "Nothing is set up here: you add your own YouTube channel or TikTok account.",
+    tryIt: [
+      "Open New Posts, paste any TikTok or YouTube link under Share a post, pick a test channel and press Post it.",
+      "Add a YouTube channel, then press Post the newest one now to see the automatic card.",
+    ],
+    needs: "For TikTok: a TikTok developer app with its keys on the bot.",
+  },  "/follow-reminder": {
     prepared: "Nothing is set up here: the reminder posts in your Kick and Twitch chat, not in Discord.",
     tryIt: [
       "Open Follow Reminder, pick a wording and press Play to see the chat preview.",

@@ -2933,6 +2933,25 @@ export interface InviteTallyRow {
   fake: number;
   rejoins: number;
 }
+export interface SocialFeedRow {
+  id: string;
+  platform: "youtube" | "tiktok";
+  sourceId: string;
+  name: string;
+  avatar: string | null;
+  channelId: string;
+  message: string;
+  pingRoleIds: string[];
+  enabled: boolean;
+  shorts: boolean;
+  checkedAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+export interface SocialPostRow { id: string; feedId: string | null; site: string; link: string; title: string | null; channelId: string; messageId: string | null; postedBy: string | null; createdAt: string }
+export interface SocialShareSettings { channelId: string | null; message: string; pingRoleIds: string[] }
+export interface SocialPreview { site: string; link: string; title?: string | null; thumb?: string | null; author?: string | null; short?: boolean }
+export interface NewPostsView { feeds: SocialFeedRow[]; share: SocialShareSettings; posts: SocialPostRow[]; tiktok: { ready: boolean; redirect: string } }
 export type InviteWho = { name: string; avatar: string | null; inServer: boolean };
 export interface InviteJoinsPage {
   total: number;
@@ -3347,6 +3366,16 @@ export const api = {
     return res.text();
   },
   getInviteTracker: (guildId: string) => request<InviteTrackerData>(`/guilds/${guildId}/invite-tracker`),
+  getNewPosts: (guildId: string) => request<NewPostsView>(`/guilds/${guildId}/new-posts`),
+  addYouTubeFeed: (guildId: string, input: string, channelId: string) => request<SocialFeedRow>(`/guilds/${guildId}/new-posts/youtube`, { method: "POST", body: JSON.stringify({ input, channelId }) }),
+  connectTikTok: (guildId: string, channelId: string) => request<{ url: string }>(`/guilds/${guildId}/new-posts/tiktok/connect`, { method: "POST", body: JSON.stringify({ channelId }) }),
+  saveSocialFeed: (guildId: string, id: string, body: Partial<Pick<SocialFeedRow, "channelId" | "message" | "pingRoleIds" | "enabled" | "shorts">>) =>
+    request<SocialFeedRow>(`/guilds/${guildId}/new-posts/feeds/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteSocialFeed: (guildId: string, id: string) => request<{ ok: boolean }>(`/guilds/${guildId}/new-posts/feeds/${id}`, { method: "DELETE" }),
+  testSocialFeed: (guildId: string, id: string) => request<{ ok: boolean }>(`/guilds/${guildId}/new-posts/feeds/${id}/test`, { method: "POST" }),
+  saveShareSettings: (guildId: string, body: SocialShareSettings) => request<{ ok: boolean }>(`/guilds/${guildId}/new-posts/share-settings`, { method: "PUT", body: JSON.stringify(body) }),
+  previewSocialLink: (guildId: string, link: string) => request<SocialPreview>(`/guilds/${guildId}/new-posts/preview`, { method: "POST", body: JSON.stringify({ link }) }),
+  shareSocialLink: (guildId: string, body: SocialShareSettings & { link: string }) => request<{ ok: boolean }>(`/guilds/${guildId}/new-posts/share`, { method: "POST", body: JSON.stringify(body) }),
   getInviteJoins: (guildId: string, q: string, offset: number) => request<InviteJoinsPage>(`/guilds/${guildId}/invite-tracker/joins?q=${encodeURIComponent(q)}&offset=${offset}`),
   saveInviteTracker: (guildId: string, body: Partial<InviteTrackerSettings>) =>
     request<{ ok: boolean; commandNote: string | null }>(`/guilds/${guildId}/invite-tracker`, { method: "PUT", body: JSON.stringify(body) }),

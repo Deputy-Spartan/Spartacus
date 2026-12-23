@@ -45,6 +45,7 @@ export * from "./questionnaires";
 export * from "./reviews";
 export * from "./multiPolls";
 export * from "./appDecide";
+export * from "./socialPosts";
 export * from "./writeInPolls";
 export * from "./channelLockText";
 export * from "./channelLockImage";

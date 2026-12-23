@@ -561,6 +561,22 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
       "The icons in the post are Spartacus's own emojis, so nothing needs uploading.",
     ],
   },
+  "/new-posts": {
+    title: "New Posts",
+    purpose: "Tells your server when you post. Share any link by hand with a nice card, or let Spartacus post your new YouTube videos and TikToks by itself.",
+    steps: [
+      "To share by hand: paste the link under Share a post, check the card on the right, pick a channel and press Post it.",
+      "For YouTube: paste your channel link or @handle, pick a channel and press Add channel.",
+      "For TikTok: pick a channel and press Connect TikTok, then sign in. (TikTok needs a one-time app setup first; the steps show on the page.)",
+      "Press Post the newest one now to see how the card looks.",
+    ],
+    members: ["Members see a card with the title, the picture and a Watch button, plus your message and any ping."],
+    tips: [
+      "Videos you already had are never posted. Only new ones, checked every 5 minutes.",
+      "Turn Post Shorts too off if you only want full YouTube videos posted.",
+      "The Share button works for any site, including Kick clips, Instagram and X.",
+    ],
+  },
   "/follow-reminder": {
     title: "Follow Reminder",
     purpose: "Asks your Kick and Twitch chat to follow every so often while you're live. It's one of your Chat Commands timed messages, with a chat preview and ready wordings.",

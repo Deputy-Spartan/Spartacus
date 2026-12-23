@@ -87,6 +87,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/stream-growth", label: "Stream Growth", icon: "📣", moduleKey: "STREAM_GROWTH" },
       { href: "/chat-commands", label: "Chat Commands", icon: "⌨️" },
       { href: "/follow-reminder", label: "Follow Reminder", icon: "💚" },
+      { href: "/new-posts", label: "New Posts", icon: "📣" }, // no module toggle of its own
       { href: "/pre-stream", label: "Pre-Stream Checklist", icon: "📋", moduleKey: "PRE_STREAM" },
       // Socials, Money Counter and K/D Counter live inside it (/overlays/socials, /money, /kd).
       { href: "/overlays", label: "Overlays", icon: "🎨" },

@@ -32,6 +32,7 @@ export const ROUTE_LOADS: Record<string, Loader[]> = {
   "/info-board": ["getInfoPosts"],
   "/questionnaires": ["getQuestionnaires"],
   "/reviews": ["getReviews"],
+  "/new-posts": ["getNewPosts"],
   "/write-in-polls": ["getWriteInPolls"],
   "/embed-creator": ["getEmbedCreatorPresets"],
   "/errors": ["getAlertSettings", "getErrors"],

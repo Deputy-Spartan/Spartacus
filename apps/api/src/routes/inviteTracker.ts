@@ -14,6 +14,7 @@ import {
 } from "@spartacus/shared";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireGuildPermission } from "../middleware/requireGuildPermission";
+import { getBotClient } from "../lib/botClient";
 import { createGuildApplicationCommand, deleteGuildApplicationCommand, getGlobalCommandNames } from "../lib/discordRest";
 
 // Invite Tracker: settings, goals, the /invites command, and what's happened.
@@ -106,6 +107,84 @@ router.get(base, requireAuth, requireGuildPermission, async (req, res) => {
     uses,
     rewards,
     giveaways,
+  });
+});
+
+// Names for people, including ones who left the server (Discord still knows
+// their account). Kept for a few hours so searching stays quick.
+type Who = { name: string; avatar: string | null; inServer: boolean };
+const whoCache = new Map<string, Who & { at: number }>();
+const WHO_TTL = 6 * 3600_000;
+async function whoIs(guildId: string, ids: string[]): Promise<Record<string, Who>> {
+  const out: Record<string, Who> = {};
+  const client = getBotClient();
+  const guild = client?.guilds.cache.get(guildId);
+  const need: string[] = [];
+  for (const id of new Set(ids)) {
+    const hit = whoCache.get(`${guildId}:${id}`);
+    if (hit && Date.now() - hit.at < WHO_TTL) out[id] = hit;
+    else need.push(id);
+  }
+  if (!client || !need.length) return out;
+  for (let i = 0; i < need.length; i += 100) {
+    const chunk = need.slice(i, i + 100);
+    const members = guild ? await guild.members.fetch({ user: chunk }).catch(() => null) : null;
+    for (const id of chunk) {
+      const m = members?.get(id) ?? guild?.members.cache.get(id);
+      if (m) out[id] = { name: m.displayName === m.user.username ? m.user.username : `${m.displayName} (${m.user.username})`, avatar: m.user.avatar, inServer: true };
+    }
+  }
+  const gone = need.filter((id) => !out[id]).slice(0, 150);
+  await Promise.all(
+    gone.map(async (id) => {
+      const u = await client.users.fetch(id).catch(() => null);
+      if (u) out[id] = { name: u.globalName && u.globalName !== u.username ? `${u.globalName} (${u.username})` : u.username, avatar: u.avatar, inServer: false };
+    }),
+  );
+  for (const id of need) if (out[id]) whoCache.set(`${guildId}:${id}`, { ...out[id], at: Date.now() });
+  return out;
+}
+
+// The joins list: who joined, whose invite, exactly when. Search by the new
+// member, the inviter or the invite code; 50 at a time.
+router.get(`${base}/joins`, requireAuth, requireGuildPermission, async (req, res) => {
+  const guildId = req.params.guildId;
+  const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 60) : "";
+  const offset = int(req.query.offset, 0, 100_000, 0);
+  const config = await getConfig(guildId);
+  const goals = await prisma.inviteGoal.findMany({ where: { guildId, enabled: true }, select: { stayDays: true } });
+  const stay = Math.min(7, ...goals.map((g) => g.stayDays));
+  const rules = rulesOf(config);
+  let joins = await prisma.inviteJoin.findMany({ where: { guildId }, orderBy: { joinedAt: "desc" }, take: 5000 });
+  const total = joins.length;
+  if (q) {
+    const inviterIds = [...new Set(joins.map((j) => j.inviterId).filter((x): x is string => !!x))];
+    const names = await whoIs(guildId, inviterIds);
+    const hits = (s: string | null | undefined) => !!s && s.toLowerCase().includes(q);
+    joins = joins.filter((j) => hits(j.memberName) || hits(j.memberId) || hits(j.code) || hits(j.inviterId) || (j.inviterId ? hits(names[j.inviterId]?.name) : false));
+  }
+  const page = joins.slice(offset, offset + 50);
+  const people = await whoIs(guildId, page.flatMap((j) => [j.memberId, ...(j.inviterId ? [j.inviterId] : [])]));
+  res.json({
+    total,
+    found: joins.length,
+    more: offset + 50 < joins.length,
+    stayDays: stay,
+    rows: page.map((j) => {
+      const status = inviteJoinStatus(j, rules, stay);
+      return {
+        id: j.id,
+        memberId: j.memberId,
+        member: people[j.memberId] ?? { name: j.memberName ?? "Unknown account", avatar: null, inServer: !j.leftAt },
+        inviterId: j.inviterId,
+        inviter: j.inviterId ? (people[j.inviterId] ?? { name: "Deleted account", avatar: null, inServer: false }) : null,
+        code: j.code,
+        joinedAt: j.joinedAt,
+        leftAt: j.leftAt,
+        status,
+        countsAt: status === "waiting" ? new Date(j.joinedAt.getTime() + stay * 86_400_000) : null,
+      };
+    }),
   });
 });
 

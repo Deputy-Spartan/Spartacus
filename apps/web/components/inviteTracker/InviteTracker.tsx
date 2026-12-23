@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { INVITE_REPLY_DEFAULT, INVITE_REPLY_TOKENS, INVITE_SUBS, INVITE_SUB_INFO, daysText, fillInviteReply } from "@spartacus/shared";
-import { api, type DiscordRoleOption, type InviteGoalRow, type InviteTrackerData, type InviteTrackerSettings } from "../../lib/api";
+import { api, type DiscordRoleOption, type InviteGoalRow, type InviteJoinsPage, type InviteTrackerData, type InviteTrackerSettings } from "../../lib/api";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { RoleSelect } from "../ui/RoleSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
-import { DiscordUser } from "../ui/DiscordUser";
+import { DiscordAvatar, DiscordUser } from "../ui/DiscordUser";
 import { DiscordMarkdown } from "../ui/DiscordMarkdown";
 import { DiscordTextarea } from "../ui/DiscordTextBox";
 
@@ -572,6 +572,109 @@ function Command({ guildId, d, set, data, roles }: { guildId: string; d: InviteT
   );
 }
 
+// Exact date and time, plus how long ago, e.g. "Dec 21, 8:14 PM (1 day ago)".
+const when = (iso: string) => `${new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", hour: "numeric", minute: "2-digit" })} (${ago(iso)})`;
+const daysUntil = (iso: string) => {
+  const d = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+  return d <= 1 ? "within a day" : `in ${d} days`;
+};
+
+function Person({ id, who, size = "sm", bold }: { id: string; who: { name: string; avatar: string | null; inServer: boolean }; size?: "xs" | "sm"; bold?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 min-w-0 align-middle">
+      <DiscordAvatar userId={who.avatar ? id : null} avatar={who.avatar} name={who.name} size={size} />
+      <span className={`truncate ${bold ? "font-semibold text-white" : "text-slate-300"}`}>{who.name}</span>
+      {!who.inServer && <span className="shrink-0 rounded bg-white/5 px-1.5 text-[10px] font-semibold text-slate-400">left server</span>}
+    </span>
+  );
+}
+
+function JoinsList({ guildId }: { guildId: string }) {
+  const [q, setQ] = useState("");
+  const [data, setData] = useState<InviteJoinsPage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const ask = useRef(0);
+  const load = useCallback(
+    async (search: string, offset: number) => {
+      const n = ++ask.current;
+      setBusy(true);
+      setErr(null);
+      try {
+        const r = await api.getInviteJoins(guildId, search, offset);
+        if (n !== ask.current) return;
+        setData((old) => (offset && old ? { ...r, rows: [...old.rows, ...r.rows] } : r));
+      } catch (e) {
+        if (n === ask.current) setErr(e instanceof Error ? e.message : "Couldn't load the joins.");
+      } finally {
+        if (n === ask.current) setBusy(false);
+      }
+    },
+    [guildId],
+  );
+  useEffect(() => {
+    const t = setTimeout(() => void load(q.trim(), 0), q ? 350 : 0);
+    return () => clearTimeout(t);
+  }, [q, load]);
+  const status = (r: InviteJoinsPage["rows"][number]): [string, string] => {
+    if (r.status === "waiting" && r.countsAt) return [`⏳ Counts ${daysUntil(r.countsAt)}`, "text-amber-300"];
+    return STATUS[r.status] ?? ["", ""];
+  };
+  return (
+    <section className={card}>
+      <div className="grid gap-1">
+        <h2 className="font-bold">Who joined, and from whose invite</h2>
+        <p className={hint}>Search a new member to see who invited them, or an inviter to see everyone they brought in. You can also search an invite code.</p>
+      </div>
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="🔍 Search a name or invite code"
+        className="w-full rounded-lg border border-white/10 bg-base-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
+      />
+      {data && (
+        <p className={hint}>
+          {q.trim() ? `${data.found} of ${data.total} joins match.` : `${data.total} joins recorded.`} Joins only count toward invite rewards after {data.stayDays} {data.stayDays === 1 ? "day" : "days"} in the server.
+        </p>
+      )}
+      {err && <p className="text-sm text-rose-300">{err}</p>}
+      {data && !data.rows.length && !busy && <p className={hint}>{q.trim() ? "Nothing matches that." : "No joins yet."}</p>}
+      {!data && busy && <p className={hint}>Loading…</p>}
+      <div className="grid gap-2">
+        {data?.rows.map((r) => {
+          const [label, color] = status(r);
+          return (
+            <div key={r.id} className="grid gap-1 border-t border-white/5 pt-2 text-sm">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="min-w-0 flex-1"><Person id={r.memberId} who={r.member} bold /></span>
+                <span className={`shrink-0 text-xs font-bold ${color}`}>{label}</span>
+              </div>
+              <div className="text-xs text-slate-400">📅 Joined {when(r.joinedAt)}{r.leftAt ? ` · left ${when(r.leftAt)}` : ""}</div>
+              <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
+                {r.inviterId && r.inviter ? (
+                  <>
+                    <span>📨 Invited by</span>
+                    <Person id={r.inviterId} who={r.inviter} size="xs" />
+                  </>
+                ) : (
+                  <span>📨 Inviter unknown (vanity link, a bot, or joined while tracking was off)</span>
+                )}
+                {r.code && <code className="rounded bg-base-950 px-1.5 text-slate-400">{r.code}</code>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {data?.more && (
+        <button type="button" disabled={busy} onClick={() => void load(q.trim(), data.rows.length)} className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">
+          {busy ? "Loading…" : "Show more"}
+        </button>
+      )}
+    </section>
+  );
+}
+
 const STATUS: Record<string, [string, string]> = {
   counts: ["✅ Counts", "text-emerald-300"],
   waiting: ["⏳ Waiting", "text-amber-300"],
@@ -612,31 +715,7 @@ function Activity({ guildId, data, reload }: { guildId: string; data: InviteTrac
         </section>
       )}
       <div className="grid gap-4 xl:grid-cols-2 items-start">
-        <section className={card}>
-          <h2 className="font-bold">Who joined, and from whose invite</h2>
-          {!data.joins.length && <p className={hint}>No joins yet.</p>}
-          <div className="grid gap-2">
-            {data.joins.map((j) => (
-              <div key={j.id} className="grid gap-0.5 border-t border-white/5 pt-2 text-sm">
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <DiscordUser userId={j.memberId} fallback={j.memberName ?? undefined} size="sm" nameClassName="font-semibold" />
-                  <span className="text-xs text-slate-500">{ago(j.joinedAt)}</span>
-                  <span className={`ml-auto text-xs font-bold ${STATUS[j.status]?.[1] ?? ""}`}>{STATUS[j.status]?.[0]}</span>
-                </div>
-                <span className="text-xs text-slate-500">
-                  {j.inviterId ? (
-                    <>
-                      Invited by <DiscordUser userId={j.inviterId} size="xs" />
-                    </>
-                  ) : (
-                    "Invite unknown"
-                  )}
-                  {j.code ? ` · ${j.code}` : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
+        <JoinsList guildId={guildId} />
         <section className={card}>
           <h2 className="font-bold">Command uses</h2>
           <p className={hint}>Every use, by everyone.</p>

@@ -2933,6 +2933,14 @@ export interface InviteTallyRow {
   fake: number;
   rejoins: number;
 }
+export type InviteWho = { name: string; avatar: string | null; inServer: boolean };
+export interface InviteJoinsPage {
+  total: number;
+  found: number;
+  more: boolean;
+  stayDays: number;
+  rows: Array<{ id: string; memberId: string; member: InviteWho; inviterId: string | null; inviter: InviteWho | null; code: string | null; joinedAt: string; leftAt: string | null; status: "counts" | "waiting" | "left" | "fake" | "rejoin"; countsAt: string | null }>;
+}
 export interface InviteTrackerData {
   on: boolean;
   commandNote: string | null;
@@ -3339,6 +3347,7 @@ export const api = {
     return res.text();
   },
   getInviteTracker: (guildId: string) => request<InviteTrackerData>(`/guilds/${guildId}/invite-tracker`),
+  getInviteJoins: (guildId: string, q: string, offset: number) => request<InviteJoinsPage>(`/guilds/${guildId}/invite-tracker/joins?q=${encodeURIComponent(q)}&offset=${offset}`),
   saveInviteTracker: (guildId: string, body: Partial<InviteTrackerSettings>) =>
     request<{ ok: boolean; commandNote: string | null }>(`/guilds/${guildId}/invite-tracker`, { method: "PUT", body: JSON.stringify(body) }),
   addInviteGoal: (guildId: string, goal: Omit<InviteGoalRow, "id">) => request<InviteGoalRow>(`/guilds/${guildId}/invite-tracker/goals`, { method: "POST", body: JSON.stringify(goal) }),

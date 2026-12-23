@@ -152,7 +152,10 @@ router.get("/cc/me", requireCcUser, async (req: CcRequest, res) => {
   const owner = isOwner(row.discordUserId);
   const s = await ccSettings();
   const paused = s.paused && !owner;
+  const acc = await prisma.ccSetting.findUnique({ where: { id: "main" }, select: { access: true } }).catch(() => null);
   res.json({
+    plan: row.plan === "PAID" ? "PAID" : "FREE",
+    access: readAccess(acc?.access),
     username: row.username, avatar: row.avatar, discordUserId: row.discordUserId,
     // Paused for everyone reads as "not switched on" to older app versions too.
     approved: (row.approved || owner) && !paused,
@@ -331,6 +334,47 @@ router.put("/cc/layout", requireCcUser, async (req: CcRequest, res) => {
   if (text && text.length > 60000) return res.status(400).json({ error: "That layout is too big." });
   const data = { layout: text, layoutAt: new Date() };
   await prisma.ccSetting.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
+  res.json({ ok: true });
+});
+
+// ---- Free / Paid / Owner only: the owner sets it in the app (Settings > Owner), every app gets it from /cc/me ----
+export const CC_LEVELS = ["free", "paid", "owner"] as const;
+export type CcLevel = (typeof CC_LEVELS)[number];
+// Keeps only well-formed entries ("page:raid", "blk:prison:cash", "feat:scan"); null when it isn't a map at all.
+export function cleanAccess(v: unknown): Record<string, CcLevel> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out: Record<string, CcLevel> = {};
+  for (const [k, l] of Object.entries(v).slice(0, 500)) {
+    if (/^(page|blk|feat):[\w:-]{1,80}$/.test(k) && CC_LEVELS.includes(l as CcLevel)) out[k] = l as CcLevel;
+  }
+  return out;
+}
+function readAccess(text: string | null | undefined): Record<string, CcLevel> {
+  try { return (text && cleanAccess(JSON.parse(text))) || {}; } catch { return {}; }
+}
+
+router.put("/cc/access", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can change this." });
+  const access = cleanAccess((req.body ?? {}).access);
+  if (!access) return res.status(400).json({ error: "That list looks broken." });
+  const data = { access: JSON.stringify(access), accessAt: new Date() };
+  await prisma.ccSetting.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
+  res.json({ ok: true, access });
+});
+
+// Who has the paid plan (owner only, from the app).
+router.get("/cc/people", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can see this." });
+  const rows = await prisma.ccUser.findMany({ where: { approved: true }, orderBy: { lastSeenAt: "desc" }, take: 500, select: { id: true, discordUserId: true, username: true, plan: true, appVersion: true, lastSeenAt: true } });
+  res.json({ people: rows.filter((r) => !isOwner(r.discordUserId)).map((r) => ({ id: r.id, name: r.username, paid: r.plan === "PAID", version: r.appVersion, seen: r.lastSeenAt })) });
+});
+
+router.put("/cc/people/:id", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can change this." });
+  const paid = (req.body ?? {}).paid;
+  if (typeof paid !== "boolean") return res.status(400).json({ error: "paid must be true or false" });
+  const r = await prisma.ccUser.updateMany({ where: { id: req.params.id }, data: { plan: paid ? "PAID" : "FREE" } });
+  if (!r.count) return res.status(404).json({ error: "That person isn't on the list any more." });
   res.json({ ok: true });
 });
 
@@ -532,9 +576,14 @@ router.patch("/cc/settings", requireAuthOnly, requireOwner, async (req, res) => 
 });
 
 router.patch("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) => {
-  const { approved, note } = req.body as { approved?: boolean; note?: string | null };
+  const { approved, note, plan } = req.body as { approved?: boolean; note?: string | null; plan?: string };
   const before = await prisma.ccUser.findUnique({ where: { id: req.params.id } });
   if (!before) return res.status(404).json({ error: "Not found" });
+  if (plan !== undefined) {
+    if (plan !== "FREE" && plan !== "PAID") return res.status(400).json({ error: "plan must be FREE or PAID" });
+    const row = await prisma.ccUser.update({ where: { id: before.id }, data: { plan } });
+    if (typeof approved !== "boolean" && note === undefined) return res.json(row);
+  }
   if (note !== undefined) {
     const row = await prisma.ccUser.update({ where: { id: before.id }, data: { note: typeof note === "string" && note.trim() ? note.trim().slice(0, 300) : null } });
     if (typeof approved !== "boolean") return res.json(row);

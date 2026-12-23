@@ -2444,6 +2444,7 @@ export interface AccessStatus {
 
 // ROB RUN Tool desktop app users (owner turns each one on or off).
 export interface CcUserRow {
+  plan?: "FREE" | "PAID";
   id: string;
   discordUserId: string;
   username: string;
@@ -3146,6 +3147,7 @@ export const api = {
   setCcSettings: (body: Partial<CcHubSettings>) => request<CcHubSettings>("/cc/settings", { method: "PATCH", body: JSON.stringify(body) }),
   getCcItems: () => request<CcSharedItem[]>("/cc/hub/items"),
   removeCcItem: (id: string) => request<void>(`/cc/hub/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  setCcUserPlan: (id: string, plan: "FREE" | "PAID") => request<CcUserRow>(`/cc/users/${id}`, { method: "PATCH", body: JSON.stringify({ plan }) }),
   setCcUserNote: (id: string, note: string | null) => request<CcUserRow>(`/cc/users/${id}`, { method: "PATCH", body: JSON.stringify({ note }) }),
   approveAccessRequest: (id: string) => request<DashboardAccessRow>(`/access-requests/${id}/approve`, { method: "POST" }),
   denyAccessRequest: (id: string) => request(`/access-requests/${id}/deny`, { method: "POST" }),

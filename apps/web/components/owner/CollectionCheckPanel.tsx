@@ -132,6 +132,12 @@ export function CollectionCheckPanel({ guildId }: { guildId: string }) {
     setBusy(null);
     load();
   }
+  async function setPlan(u: CcHubUser, paid: boolean) {
+    setBusy(u.id);
+    setError(null);
+    await api.setCcUserPlan(u.id, paid ? "PAID" : "FREE").then(load).catch(() => setError(`Could not change ${u.username}. Try again.`));
+    setBusy(null);
+  }
   async function saveNote(u: CcHubUser, note: string) {
     await api.setCcUserNote(u.id, note || null).catch(() => setError("Could not save the note."));
   }
@@ -184,6 +190,7 @@ export function CollectionCheckPanel({ guildId }: { guildId: string }) {
           <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(isOpen ? null : u.id)}>
             <p className="text-sm font-medium truncate">
               {u.username} {u.owner && <span className="text-[10.5px] text-purple-300 ml-1">(you)</span>}
+              {u.plan === "PAID" && !u.owner && <span className="text-[10.5px] text-amber-300 ml-2">★ paid</span>}
               {online(u) && <span className="text-[10.5px] text-emerald-300 ml-2">● using it now</span>}
               {u.appVersion && latest && cmp(u.appVersion, latest) < 0 && <span className="text-[10.5px] text-amber-300 ml-2">▲ old version</span>}
             </p>
@@ -214,6 +221,12 @@ export function CollectionCheckPanel({ guildId }: { guildId: string }) {
             <p>App errors (30 days): <span className={u.month?.errors ? "text-red-300" : "text-slate-300"}>{u.month?.errors ?? 0}</span></p>
             <p>PC: <span className="text-slate-300">{ls ? `${ls.os ?? "?"} · ${ls.screen ?? "?"}` : "no report yet"}</span></p>
             <p>Last report: <span className="text-slate-300">{ls ? `${ago(ls.at)} · scanner ${ls.scanOn ? "on" : "off"} · game ${ls.game ? "open" : "closed"}` : "–"}</span></p>
+            {!u.owner && (
+              <div className="sm:col-span-2 mt-2 flex items-center justify-between gap-3">
+                <span>Paid: opens the pages you marked Paid in the app (Settings › Owner)</span>
+                <ToggleSwitch enabled={u.plan === "PAID"} disabled={busy === u.id} onChange={(v) => setPlan(u, v)} label={`Paid for ${u.username}`} />
+              </div>
+            )}
             <label className="sm:col-span-2 mt-2 flex items-center gap-2">
               Note:
               <input

@@ -4634,6 +4634,7 @@ model CcUser {
   approvedAt    DateTime?
   lastSeenAt    DateTime?
   appVersion    String?
+  plan          String    @default("FREE") // FREE | PAID: opens the pages the owner marked Paid
   teachVer      Int? // the owner's newest push this app has downloaded
   teachAt       DateTime?
   // Control hub: running totals and the last report the app sent.
@@ -4690,6 +4691,8 @@ model CcSetting {
   minVersion String?
   layout     String? // dashboard layout (JSON) the owner published to every app
   layoutAt   DateTime?
+  access     String? // who can open each page and feature (JSON: id -> free | paid | owner)
+  accessAt   DateTime?
   teach      String? // what the owner's app learned (unlock squares, name fixes), pushed to every app
   teachAt    DateTime?
   teachVer   Int       @default(0)

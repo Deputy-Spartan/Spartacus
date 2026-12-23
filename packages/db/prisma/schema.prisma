@@ -4634,6 +4634,8 @@ model CcUser {
   approvedAt    DateTime?
   lastSeenAt    DateTime?
   appVersion    String?
+  teachVer      Int? // the owner's newest push this app has downloaded
+  teachAt       DateTime?
   // Control hub: running totals and the last report the app sent.
   totalMinutes  Int       @default(0)
   totalScans    Int       @default(0)
@@ -4688,6 +4690,9 @@ model CcSetting {
   minVersion String?
   layout     String? // dashboard layout (JSON) the owner published to every app
   layoutAt   DateTime?
+  teach      String? // what the owner's app learned (unlock squares, name fixes), pushed to every app
+  teachAt    DateTime?
+  teachVer   Int       @default(0)
   // Discord update post: Spartacus posts each new version (download + suggestion button).
   announceOn         Boolean   @default(false)
   announceGuildId    String?

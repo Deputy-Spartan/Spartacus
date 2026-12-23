@@ -334,6 +334,46 @@ router.put("/cc/layout", requireCcUser, async (req: CcRequest, res) => {
   res.json({ ok: true });
 });
 
+// ---- Teach & share: the owner's app pushes what it learned (unlock squares, name fixes), every app picks it up ----
+router.get("/cc/teach", requireCcUser, async (req: CcRequest, res) => {
+  if (!(await ccAllowed(req, res))) return;
+  const row = await prisma.ccSetting.findUnique({ where: { id: "main" }, select: { teach: true, teachAt: true, teachVer: true } }).catch(() => null);
+  let pack: unknown = null;
+  try { pack = row?.teach ? JSON.parse(row.teach) : null; } catch { pack = null; }
+  const ver = row?.teachVer ?? 0;
+  // remember which push this person's app has, for the owner's "Everyone's apps" list
+  if (pack && ver) await prisma.ccUser.update({ where: { discordUserId: req.cc!.id }, data: { teachVer: ver, teachAt: new Date() } }).catch(() => {});
+  res.json({ pack, ver, at: row?.teachAt ?? null });
+});
+
+router.put("/cc/teach", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can push." });
+  const P = (req.body ?? {}).pack as { v?: unknown; learn?: unknown; map?: unknown; alias?: unknown } | null;
+  if (!P || typeof P !== "object") return res.status(400).json({ error: "Nothing to push." });
+  const map = P.map as { layout?: unknown; nodes?: unknown } | null | undefined;
+  if (map != null && (typeof map !== "object" || !Array.isArray(map.layout) || typeof map.nodes !== "object" || map.nodes === null)) return res.status(400).json({ error: "The unlock squares look broken." });
+  if (P.alias != null && (typeof P.alias !== "object" || Array.isArray(P.alias))) return res.status(400).json({ error: "The name fixes look broken." });
+  const text = JSON.stringify({ v: 1, learn: P.learn !== false, map: map ?? null, alias: P.alias ?? null });
+  if (text.length > 400_000) return res.status(400).json({ error: "That's too big to push." });
+  const old = await prisma.ccSetting.findUnique({ where: { id: "main" }, select: { teachVer: true } }).catch(() => null);
+  const ver = (old?.teachVer ?? 0) + 1;
+  const data = { teach: text, teachAt: new Date(), teachVer: ver };
+  await prisma.ccSetting.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
+  // the owner's own app has it already
+  await prisma.ccUser.update({ where: { discordUserId: req.cc!.id }, data: { teachVer: ver, teachAt: new Date() } }).catch(() => {});
+  res.json({ ok: true, ver });
+});
+
+// Whose app has the newest push (owner only).
+router.get("/cc/teach/apps", requireCcUser, async (req: CcRequest, res) => {
+  if (!isOwner(req.cc!.id)) return res.status(403).json({ error: "Only the owner can see this." });
+  const [row, users] = await Promise.all([
+    prisma.ccSetting.findUnique({ where: { id: "main" }, select: { teachVer: true } }).catch(() => null),
+    prisma.ccUser.findMany({ where: { OR: [{ approved: true }, { discordUserId: req.cc!.id }] }, orderBy: { lastSeenAt: "desc" }, take: 200, select: { discordUserId: true, username: true, appVersion: true, lastSeenAt: true, teachVer: true, teachAt: true } }),
+  ]);
+  res.json({ ver: row?.teachVer ?? 0, apps: users.map((u) => ({ name: u.username, version: u.appVersion, seen: u.lastSeenAt, has: u.teachVer ?? 0, gotAt: u.teachAt, owner: isOwner(u.discordUserId) })) });
+});
+
 // ---- owner (dashboard) ----
 
 router.get("/cc/users", requireAuthOnly, requireOwner, async (_req, res) => {

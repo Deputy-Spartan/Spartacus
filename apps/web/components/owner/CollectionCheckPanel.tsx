@@ -9,7 +9,7 @@ import { DiscordAvatar } from "../ui/DiscordUser";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { api, type CcHub, type CcHubDay, type CcHubSettings, type CcHubUser, type CcSharedItem } from "../../lib/api";
 
-// Owner: the Collection Check control hub. Who has the app, who uses it,
+// Owner: the ROB RUN Tool control hub. Who has the app, who uses it,
 // downloads, speed, problems, and controls for every copy of the app.
 // Usage numbers come from the app itself (5-minute reports, version 1.1.4 and up).
 

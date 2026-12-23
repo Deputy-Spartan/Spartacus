@@ -6,9 +6,9 @@ import { requireAuthOnly, isOwner } from "../middleware/requireAuth";
 import { requireOwner } from "../middleware/requireOwner";
 import { sendDirectMessage } from "../lib/discordRest";
 
-// Collection Check: the owner's ROB RUN desktop overlay, shared with people the
+// ROB RUN Tool (was Collection Check): the owner's ROB RUN desktop app, shared with people the
 // owner lets in. People sign in with Discord from the app; the owner turns
-// each person on or off on the dashboard (Collection Check page). The app's
+// each person on or off on the dashboard (ROB RUN Tool page). The app's
 // item data is only served to people who are turned on.
 //
 // Sign-in: the app opens /cc/login in the browser with a local port + nonce.
@@ -34,7 +34,7 @@ router.get("/cc/login", (req, res) => {
   const port = Number(req.query.port);
   const nonce = String(req.query.nonce ?? "");
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) {
-    return res.status(400).send("Open this from the Collection Check app.");
+    return res.status(400).send("Open this from the ROB RUN Tool app.");
   }
   const params = new URLSearchParams({
     client_id: process.env.DISCORD_CLIENT_ID as string,
@@ -87,8 +87,8 @@ export async function ccLoginCallback(req: Request, res: Response, code: string,
     sendDirectMessage(process.env.OWNER_DISCORD_ID, {
       embeds: [{
         color: 0xf5b942,
-        title: "🎯 New Collection Check sign-in",
-        description: `**${name}** (\`${user.id}\`) signed in to Collection Check and is waiting for access.\n\nTurn them on in the dashboard: **Owner Only → Collection Check** page${dash ? ` (${dash})` : ""}.`,
+        title: "🎯 New ROB RUN Tool sign-in",
+        description: `**${name}** (\`${user.id}\`) signed in to ROB RUN Tool and is waiting for access.\n\nTurn them on in the dashboard: **Owner Only → ROB RUN Tool** page${dash ? ` (${dash})` : ""}.`,
         timestamp: new Date().toISOString(),
       }],
     }).catch(() => null);
@@ -215,7 +215,7 @@ router.post("/cc/stats", requireCcUser, async (req: CcRequest, res) => {
 });
 
 // ---- counted download link (the download page points here) ----
-const INSTALLER = "https://github.com/Deputy-Spartan/Spartacus/releases/download/collection-check/Collection-Check-Setup.exe";
+const INSTALLER = "https://github.com/Deputy-Spartan/Spartacus/releases/download/collection-check/ROB-RUN-Tool-Setup.exe";
 router.get("/cc/download", async (_req, res) => {
   const day = dayOf();
   await prisma.ccDownloadDay.upsert({ where: { day }, create: { day, count: 1 }, update: { count: { increment: 1 } } }).catch(() => null);
@@ -244,7 +244,7 @@ router.get("/cc/source/:name", requireCcUser, async (req: CcRequest, res) => {
 
   let hit = sourceCache.get(req.params.name);
   if (!hit || Date.now() - hit.at > 6 * 3600e3) {
-    const r = await fetch(src.url, { headers: { "User-Agent": "Spartacus Collection Check" } });
+    const r = await fetch(src.url, { headers: { "User-Agent": "Spartacus ROB RUN Tool" } });
     if (!r.ok) {
       if (hit) return res.type(src.type).send(hit.body); // keep serving the last good copy
       return res.status(502).json({ error: `Source answered ${r.status}` });
@@ -349,7 +349,8 @@ async function githubCounts() {
     const r = await fetch("https://api.github.com/repos/Deputy-Spartan/Spartacus/releases/tags/collection-check", { headers: { "User-Agent": "Spartacus", Accept: "application/vnd.github+json" } });
     if (!r.ok) throw new Error(String(r.status));
     const j = (await r.json()) as { assets: Array<{ name: string; download_count: number; updated_at: string }> };
-    const exe = j.assets.find((a) => a.name === "Collection-Check-Setup.exe");
+    // The installer was renamed from Collection-Check-Setup.exe in 1.3.7.
+    const exe = j.assets.find((a) => a.name === "ROB-RUN-Tool-Setup.exe") ?? j.assets.find((a) => a.name === "Collection-Check-Setup.exe");
     let version: string | null = null;
     const yml = j.assets.find((a) => a.name === "latest.yml");
     if (yml) {
@@ -502,7 +503,7 @@ router.patch("/cc/users/:id", requireAuthOnly, requireOwner, async (req, res) =>
   const row = await prisma.ccUser.update({ where: { id: before.id }, data: { approved, approvedAt: approved ? new Date() : null } });
   if (approved && !before.approved) {
     sendDirectMessage(row.discordUserId, {
-      embeds: [{ color: 0x22c55e, title: "✅ Collection Check is ready", description: "You've been given access to Collection Check. Open the app (or press **Check again**) to start." }],
+      embeds: [{ color: 0x22c55e, title: "✅ ROB RUN Tool is ready", description: "You've been given access to ROB RUN Tool. Open the app (or press **Check again**) to start." }],
     }).catch(() => null);
   }
   res.json(row);

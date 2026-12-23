@@ -2442,7 +2442,7 @@ export interface AccessStatus {
   message: string | null;
 }
 
-// Collection Check desktop app users (owner turns each one on or off).
+// ROB RUN Tool desktop app users (owner turns each one on or off).
 export interface CcUserRow {
   id: string;
   discordUserId: string;

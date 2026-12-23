@@ -23,7 +23,7 @@ router.get("/auth/discord", (_req, res) => {
 router.get("/auth/discord/callback", async (req, res) => {
   const code = req.query.code as string | undefined;
   if (!code) return res.status(400).send("Missing code");
-  // Sign-in started from the Collection Check desktop app: separate token, separate hand-off.
+  // Sign-in started from the ROB RUN Tool desktop app: separate token, separate hand-off.
   if (isCcState(req.query.state)) return ccLoginCallback(req, res, code, req.query.state);
 
   const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 // Public download page for the ROB RUN Tool desktop app (was Collection Check,
 // at /collection-check, which now redirects here). Anyone can download it; the app itself only works after the owner
-// switches the person on in Command Center → Collection Check.
+// switches the person on in Owner Only → ROB RUN Tool.
 
 export const metadata: Metadata = {
   title: "ROB RUN Tool · free helper app for ROB RUN",

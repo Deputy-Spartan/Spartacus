@@ -3,7 +3,7 @@
 import { CollectionCheckPanel } from "../../../../components/owner/CollectionCheckPanel";
 import { useOwnerGuard } from "../../../../lib/useOwnerGuard";
 
-// Owner Only › Collection Check: who can use the desktop app. The same list
+// Owner Only › ROB RUN Tool: who can use the desktop app. The same list
 // is also a tab in Command Center.
 export default function CollectionCheckOwnerPage({ params }: { params: { guildId: string } }) {
   const ownerAccess = useOwnerGuard(params.guildId);

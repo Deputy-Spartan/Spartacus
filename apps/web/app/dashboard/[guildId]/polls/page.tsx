@@ -10,6 +10,7 @@ import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { DiscordButton, DiscordButtonRow, DiscordEmbed, DiscordMessage } from "../../../../components/ui/DiscordPreview";
 import { DiscordMarkdown } from "../../../../components/ui/DiscordMarkdown";
 import { useMemberNames } from "../../../../lib/useMemberNames";
+import { MultiPartPolls } from "../../../../components/polls/MultiPartPolls";
 import { api, type PollRow, type PollInput, type PollDurationMode, type PollResultsStyle, type PollBarStyle } from "../../../../lib/api";
 
 type Tab = "active" | "past" | "create";
@@ -121,9 +122,56 @@ export default function PollsPage({ params }: { params: { guildId: string } }) {
         guildId={guildId}
         moduleKey="POLLS"
         title="Polls"
-        description="Posts a colored embed with whichever emoji options you define, tracks votes live as members react, and can hide the running tally until the poll ends. Closes on a timer or only when you stop it."
+        description="Single polls ask one question with emoji options and track votes live. Multi-part polls ask in steps, where each answer can lead to a different next question."
       />
-      <PollsTabs guildId={guildId} />
+      <PollKinds guildId={guildId} />
+    </div>
+  );
+}
+
+type Kind = "single" | "multi";
+
+// The two kinds of poll, as big tabs at the top. ?tab=multi opens the second one.
+function PollKinds({ guildId }: { guildId: string }) {
+  const [kind, setKind] = useState<Kind>("single");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "multi") setKind("multi");
+  }, []);
+  function pick(k: Kind) {
+    setKind(k);
+    const url = new URL(window.location.href);
+    if (k === "multi") url.searchParams.set("tab", "multi");
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", url.toString());
+  }
+  const tabs: Array<[Kind, string, string, string]> = [
+    ["single", "🗳️", "Single poll", "One question, emoji options"],
+    ["multi", "🔀", "Multi-part poll", "Answers lead to the next question"],
+  ];
+  return (
+    <div>
+      <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2" role="tablist" aria-label="Kind of poll">
+        {tabs.map(([k, icon, title, hint]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={kind === k}
+            onClick={() => pick(k)}
+            className={[
+              "flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
+              kind === k ? "border-neon-blue/60 bg-neon-blue/10" : "border-white/10 bg-base-900/40 hover:border-white/25",
+            ].join(" ")}
+          >
+            <span className="text-2xl">{icon}</span>
+            <span>
+              <span className={`block font-semibold ${kind === k ? "text-neon-blue" : "text-slate-200"}`}>{title}</span>
+              <span className="block text-xs text-slate-500">{hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {kind === "single" ? <PollsTabs guildId={guildId} /> : <MultiPartPolls guildId={guildId} />}
     </div>
   );
 }

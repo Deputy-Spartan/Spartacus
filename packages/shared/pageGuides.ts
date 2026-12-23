@@ -680,17 +680,17 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   },
   "/polls": {
     title: "Polls",
-    purpose: "Posts a colored poll with emoji options and live results.",
+    purpose: "Two kinds of poll, as tabs at the top. Single poll: one question with emoji options and live results. Multi-part poll: questions in steps, where each answer can lead to a different next question.",
     steps: [
-      "Tap + Create New and follow the steps.",
+      "Single poll: tap + Create New and follow the steps.",
       "Write the Question and pick Post In Channel.",
       "Add the emoji options.",
       "Choose results style, colors and duration.",
       "Choose extras like write-in answers, multiple answers, locked answers, or hiding results until the end.",
       "Check the Live preview and post it.",
     ],
-    members: ["Members react to vote."],
-    tips: ["Use Stop Now under Active Polls to end one early."],
+    members: ["Single poll: members react to vote.", "Multi-part poll: members tap 🗳️ Vote and answer one question at a time in a private message."],
+    tips: ["Use Stop Now under Active Polls to end one early.", "Multi-part poll: start from the meeting vote (night → time → topic) and try every path in the Try it box before posting."],
   },
   "/stream-alerts": {
     title: "Going Live",

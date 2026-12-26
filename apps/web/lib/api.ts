@@ -992,6 +992,8 @@ export interface ForumView {
   name: string;
   manageable: boolean;
   tags: ForumTagView[];
+  canDelete?: boolean;
+  posts?: { id: string; name: string; pinned: boolean; byBot: boolean }[];
 }
 export interface ArchivedAnnouncement {
   id: string;

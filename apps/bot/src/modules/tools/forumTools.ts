@@ -294,6 +294,13 @@ export function forumList(client: Client, guildId: string) {
     name: f.name,
     manageable: f.manageable,
     tags: f.availableTags.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji?.name ?? null, moderated: t.moderated })),
+    // Read-only posts: can Spartacus delete replies here, and the open posts to pick from.
+    canDelete: !!guild.members.me && f.permissionsFor(guild.members.me).has([F.ViewChannel, F.ManageMessages, F.SendMessagesInThreads]),
+    posts: [...f.threads.cache.values()]
+      .filter((t) => !t.archived)
+      .sort((a, b) => Number(b.flags.has(ChannelFlags.Pinned)) - Number(a.flags.has(ChannelFlags.Pinned)) || (b.createdTimestamp ?? 0) - (a.createdTimestamp ?? 0))
+      .slice(0, 50)
+      .map((t) => ({ id: t.id, name: t.name, pinned: t.flags.has(ChannelFlags.Pinned), byBot: t.ownerId === client.user?.id })),
   }));
 }
 

@@ -1,14 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ForumRule } from "@spartacus/shared";
+import type { ForumRule, ReadOnlyForum } from "@spartacus/shared";
 import { api, type ForumTagView, type ForumView } from "../../lib/api";
 import { combinedStatus, useTool } from "../../lib/useTool";
 import { ChannelSelect } from "../ui/ChannelSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { SaveStatus } from "../ui/SaveStatus";
 import { SettingRow, SettingsSection } from "../ui/Settings";
+import { RolesPicker } from "../ui/RolesPicker";
 import { btnBlue, btnGhost, card, CommandList, input, Msg, RemoveButton, TimeInput, ToolHeader } from "../tools/ToolBits";
+
+const RO_MODES: [ReadOnlyForum["mode"], string][] = [
+  ["picked", "Only posts I pick"],
+  ["pinned", "Pinned posts"],
+  ["all", "Every post"],
+];
+const RO_WHERE: ["post" | "dm" | "both", string][] = [
+  ["post", "In the post, then it disappears"],
+  ["dm", "In their DMs"],
+  ["both", "Both"],
+];
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -86,6 +98,7 @@ export default function ForumToolsPage({ params }: { params: { guildId: string }
   const guildId = params.guildId;
   const ft = useTool(guildId, "forumTools");
   const digest = useTool(guildId, "forumDigest");
+  const ro = useTool(guildId, "readOnlyPosts");
   const [forums, setForums] = useState<ForumView[] | null>(null);
   const [forumError, setForumError] = useState<string | null>(null);
   const [words, setWords] = useState<Record<string, string>>({});
@@ -98,12 +111,14 @@ export default function ForumToolsPage({ params }: { params: { guildId: string }
       .catch((e) => setForumError((e as Error).message));
   }, [guildId]);
 
-  const all = [ft, digest];
+  const all = [ft, digest, ro];
   if (all.some((t) => t.error)) return <p className="text-rose-400">{all.find((t) => t.error)?.error}</p>;
-  if (!ft.value || !digest.value) return <p className="text-slate-400">Loading…</p>;
+  if (!ft.value || !digest.value || !ro.value) return <p className="text-slate-400">Loading…</p>;
   const rules = ft.value.forums;
   const setRule = (n: number, patch: Partial<ForumRule>) => ft.set({ forums: rules.map((r, i) => (i === n ? { ...r, ...patch } : r)) });
   const unused = (forums ?? []).filter((f) => !rules.some((r) => r.channelId === f.id));
+  const setRo = (n: number, patch: Partial<ReadOnlyForum>) => ro.set({ forums: ro.value!.forums.map((r, i) => (i === n ? { ...r, ...patch } : r)) });
+  const roUnused = (forums ?? []).filter((f) => !ro.value!.forums.some((r) => r.channelId === f.id));
 
   return (
     <div>
@@ -201,6 +216,112 @@ export default function ForumToolsPage({ params }: { params: { guildId: string }
             </div>
           )}
         </div>
+      </SettingsSection>
+
+      <SettingsSection
+        title="🔒 Read-only posts"
+        description="Anything typed in these posts is removed right away. Posts stay unlocked so their buttons keep working, and members can still make new posts. People get a notice with a button to make a new post."
+      >
+        <SettingRow label="Read-only posts">
+          <ToggleSwitch enabled={ro.value.enabled} onChange={(on) => ro.set({ enabled: on })} label="Read-only posts" />
+        </SettingRow>
+        <div className="flex flex-col gap-4 py-3">
+          {ro.value.forums.map((r, n) => {
+            const forum = forums?.find((f) => f.id === r.channelId);
+            const posts = forum?.posts ?? [];
+            return (
+              <div key={r.channelId} className={card}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h4 className="font-semibold text-slate-100 flex-1">#{forum?.name ?? "deleted forum"}</h4>
+                  {forum && (forum.canDelete === false ? <span className="text-xs text-amber-300">Spartacus needs Manage Messages and Send Messages in Posts here</span> : <span className="text-xs text-emerald-400">✓ Spartacus can remove messages here</span>)}
+                  <Switch on={r.on} set={(v) => setRo(n, { on: v })} label="On" />
+                </div>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which posts are read-only">
+                  {RO_MODES.map(([v, label]) => (
+                    <button key={v} type="button" role="radio" aria-checked={r.mode === v} className={r.mode === v ? btnBlue : btnGhost} onClick={() => setRo(n, { mode: v })}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {r.mode === "picked" ? (
+                  <div className="flex flex-col gap-2">
+                    {posts.length === 0 && <p className="text-xs text-slate-500">No open posts in this forum right now.</p>}
+                    {posts.map((p) => (
+                      <Switch
+                        key={p.id}
+                        on={r.postIds.includes(p.id)}
+                        set={(v) => setRo(n, { postIds: v ? [...r.postIds, p.id] : r.postIds.filter((x) => x !== p.id) })}
+                        label={`${p.pinned ? "📌 " : ""}${p.name}${p.byBot ? " · by Spartacus" : ""}`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">{r.mode === "all" ? "Replies in every post are removed. Members can still make new posts." : "Any post you pin in this forum becomes read-only. Unpin it to open it again."}</p>
+                )}
+                <div>
+                  <RemoveButton onClick={() => ro.set({ forums: ro.value!.forums.filter((_, i) => i !== n) })} label="Stop read-only posts in this forum" />
+                </div>
+              </div>
+            );
+          })}
+          {roUnused.length > 0 && (
+            <select
+              className={`${input} self-start`}
+              value=""
+              onChange={(e) => e.target.value && ro.set({ forums: [...ro.value!.forums, { channelId: e.target.value, on: true, mode: "pinned", postIds: [] }] })}
+              aria-label="Add a forum"
+            >
+              <option value="">+ Add a forum…</option>
+              {roUnused.map((f) => (
+                <option key={f.id} value={f.id}>
+                  #{f.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <SettingRow label="Moderators can still type" help="Anyone with Manage Messages or Administrator.">
+          <ToggleSwitch enabled={ro.value.allowMods} onChange={(v) => ro.set({ allowMods: v })} label="Moderators can still type" />
+        </SettingRow>
+        <SettingRow label="Whoever made the post can type" help='Handy with "Every post", so people can add to their own suggestion.'>
+          <ToggleSwitch enabled={ro.value.allowOwner} onChange={(v) => ro.set({ allowOwner: v })} label="Whoever made the post can type" />
+        </SettingRow>
+        <SettingRow label="Extra roles that can type" wide>
+          <RolesPicker guildId={guildId} value={ro.value.roleIds} onChange={(ids) => ro.set({ roleIds: ids })} />
+        </SettingRow>
+        <SettingRow label="Notice" help="What people are told after their message is removed." wide>
+          <textarea className={`${input} min-h-[80px] w-full`} maxLength={1000} value={ro.value.notice} onChange={(e) => ro.set({ notice: e.target.value })} aria-label="Notice" />
+        </SettingRow>
+        <SettingRow label="Button text" help="The button opens a short form that makes a new post in the same forum.">
+          <input className={input} maxLength={60} value={ro.value.buttonText} onChange={(e) => ro.set({ buttonText: e.target.value })} aria-label="Button text" />
+        </SettingRow>
+        <SettingRow label="Where the notice shows" wide>
+          <div className="flex flex-wrap items-center gap-2">
+            {RO_WHERE.map(([v, label]) => (
+              <button key={v} type="button" className={ro.value!.where === v ? btnBlue : btnGhost} aria-pressed={ro.value!.where === v} onClick={() => ro.set({ where: v })}>
+                {label}
+              </button>
+            ))}
+            {ro.value.where !== "dm" && (
+              <label className="flex items-center gap-2 text-sm text-slate-300">
+                disappears after
+                <select className={input} value={ro.value.seconds} onChange={(e) => ro.set({ seconds: Number(e.target.value) })} aria-label="Seconds">
+                  {[5, 10, 20, 30, 60].map((s) => (
+                    <option key={s} value={s}>
+                      {s} seconds
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        </SettingRow>
+        <SettingRow label="DM them a copy of what they wrote" help="So they can paste it into a new post.">
+          <ToggleSwitch enabled={ro.value.sendCopy} onChange={(v) => ro.set({ sendCopy: v })} label="DM them a copy of what they wrote" />
+        </SettingRow>
+        <SettingRow label="Log removed messages in" help="Leave empty for no log.">
+          <ChannelSelect guildId={guildId} value={ro.value.logChannelId} onChange={(id) => ro.set({ logChannelId: id || null })} />
+        </SettingRow>
       </SettingsSection>
 
       <SettingsSection title="🗞️ Weekly forum digest" description="A weekly post of new and busy forum posts, so good ones aren't missed. Uses the time zone on the Channel Tools page.">

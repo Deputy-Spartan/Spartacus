@@ -161,7 +161,7 @@ export const SERVER_TOOL_TABS: ServerToolTab[] = [
   { key: "channels", tab: "Channels", label: "Channel Tools", icon: "🗂️", href: "/channel-tools", page: true, tools: ["peakSlowmode", "autoArchive", "rotatingTopics", "autoThreads", "orderLock"] },
   { key: "voice", tab: "Voice", label: "Voice Tools", icon: "🎙️", href: "/voice-tools", page: true, tools: ["voiceJoinLog", "afkMove", "inVoiceRole", "vipPass", "voiceHours", "voteKick"] },
   { key: "announce", tab: "Announce", label: "Announcement Tools", icon: "📣", href: "/announcement-tools", page: true, tools: ["autoPublish", "announceTemplates", "pingGuard", "announceApproval", "announceArchive", "translate"] },
-  { key: "forums", tab: "Forums", label: "Forum Tools", icon: "💬", href: "/forum-tools", page: true, tools: ["forumTools", "forumDigest"] },
+  { key: "forums", tab: "Forums", label: "Forum Tools", icon: "💬", href: "/forum-tools", page: true, tools: ["forumTools", "forumDigest", "readOnlyPosts"] },
   { key: "roles", tab: "Roles", label: "Role Tools", icon: "🎭", href: "/role-tools", page: true, tools: ["roleRequirements", "colorRoles", "linkedRoles", "pickOneGroups", "pingRequests", "timeRoles"] },
   { key: "messages", tab: "Messages", label: "Message Tools", icon: "✉️", href: "/message-tools", page: true, tools: ["savedReplies", "pinArchive"] },
   { key: "embeds", tab: "Embeds", label: "Embed Creator", icon: "🧱", href: "/embed-creator", page: false, tools: ["liveEmbeds"] },

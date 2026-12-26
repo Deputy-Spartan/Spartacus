@@ -535,6 +535,15 @@ export interface ForumRule {
   findDuplicates: boolean;
 }
 
+export interface ReadOnlyForum {
+  channelId: string;
+  on: boolean;
+  mode: "picked" | "pinned" | "all"; // which posts in the forum are read-only
+  postIds: string[]; // for "picked"
+}
+
+export const READ_ONLY_NOTICE = "🔒 You can't reply or message in this post. Got an idea or a problem? Make a new post instead and everyone can vote on it.";
+
 // Words that matter in a post title, for spotting the same question twice.
 const STOP = new Set("a an the and or but to of in on for with how do does i im i'm is are can my me you your get got what why when where who this that it be any anyone help please".split(" "));
 export const titleWords = (title: string) => [...new Set(title.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w)))];
@@ -812,6 +821,28 @@ export const TOOL_SETTINGS = {
           findDuplicates: bool(f.findDuplicates),
         };
       }),
+    }),
+  },
+  // Read-only forum posts: replies are deleted (the post stays unlocked so its
+  // buttons keep working) and the person is pointed to a new post.
+  readOnlyPosts: {
+    clean: (v: Record<string, unknown>) => ({
+      enabled: bool(v.enabled),
+      forums: list<ReadOnlyForum>(v.forums, 20, (f) => {
+        const channelId = id(f.channelId);
+        if (!channelId) return null;
+        const mode = f.mode === "all" || f.mode === "pinned" || f.mode === "picked" ? f.mode : "pinned";
+        return { channelId, on: bool(f.on, true), mode, postIds: ids(f.postIds, 50) };
+      }),
+      allowMods: bool(v.allowMods, true),
+      allowOwner: bool(v.allowOwner, true),
+      roleIds: ids(v.roleIds, 20),
+      notice: str(v.notice, 1000).trim() || READ_ONLY_NOTICE,
+      buttonText: str(v.buttonText, 60).trim() || "Make a suggestion post",
+      where: v.where === "dm" || v.where === "both" ? v.where : ("post" as "post" | "dm" | "both"),
+      seconds: int(v.seconds, 5, 60, 10),
+      sendCopy: bool(v.sendCopy, true),
+      logChannelId: id(v.logChannelId),
     }),
   },
   forumDigest: {

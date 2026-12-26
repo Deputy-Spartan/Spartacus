@@ -97,6 +97,7 @@ export const TOOL_NAMES: Record<string, string> = {
   translate: "Translate button",
   forumTools: "Forum rules",
   forumDigest: "Forum digest",
+  readOnlyPosts: "Read-only posts",
   roleRequirements: "Role requirements",
   colorRoles: "Custom color roles",
   linkedRoles: "Linked roles",
@@ -146,6 +147,8 @@ export function toolNeeds(key: string, value: unknown, server?: { afkChannelId: 
       return need([empty(v.rules), "Add a voice channel and its open hours"]);
     case "announceApproval":
       return need([!v.reviewChannelId, "Pick the channel drafts go to for approval"]);
+    case "readOnlyPosts":
+      return need([empty(v.forums), "Add a forum"]);
     case "forumDigest":
       return need([!v.channelId, "Pick the channel the digest posts in"]);
     case "pinArchive":

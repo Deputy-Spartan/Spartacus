@@ -35,6 +35,9 @@ export async function execute(message: Message) {
   if (message.channel.isThread()) {
     const { guardUpdatePostReply } = await import("../modules/tools/robRunToolPosts");
     if (await guardUpdatePostReply(message)) return;
+    // Read-only forum posts (Server Tools › Forums).
+    const { guardReadOnlyPost } = await import("../modules/tools/readOnlyPosts");
+    if (await guardReadOnlyPost(message).catch(() => false)) return;
   }
 
   // Never registered with Discord (see setupTestServer.ts for why) — the

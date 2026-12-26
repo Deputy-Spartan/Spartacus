@@ -220,6 +220,17 @@ async function route(interaction: Interaction) {
     await handleRestoreButton(interaction);
     return;
   }
+  // Read-only posts: "Make a suggestion post" (also pressed from a DM).
+  if (interaction.isButton() && interaction.customId.startsWith("rop:new:")) {
+    const { handleReadOnlyButton } = await import("../modules/tools/readOnlyPosts");
+    await handleReadOnlyButton(interaction);
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("rop:m:")) {
+    const { handleReadOnlyModal } = await import("../modules/tools/readOnlyPosts");
+    await handleReadOnlyModal(interaction);
+    return;
+  }
   if (interaction.isButton() && interaction.inGuild() && interaction.customId === "rrt:sug") {
     const { handleRobRunToolButton } = await import("../modules/tools/robRunToolPosts");
     await handleRobRunToolButton(interaction);

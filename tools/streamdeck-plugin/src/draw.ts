@@ -42,3 +42,32 @@ ${pill}</svg>`;
 }
 export const iconImage = (glyphName: string | undefined, tone: string) =>
   dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">${glyph(glyphName, ACCENT[tone] ?? ACCENT[""], 6, 6, 36)}</svg>`);
+
+// A Sampler key: its name, the sound wave (or a record dot), and the time.
+export function sampleImage(o: { title: string; line: string; state: "empty" | "rec" | "ready" | "play"; bars: number[]; done: number }) {
+  const bg = o.state === "rec" ? "#c81e24" : o.state === "play" ? "#0d2c40" : "#121419";
+  const title = clip(plain(o.title), 16);
+  const size = title.length > 13 ? 15 : title.length > 10 ? 17 : 20;
+  const art =
+    o.state === "rec"
+      ? `<rect x="52" y="48" width="40" height="40" rx="8" fill="#ffffff"/>`
+      : o.bars.length
+        ? o.bars.map((v, i) => { const h = Math.max(5, v * 52); return `<rect x="${14 + i * 9.9}" y="${(69 - h / 2).toFixed(1)}" width="6.5" height="${h.toFixed(1)}" rx="3.2" fill="${o.state === "play" && i < o.done * o.bars.length ? "#58bdff" : "#9aa0aa"}"/>`; }).join("")
+        : `<circle cx="72" cy="68" r="21" fill="none" stroke="#9aa0aa" stroke-width="4"/>`;
+  return dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" rx="22" fill="${bg}"/>
+<text x="72" y="29" text-anchor="middle" font-family="${FONT}" font-size="${size}" font-weight="600" fill="#f3f4f6">${esc(title)}</text>${art}
+<text x="72" y="127" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="600" fill="${o.state === "rec" ? "#ffffff" : "#c5c9d1"}">${esc(o.line)}</text></svg>`);
+}
+
+// A GoXLR-style key: its name, an icon or big letters, and a light along the
+// bottom that glows when it's on.
+export function litImage(o: { title: string; big?: string; glyph?: string; on: boolean; color: string; line: string }) {
+  const title = clip(plain(o.title), 14), line = clip(plain(o.line), 15), c = o.color;
+  const art = o.big
+    ? `<text x="72" y="${o.big.length > 2 ? 83 : 92}" text-anchor="middle" font-family="${FONT}" font-size="${o.big.length > 2 ? 32 : 56}" font-weight="700" fill="${c}">${esc(o.big)}</text>`
+    : glyph(o.glyph, c, 45, line ? 40 : 45, 54);
+  return dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" rx="22" fill="#121419"/>${o.on ? `<rect width="144" height="144" rx="22" fill="${c}" fill-opacity="0.32"/>` : ""}
+<text x="72" y="28" text-anchor="middle" font-family="${FONT}" font-size="${title.length > 11 ? 16 : title.length > 9 ? 18 : 20}" font-weight="600" fill="#f3f4f6">${esc(title)}</text>${art}
+${line ? `<text x="72" y="118" text-anchor="middle" font-family="${FONT}" font-size="${line.length > 10 ? 15 : 18}" font-weight="600" fill="#d5d8de">${esc(line)}</text>` : ""}
+<rect x="40" y="128" width="64" height="6" rx="3" fill="${c}" fill-opacity="${o.on ? 1 : 0.25}"/></svg>`);
+}

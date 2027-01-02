@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@elgato/streamdeck": "3.0.3",
-    "esbuild": "0.24.0"
+    "esbuild": "0.24.0",
+    "node-web-audio-api": "2.3.0"
   },
   "devDependencies": {
     "lucide-static": "^0.460.0"

@@ -31,6 +31,22 @@
       #keyBox.hidden { display: none; }
       [data-field] { display: none; }
       [data-field].on { display: flex; }
+      div[data-field].on { display: block; }
+      body.local #keyBox, body.local #serverBox, body.local #change { display: none; }
+      .sp-sw { width: 38px; height: 20px; border: 0; border-radius: 10px; background: #55585f; position: relative; cursor: pointer; padding: 0; margin: 4px 0; }
+      .sp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left 0.12s; }
+      .sp-sw[aria-checked="true"] { background: #1f86c9; }
+      .sp-sw[aria-checked="true"]::after { left: 21px; }
+      .sp-sw:focus-visible, .sp-pre button:focus-visible, .sp-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+      .sp-row { display: grid; grid-template-columns: 95px minmax(0, 1fr); gap: 10px; align-items: center; margin: 0 0 8px; font: 12px var(--sp-font); color: #d1d5db; }
+      .sp-row > span { text-align: right; }
+      .sp-row select, .sp-row input[type="text"] { width: 100%; box-sizing: border-box; height: 28px; font: 12px var(--sp-font); color: #e5e7eb; background: #3d3d3d; border: 1px solid #55585f; border-radius: 3px; padding: 0 6px; }
+      .sp-row input[type="range"] { flex: 1; min-width: 0; accent-color: #1f86c9; }
+      .sp-row div { display: flex; align-items: center; gap: 8px; } .sp-row output { width: 30px; text-align: right; }
+      .sp-row input[type="color"] { width: 44px; height: 26px; padding: 2px; background: #3d3d3d; border: 1px solid #55585f; border-radius: 3px; }
+      .sp-pre { display: flex; flex-wrap: wrap; gap: 5px; }
+      .sp-pre button, .sp-btn { font: 600 11px var(--sp-font); color: #e5e7eb; background: #3d3d3d; border: 1px solid #55585f; border-radius: 5px; padding: 5px 9px; cursor: pointer; }
+      .sp-pre button[aria-pressed="true"] { background: #e9e9e6; border-color: #e9e9e6; color: #141518; }
     </style>
   </head>
   <body>
@@ -92,26 +108,138 @@
     <sdpi-item data-field="timerOp" label="When pressed"><sdpi-select setting="timerOp" default="toggle"><option value="toggle">Start / pause</option><option value="restart">Restart</option><option value="add">Add minutes (the Amount)</option></sdpi-select></sdpi-item>
     <sdpi-item data-field="amount" label="Amount"><sdpi-textfield setting="amount" placeholder="e.g. 100000 (or -5000)"></sdpi-textfield></sdpi-item>
     <sdpi-item data-field="moneyMode" label="When pressed"><sdpi-select setting="moneyMode" default="add"><option value="add">Add the amount</option><option value="set">Set it to the amount</option></sdpi-select></sdpi-item>
+    <!-- The Sampler. Switches and quick effects are sent to the plugin, which saves them. -->
+    <div data-field="sampler">
+      <sdpi-item label="Name"><sdpi-textfield setting="sName" maxlength="16" placeholder="e.g. Airhorn"></sdpi-textfield></sdpi-item>
+      <sdpi-item label="When pressed"><sdpi-select setting="sMode" default="hold"><option value="hold">Hold: plays while held, every press starts over</option><option value="holdfade">Hold: fades out when you let go</option><option value="tap">Tap: plays all of it, a new tap starts over</option><option value="toggle">On / off: press to play, press to stop</option><option value="fade">On / off: the second press fades it out</option></sdpi-select></sdpi-item>
+      <sdpi-item label="Hold to record"><button class="sp-sw" role="switch" data-sw="sRecHold" aria-label="Record only while the key is held, like a GoXLR"></button></sdpi-item>
+      <sdpi-item label="Banks A, B, C"><button class="sp-sw" role="switch" data-sw="sBanks" aria-label="Hold a different sample in each bank"></button></sdpi-item>
+      <sdpi-item label="Volume"><sdpi-range setting="sVol" min="0" max="150" step="5" default="100" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="Loop"><button class="sp-sw" role="switch" data-sw="sLoop" aria-label="Loop"></button></sdpi-item>
+      <sdpi-item label="Quick effects"><div class="sp-pre" id="pre"></div></sdpi-item>
+      <sdpi-item label="Reverb"><sdpi-range setting="sRev" min="0" max="100" step="5" default="0" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="Echo"><sdpi-range setting="sEcho" min="0" max="100" step="5" default="0" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="Pitch"><sdpi-range setting="sPitch" min="-12" max="12" step="1" default="0" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="Distortion"><sdpi-range setting="sDist" min="0" max="100" step="5" default="0" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="Robot"><button class="sp-sw" role="switch" data-sw="sRobot" aria-label="Robot"></button></sdpi-item>
+      <sdpi-item label="Radio"><button class="sp-sw" role="switch" data-sw="sRadio" aria-label="Radio"></button></sdpi-item>
+      <sdpi-item label="Backwards"><button class="sp-sw" role="switch" data-sw="sBack" aria-label="Backwards"></button></sdpi-item>
+      <sdpi-item label="Fade out"><button class="sp-sw" role="switch" data-sw="sRing" data-on aria-label="Let reverb and echo fade out after you let go"></button></sdpi-item>
+      <sdpi-item label="Cut silence"><button class="sp-sw" role="switch" data-sw="sTrim" data-on aria-label="Cut the silence off new recordings"></button></sdpi-item>
+      <sdpi-item label="Even loudness"><button class="sp-sw" role="switch" data-sw="sEven" data-on aria-label="Make new samples equally loud"></button></sdpi-item>
+      <sdpi-item label="Start at %"><sdpi-range setting="sA" min="0" max="95" step="1" default="0" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="End at %"><sdpi-range setting="sZ" min="5" max="100" step="1" default="100" showlabels></sdpi-range></sdpi-item>
+      <sdpi-item label="Add a sound"><sdpi-file setting="sFile2" accept=".wav,.mp3,.ogg,.flac" label="Add another…"></sdpi-file></sdpi-item>
+      <sdpi-item label="Random order"><button class="sp-sw" role="switch" data-sw="sRand" aria-label="With more than one sound, play them in random order"></button></sdpi-item>
+      <sdpi-item label="Sound file"><sdpi-file setting="sFile" accept=".wav,.mp3,.ogg,.flac" label="Use a file…"></sdpi-file></sdpi-item>
+      <sdpi-item label="Sample"><button class="sp-btn" id="sClear">Clear it</button> <button class="sp-btn" id="sUndo">Bring back the last one</button></sdpi-item>
+    </div>
+    <div data-field="sampdevs">
+      <p class="sp-tip">For every Sampler key:</p>
+      <sdpi-item label="Record from"><sdpi-select setting="sampMic" global datasource="sampmics" placeholder="Automatic"></sdpi-select></sdpi-item>
+      <sdpi-item label="Play to"><sdpi-select setting="sampOut" global datasource="sampouts" placeholder="Automatic (SFX in Wave Link)"></sdpi-select></sdpi-item>
+    </div>
+    <!-- The voice keys: rows come from the plugin (src/voice.ts). -->
+    <div data-field="vox" id="voice"></div>
     <p class="sp-tip" id="tip"></p>
 
     <script>
       // Which fields each action uses (kept in step with src/actions.ts).
-      const FIELDS = {"raid":[],"safe":["channel","slow"],"golive":["liveChannel","game","safeChannel","slow","embed","channel","ping"],"liveind":["channel","game"],"post":["embed","channel","ping"],"bump":[],"lock":["channel"],"slow":["channel"],"module":["module"],"role":["role"],"squadlock":[],"mute":[],"pull":["voice"],"newsquad":["game"],"online":[],"tickets":[],"claim":[],"apps":[],"giveaway":["prize","minutes","channel"],"purge":["channel","count"],"poll":["question","channel"],"say":["text","channel"],"shout":["streamer","link","note","channel"],"event":[],"sticky":["channel"],"status":["channel","note"],"money":["amount","moneyMode"],"kd":["stat","amount","moneyMode"],"ovgame":["gameName"],"chatcmd":["cmdName"],"ovmsg":["msgOp","msgText"],"ovwl":["wlStat","amount","moneyMode"],"ovtimer":["timerOp","amount"],"ovgoal":["amount","moneyMode"],"ovchal":["amount","moneyMode"],"server":[],"ovshow":["overlayId"],"clipit":[],"tool":["toolCmd"],"botstat":[],"dslow":["channel"],"dlimit":[],"dlock":[],"dstats":[],"dtimer":["prize","question","channel"],"dxp":["channel"],"dpurge":["channel"],"dmoney":["amount"],"dkd":[],"dmm":[]};
-      const TIPS = {"raid":"Read-only chat and paused invites. Press again to undo.","safe":"Pauses invites and turns on slowmode while you stream.","golive":"Live Indicator, Stream Safe and your Go Live post in one press.","liveind":"Renames a channel to 🔴 LIVE while you stream.","post":"Posts a saved embed with a role ping.","bump":"Live countdown. Press to send the bump message.","lock":"Locks or unlocks a channel.","slow":"Off, 5s, 10s, 30s, 1m.","module":"Turns a module on or off.","role":"Gives you a role or takes it away.","squadlock":"Locks the voice channel you're in.","mute":"Mutes everyone in your voice channel but you.","pull":"Moves everyone from a lobby into your channel.","newsquad":"Makes a temp squad for a game and moves you in.","online":"Live online count.","tickets":"Count. Press to open the Tickets page.","claim":"Claims the oldest waiting ticket.","apps":"Count. Press to open them.","giveaway":"Starts a giveaway and counts down.","purge":"Deletes the last few messages.","poll":"Posts a 👍 / 👎 poll.","say":"Posts a message as Spartacus.","shout":"Posts a shoutout card for a streamer.","event":"Starts your next event and pings sign-ups.","sticky":"Moves a sticky back to the bottom.","status":"Live, Be right back, Offline.","money":"Adds the amount to your money counter on stream (a minus amount takes away), or sets it.","kd":"Adds to your kills or deaths on stream (a minus amount takes away), or sets them. Pick Both and Set with 0 for a reset key.","ovgame":"Shows this game on your Game overlay. Make one key per game.","chatcmd":"Runs one of your chat commands as if you typed it: replies in your Kick or Twitch chat, plays its sound and pop-up.","ovmsg":"Changes your Message box: next or last message, need 1 more or less, squad full, replay, cycle on or off, or show a message you type.","ovwl":"Adds to your wins or losses on stream, or sets them. Pick Both and Set with 0 for a reset key.","ovtimer":"Starts or pauses your Timer overlay, restarts it, or adds minutes (a minus takes away).","ovgoal":"Moves your Goal bar on stream by the amount, or sets it.","ovchal":"Adds to your Challenge counter (a minus takes away), or sets it.","server":"Shows which server your Spartacus keys control. Press to switch to the next server you've connected.","ovshow":"Shows or hides one of your overlays on stream. The key shows if it is on stream right now.","clipit":"Saves this moment so you can find it later (and shows CLIPPED! if your Clip marker overlay is on).","tool":"Runs one of your stream tools: clip it, spin the wheel, roll dice, flip a coin, polls, predictions and more.","botstat":"Is Spartacus online, and its ping.","dslow":"Turn for seconds. Press to turn it off.","dlimit":"Turn for your voice channel's limit. Press to lock.","dlock":"Turn to pick a channel. Press to lock or unlock it.","dstats":"Turn to flip between live counts.","dtimer":"Turn for minutes, tap for giveaway or poll, press to start.","dxp":"Turn 1x to 3x. Press for an hour of boosted XP.","dpurge":"Turn for how many. Press twice to clear.","dmoney":"Turn to add or take away the amount per click. Press twice to reset to 0.","dkd":"Turn to add or take away kills. Press for +1 death.","dmm":"Press to open or close matchmaking."};
+      const FIELDS = {"raid":[],"safe":["channel","slow"],"golive":["liveChannel","game","safeChannel","slow","embed","channel","ping"],"liveind":["channel","game"],"post":["embed","channel","ping"],"bump":[],"lock":["channel"],"slow":["channel"],"module":["module"],"role":["role"],"squadlock":[],"mute":[],"pull":["voice"],"newsquad":["game"],"online":[],"tickets":[],"claim":[],"apps":[],"giveaway":["prize","minutes","channel"],"purge":["channel","count"],"poll":["question","channel"],"say":["text","channel"],"shout":["streamer","link","note","channel"],"event":[],"sticky":["channel"],"status":["channel","note"],"money":["amount","moneyMode"],"kd":["stat","amount","moneyMode"],"ovgame":["gameName"],"chatcmd":["cmdName"],"ovmsg":["msgOp","msgText"],"ovwl":["wlStat","amount","moneyMode"],"ovtimer":["timerOp","amount"],"ovgoal":["amount","moneyMode"],"ovchal":["amount","moneyMode"],"server":[],"ovshow":["overlayId"],"clipit":[],"tool":["toolCmd"],"sampler":["sampler","sampdevs"],"sampclear":["sampdevs"],"sampstop":["sampdevs"],"vpower":["vox"],"vpreset":["vox"],"vmega":["vox"],"vrobot":["vox"],"vhard":["vox"],"vfx":["vox"],"vbleep":["vox"],"vcough":["vox"],"vmute":["vox"],"vhear":["vox"],"vbank":["vox"],"vdials":["vox"],"botstat":[],"dslow":["channel"],"dlimit":[],"dlock":[],"dstats":[],"dtimer":["prize","question","channel"],"dxp":["channel"],"dpurge":["channel"],"dmoney":["amount"],"dkd":[],"vdial":["vox"],"dmm":[]};
+      const TIPS = {"raid":"Read-only chat and paused invites. Press again to undo.","safe":"Pauses invites and turns on slowmode while you stream.","golive":"Live Indicator, Stream Safe and your Go Live post in one press.","liveind":"Renames a channel to 🔴 LIVE while you stream.","post":"Posts a saved embed with a role ping.","bump":"Live countdown. Press to send the bump message.","lock":"Locks or unlocks a channel.","slow":"Off, 5s, 10s, 30s, 1m.","module":"Turns a module on or off.","role":"Gives you a role or takes it away.","squadlock":"Locks the voice channel you're in.","mute":"Mutes everyone in your voice channel but you.","pull":"Moves everyone from a lobby into your channel.","newsquad":"Makes a temp squad for a game and moves you in.","online":"Live online count.","tickets":"Count. Press to open the Tickets page.","claim":"Claims the oldest waiting ticket.","apps":"Count. Press to open them.","giveaway":"Starts a giveaway and counts down.","purge":"Deletes the last few messages.","poll":"Posts a 👍 / 👎 poll.","say":"Posts a message as Spartacus.","shout":"Posts a shoutout card for a streamer.","event":"Starts your next event and pings sign-ups.","sticky":"Moves a sticky back to the bottom.","status":"Live, Be right back, Offline.","money":"Adds the amount to your money counter on stream (a minus amount takes away), or sets it.","kd":"Adds to your kills or deaths on stream (a minus amount takes away), or sets them. Pick Both and Set with 0 for a reset key.","ovgame":"Shows this game on your Game overlay. Make one key per game.","chatcmd":"Runs one of your chat commands as if you typed it: replies in your Kick or Twitch chat, plays its sound and pop-up.","ovmsg":"Changes your Message box: next or last message, need 1 more or less, squad full, replay, cycle on or off, or show a message you type.","ovwl":"Adds to your wins or losses on stream, or sets them. Pick Both and Set with 0 for a reset key.","ovtimer":"Starts or pauses your Timer overlay, restarts it, or adds minutes (a minus takes away).","ovgoal":"Moves your Goal bar on stream by the amount, or sets it.","ovchal":"Adds to your Challenge counter (a minus takes away), or sets it.","server":"Shows which server your Spartacus keys control. Press to switch to the next server you've connected.","ovshow":"Shows or hides one of your overlays on stream. The key shows if it is on stream right now.","clipit":"Saves this moment so you can find it later (and shows CLIPPED! if your Clip marker overlay is on).","tool":"Runs one of your stream tools: clip it, spin the wheel, roll dice, flip a coin, polls, predictions and more.","sampler":"Press an empty key and talk, then press again to stop. After that it plays what you said. Works on this PC only, without a connection key.","sampclear":"Press this, then press the Sampler key you want to empty. Press it again to cancel.","sampstop":"Stops every sample that is playing, reverb and echo too.","vpower":"Starts the live voice changer. Pick your mic and a spare Wave Link channel here first. While it's on, your plain mic is muted in every mix that gets the changed voice, and comes back when you turn it off.","vpreset":"One of your 6 voices: reverb, echo, pitch, gender and effects together. Changes are saved to the preset.","vmega":"Makes your voice sound like a megaphone. Saved in the preset you're using.","vrobot":"Turns your voice into one machine-like note. Saved in the preset you're using.","vhard":"Snaps your voice to the nearest note, like Auto-Tune. Saved in the preset you're using.","vfx":"Turns every voice effect on or off. Your preset stays picked.","vbleep":"Hold it to cover your mic with a censor beep.","vcough":"Turns your mic off while you hold it, or press on and off.","vmute":"Tap to mute a Wave Link channel, for everyone or in one mix. Hold to mute it for everyone. Press again to bring it back.","vhear":"Plays your changed voice in your own headphones. Your stream and Discord aren't affected.","vbank":"Switches every Sampler key that has Banks on to bank A, B or C.","vdials":"Switches your Voice Dials between volume faders and effect knobs.","botstat":"Is Spartacus online, and its ping.","dslow":"Turn for seconds. Press to turn it off.","dlimit":"Turn for your voice channel's limit. Press to lock.","dlock":"Turn to pick a channel. Press to lock or unlock it.","dstats":"Turn to flip between live counts.","dtimer":"Turn for minutes, tap for giveaway or poll, press to start.","dxp":"Turn 1x to 3x. Press for an hour of boosted XP.","dpurge":"Turn for how many. Press twice to clear.","dmoney":"Turn to add or take away the amount per click. Press twice to reset to 0.","dkd":"Turn to add or take away kills. Press for +1 death.","vdial":"A volume fader for one channel, or a Reverb, Echo, Pitch or Gender knob. Tap the screen to switch all of them.","dmm":"Press to open or close matchmaking."};
       const client = SDPIComponents.streamDeckClient;
       const chip = document.getElementById("chip");
       const chipText = document.getElementById("chipText");
       const keyBox = document.getElementById("keyBox");
       const change = document.getElementById("change");
 
+      // ---- the Sampler ----
+      const PRE = { Clean: {}, Hall: { sRev: 60 }, Stadium: { sRev: 45, sEcho: 55 }, Chipmunk: { sPitch: 7 }, Monster: { sPitch: -6, sDist: 20, sRev: 25 }, Robot: { sRobot: true, sEcho: 15 }, Radio: { sRadio: true, sDist: 30 } };
+      const FX0 = { sRev: 0, sEcho: 0, sPitch: 0, sDist: 0, sRobot: false, sRadio: false, sBack: false };
+      const toPlugin = (p) => client.send("sendToPlugin", p);
+      const switches = [...document.querySelectorAll("[data-sw]")];
+      const isOn = (s, b) => ("on" in b.dataset ? s[b.dataset.sw] !== false : !!s[b.dataset.sw]);
+      let samp = {};
+      function showSamp(s) {
+        samp = s || {};
+        for (const b of switches) b.setAttribute("aria-checked", isOn(samp, b));
+        for (const b of document.querySelectorAll("#pre button")) {
+          const want = { ...FX0, ...PRE[b.textContent] };
+          b.setAttribute("aria-pressed", Object.keys(FX0).every((k) => (typeof FX0[k] === "boolean" ? !!samp[k] === want[k] : Number(samp[k] || 0) === want[k])));
+        }
+        document.getElementById("sUndo").style.display = samp.sLast && !samp.sampleId ? "" : "none";
+      }
+      for (const n of Object.keys(PRE)) {
+        const b = document.createElement("button");
+        b.textContent = n;
+        b.addEventListener("click", () => toPlugin({ event: "samppreset", preset: n }));
+        document.getElementById("pre").append(b);
+      }
+      for (const b of switches) b.addEventListener("click", () => toPlugin({ event: "sampset", set: { [b.dataset.sw]: !isOn(samp, b) } }));
+      document.getElementById("sClear").addEventListener("click", () => toPlugin({ event: "sampclear" }));
+      document.getElementById("sUndo").addEventListener("click", () => toPlugin({ event: "sampundo" }));
+      client.didReceiveSettings.subscribe((ev) => showSamp(ev.payload.settings));
+
+      // ---- the voice keys ----
+      const voiceBox = document.getElementById("voice");
+      let shape = "";
+      const sendRow = (k, v) => toPlugin({ event: "vset", k, v: String(v) });
+      function showVoice(rows) {
+        const now = JSON.stringify(rows.map((r) => [r.k, r.opts, r.label]));
+        // Same rows: only move the values, so a slider you're dragging isn't replaced.
+        if (now === shape) {
+          for (const r of rows) {
+            const el = document.getElementById(`v-${r.k}`);
+            if (!el || el === document.activeElement) continue;
+            el.value = r.val;
+            if (el.nextElementSibling) el.nextElementSibling.textContent = r.val;
+          }
+          return;
+        }
+        shape = now;
+        voiceBox.replaceChildren(...rows.map((r) => {
+          const row = document.createElement(r.type === "note" ? "p" : "label");
+          if (r.type === "note") { row.className = "sp-note"; row.textContent = r.label; return row; }
+          row.className = "sp-row";
+          const name = document.createElement("span"), box = document.createElement("div");
+          name.textContent = r.label;
+          const el = document.createElement(r.type === "select" ? "select" : "input");
+          el.id = `v-${r.k}`;
+          if (r.type === "select") for (const [v, t] of r.opts) el.add(new Option(t, v));
+          else el.type = r.type;
+          if (r.type === "range") { el.min = r.min; el.max = r.max; }
+          if (r.type === "text") el.maxLength = 14;
+          el.value = r.val;
+          box.append(el);
+          if (r.type === "range") {
+            const num = document.createElement("output");
+            num.textContent = r.val;
+            box.append(num);
+            el.addEventListener("input", () => { num.textContent = el.value; sendRow(r.k, el.value); });
+          } else el.addEventListener("change", () => sendRow(r.k, el.value));
+          row.append(name, box);
+          return row;
+        }));
+      }
+
       client.getConnectionInfo().then((info) => {
         const id = info.actionInfo.action.split(".").pop();
+        if (id.startsWith("samp")) {
+          document.body.classList.add("local");
+          showSamp(info.actionInfo.payload.settings);
+        }
+        if ((FIELDS[id] ?? []).includes("vox")) {
+          document.body.classList.add("local");
+          setStatus(true, "");
+          toPlugin({ event: "vopen" });
+        }
         for (const f of FIELDS[id] ?? []) document.querySelectorAll(`[data-field="${f}"]`).forEach((el) => el.classList.add("on"));
         document.getElementById("tip").textContent = TIPS[id] ?? "";
       });
 
       const serverBox = document.getElementById("serverBox");
       function setStatus(ok, text) {
+        if (document.body.classList.contains("local")) return void ((chip.className = "sp-chip ok"), (chipText.textContent = "Runs on this PC"));
         chip.className = "sp-chip " + (ok === true ? "ok" : ok === false ? "bad" : "");
         chipText.textContent = text;
         // Once connected, the key field folds away and the Server list shows;
@@ -139,6 +267,7 @@
       });
       client.sendToPropertyInspector.subscribe((ev) => {
         const p = ev.payload || {};
+        if (p.event === "vform") showVoice(p.rows || []);
         if (p.event === "test") setStatus(!!p.ok, p.ok ? p.message : p.message || "Not connected");
         if (p.event === "forgot") setTimeout(test, 300);
       });

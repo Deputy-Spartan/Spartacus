@@ -534,11 +534,12 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   },
   "/stream-deck": {
     title: "Stream Deck",
-    purpose: "Control Spartacus from an Elgato Stream Deck: 50 keys and dials for raids, slowmode, squads, tickets, your overlays and more.",
+    purpose: "Control Spartacus from an Elgato Stream Deck: 60+ keys and dials for raids, slowmode, squads, tickets, your overlays, a sound sampler, a voice changer and more.",
     steps: [
       "Download the Spartacus plugin here and double-click it. The Stream Deck app adds a Spartacus section.",
       "Make a connection key on this page and paste it into any Spartacus key's settings.",
       "Drag keys and dials onto your Stream Deck. Each one shows its live state.",
+      "Want the voice and sampler keys already laid out? Download the layout for a Stream Deck XL or Stream Deck + and open it.",
     ],
     tips: ["Needs the Stream Deck plan. Keys for overlays need the Streamer Kit, and keys for Pro features need Spartacus Pro.", "Cancel a key here any time; that Stream Deck stops working straight away."],
   },

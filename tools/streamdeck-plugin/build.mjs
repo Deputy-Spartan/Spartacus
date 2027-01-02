@@ -4,7 +4,7 @@
 //                          dashboard's download button (apps/web/public/downloads)
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync, existsSync, copyFileSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync, copyFileSync, readdirSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -20,7 +20,7 @@ const { KEYS, DIALS, PLUGIN_UUID } = await import("./dist-actions.mjs").catch(as
 
 // 0. The line icons drawn on keys (Lucide, ISC licence), only the ones used.
 const glyphs = {};
-for (const a of [...KEYS, ...DIALS]) {
+for (const a of [...KEYS, ...DIALS, { glyph: "volume-x" }]) {
   const svg = readFileSync(join(here, "node_modules/lucide-static/icons", `${a.glyph}.svg`), "utf8");
   glyphs[a.glyph] = svg.replace(/<!--[\s\S]*?-->/g, "").replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>[\s\S]*$/, "").replace(/\s+/g, " ").trim();
 }
@@ -32,12 +32,20 @@ await build({
   outfile: join(plugin, "bin/plugin.js"),
   bundle: true,
   platform: "node",
-  target: "node20",
+  target: "node24",
   format: "esm",
   sourcemap: false,
   logLevel: "info",
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 });
+
+// The Sampler's two sound helpers run as their own processes, next to the
+// sound library they use (only the parts for Windows and Mac).
+rmSync(join(plugin, "bin/sampler"), { recursive: true, force: true });
+rmSync(join(plugin, "bin/node_modules"), { recursive: true, force: true });
+cpSync(join(here, "src/sampler"), join(plugin, "bin/sampler"), { recursive: true });
+for (const dep of ["node-web-audio-api", "caller", "webidl-conversions"])
+  cpSync(join(here, "node_modules", dep), join(plugin, "bin/node_modules", dep), { recursive: true, filter: (f) => !/\.linux-|win32-arm64/.test(f) });
 
 // 2. The manifest, made from the action list so the two can't drift apart.
 const action = (a, dial) => ({
@@ -63,7 +71,7 @@ const manifest = {
   $schema: "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   UUID: PLUGIN_UUID,
   Name: "Spartacus",
-  Version: "1.10.0.0",
+  Version: "1.12.0.0",
   Author: "Spartacus",
   Description: "Control your Spartacus Discord bot: lockdowns, going live, squads, timers and live counts.",
   Category: "Spartacus",
@@ -77,7 +85,7 @@ const manifest = {
     { Platform: "windows", MinimumVersion: "10" },
     { Platform: "mac", MinimumVersion: "12" },
   ],
-  Nodejs: { Version: "20", Debug: "enabled" },
+  Nodejs: { Version: "24", Debug: "enabled" },
   Actions: [...KEYS.map((a) => action(a, false)), ...DIALS.map((a) => action(a, true))],
 };
 writeFileSync(join(plugin, "manifest.json"), JSON.stringify(manifest, null, 2));
@@ -98,7 +106,7 @@ writeFileSync(join(plugin, "bin/package.json"), JSON.stringify({ type: "module" 
 //    emoji go in the key's title, which Stream Deck draws itself.)
 //    logo.png is refreshed from the live bot each build, and the saved copy
 //    is used when offline.
-const COLORS = { raid: "#ef4444", safe: "#22c55e", golive: "#f43f5e", liveind: "#ef4444", post: "#9146ff", bump: "#f59e0b", lock: "#64748b", slow: "#0ea5e9", module: "#6366f1", role: "#a855f7", squadlock: "#38bdf8", mute: "#94a3b8", pull: "#14b8a6", newsquad: "#22c55e", online: "#3b82f6", tickets: "#eab308", claim: "#f97316", apps: "#10b981", giveaway: "#facc15", purge: "#f87171", poll: "#5865f2", say: "#7b99bc", shout: "#9146ff", event: "#06b6d4", sticky: "#f472b6", status: "#22c55e", botstat: "#10b981", money: "#f7c936", dmoney: "#f7c936", kd: "#ef4444", dkd: "#ef4444", ovgame: "#a78bfa", ovmsg: "#f9c933", chatcmd: "#53fc18", ovwl: "#22c55e", ovtimer: "#f9c933", ovgoal: "#f9c933", ovchal: "#f87171", clipit: "#ffffff", tool: "#a78bfa", ovshow: "#4ade80", server: "#7b99bc" };
+const COLORS = { raid: "#ef4444", safe: "#22c55e", golive: "#f43f5e", liveind: "#ef4444", post: "#9146ff", bump: "#f59e0b", lock: "#64748b", slow: "#0ea5e9", module: "#6366f1", role: "#a855f7", squadlock: "#38bdf8", mute: "#94a3b8", pull: "#14b8a6", newsquad: "#22c55e", online: "#3b82f6", tickets: "#eab308", claim: "#f97316", apps: "#10b981", giveaway: "#facc15", purge: "#f87171", poll: "#5865f2", say: "#7b99bc", shout: "#9146ff", event: "#06b6d4", sticky: "#f472b6", status: "#22c55e", botstat: "#10b981", money: "#f7c936", dmoney: "#f7c936", kd: "#ef4444", dkd: "#ef4444", ovgame: "#a78bfa", ovmsg: "#f9c933", chatcmd: "#53fc18", ovwl: "#22c55e", ovtimer: "#f9c933", ovgoal: "#f9c933", ovchal: "#f87171", clipit: "#ffffff", tool: "#a78bfa", ovshow: "#4ade80", server: "#7b99bc", sampler: "#58bdff", sampclear: "#9aa0aa", sampstop: "#f87171", vpower: "#9ce07a", vpreset: "#ffb84d", vmega: "#ff8a5c", vrobot: "#ff8a5c", vhard: "#ff8a5c", vfx: "#ffe066", vbleep: "#ff5c5c", vcough: "#ff5c5c", vmute: "#58bdff", vhear: "#9ce07a", vbank: "#ff7ac0", vdials: "#9ce07a", vdial: "#58bdff" };
 const sharp = (await import("sharp")).default;
 const logoFile = join(here, "logo.png");
 try {
@@ -136,7 +144,11 @@ writeFileSync(join(plugin, "imgs/plugin/icon@2x.png"), await roundLogo(512));
 writeFileSync(join(plugin, "imgs/plugin/category.png"), await roundLogo(28));
 writeFileSync(join(plugin, "imgs/plugin/category@2x.png"), await roundLogo(56));
 
-// 4. Pack it: a .streamDeckPlugin is a zip with the .sdPlugin folder inside.
+// 4. The GoXLR profiles: every voice and sample key already laid out.
+const profiles = join(here, "profiles");
+await (await import("./profiles.mjs")).makeProfiles(profiles, [...KEYS, ...DIALS], PLUGIN_UUID, manifest.Version);
+
+// 5. Pack it: a .streamDeckPlugin is a zip with the .sdPlugin folder inside.
 if (process.argv.includes("--pack")) {
   const out = join(here, "..", "..", "apps", "web", "public", "downloads");
   mkdirSync(out, { recursive: true });
@@ -151,6 +163,7 @@ if (process.argv.includes("--pack")) {
   }
   copyFileSync(tmp, zip);
   rmSync(tmp);
+  for (const f of readdirSync(profiles)) copyFileSync(join(profiles, f), join(out, f));
   console.log("Packed:", zip);
 }
 rmSync(join(here, "dist-actions.mjs"), { force: true });

@@ -73,6 +73,24 @@ const ACTIONS: Array<[string, Array<[string, string, string]>]> = [
     ],
   ],
   [
+    "Sampler & voice (like a GoXLR)",
+    [
+      ["⏺️", "Sampler", "Records your mic, then plays it back while you hold the key. Add reverb, echo and more, or use your own sound file."],
+      ["🗂️", "Sample Bank", "Switches your Sampler keys between banks A, B and C, so each key holds three sounds."],
+      ["🗑️", "Clear Sample", "Press it, then a Sampler key, to empty that key."],
+      ["⏹️", "Stop All Samples", "Stops every sound at once."],
+      ["🎙️", "Voice On / Off", "Turns the live voice changer on or off. Your plain mic comes back when it's off."],
+      ["👹", "Voice Preset", "Arena, Deep, Chipmunk, Radio, Robot and Auto-Tune. Rename and change any of them."],
+      ["📣", "Megaphone, Robot, HardTune", "One key each. Press to add it to your voice, press again to take it off."],
+      ["✨", "Voice FX", "All voice effects on or off."],
+      ["🤬", "Bleep", "Hold it to cover what you say with a beep."],
+      ["🤧", "Cough", "Hold it to mute your mic while you cough."],
+      ["🔇", "Channel Mute", "Mutes your mic, music, game or chat in Wave Link: for everyone, or in one mix."],
+      ["🎧", "Hear Me", "Play your changed voice in your own headphones."],
+      ["🎚️", "Voice Dial", "Turn for a Wave Link channel's volume, press to mute. Tap the screen and the dials become reverb, echo, pitch and gender."],
+    ],
+  ],
+  [
     "Stream Deck + dials",
     [
       ["🐢", "Slowmode dial", "Turn to set slowmode seconds. Press to turn it off."],
@@ -171,6 +189,18 @@ export default function StreamDeckPage({ params }: { params: { guildId: string }
                 </p>
               </li>
             </ol>
+            <div className="mt-4 rounded-lg border border-white/10 bg-base-950 p-3">
+              <p className="text-sm font-medium mb-1">🎙️ Ready-made voice and sampler layout</p>
+              <p className={`${hint} mb-2`}>Install the plugin first, then open the layout for your Stream Deck. It's added as a new profile, so your own keys stay as they are. Needs Windows and Elgato Wave Link. In any voice key's settings, pick where your changed voice goes.</p>
+              <div className="flex flex-wrap gap-2">
+                <a href="/downloads/Spartacus-GoXLR-XL.streamDeckProfile" download className="neon-button-sm">
+                  ⬇ Stream Deck XL
+                </a>
+                <a href="/downloads/Spartacus-GoXLR-Plus.streamDeckProfile" download className="neon-button-sm">
+                  ⬇ Stream Deck +
+                </a>
+              </div>
+            </div>
             <p className={`${hint} mt-4`}>Tip: put the ⚡ Go Live key in a Stream Deck Multi Action with OBS's “Start Streaming”, and one press does everything.</p>
           </NeonCard>
 

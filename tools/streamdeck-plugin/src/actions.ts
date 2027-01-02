@@ -1,7 +1,7 @@
 // Every Spartacus action: what it's called, its icon, which settings it uses,
 // and whether it's a key or a Stream Deck + dial.
 
-export type Field = "channel" | "voice" | "role" | "ping" | "module" | "embed" | "game" | "text" | "question" | "prize" | "minutes" | "count" | "streamer" | "link" | "note" | "slow" | "liveChannel" | "safeChannel" | "confirm" | "amount" | "moneyMode" | "stat" | "gameName" | "wlStat" | "timerOp" | "toolCmd" | "overlayId" | "msgOp" | "msgText" | "cmdName";
+export type Field = "channel" | "voice" | "vox" | "role" | "ping" | "module" | "embed" | "game" | "text" | "question" | "prize" | "minutes" | "count" | "streamer" | "link" | "note" | "slow" | "liveChannel" | "safeChannel" | "confirm" | "amount" | "moneyMode" | "stat" | "gameName" | "wlStat" | "timerOp" | "toolCmd" | "overlayId" | "msgOp" | "msgText" | "cmdName" | "sampler" | "sampdevs" | "voice";
 
 export interface ActionDef {
   id: string;
@@ -54,6 +54,21 @@ export const KEYS: ActionDef[] = [
   { id: "ovshow", name: "Show / Hide Overlay", icon: "👁", glyph: "eye", tip: "Shows or hides one of your overlays on stream. The key shows if it is on stream right now.", fields: ["overlayId"] },
   { id: "clipit", name: "Clip It", icon: "📌", glyph: "clapperboard", tip: "Saves this moment so you can find it later (and shows CLIPPED! if your Clip marker overlay is on).", fields: [] },
   { id: "tool", name: "Overlay Tool", icon: "🧰", glyph: "wand-sparkles", tip: "Runs one of your stream tools: clip it, spin the wheel, roll dice, flip a coin, polls, predictions and more.", fields: ["toolCmd"] },
+  { id: "sampler", name: "Sampler", icon: "🎙️", glyph: "audio-lines", tip: "Press an empty key and talk, then press again to stop. After that it plays what you said. Works on this PC only, without a connection key.", fields: ["sampler", "sampdevs"] },
+  { id: "sampclear", name: "Clear Sample", icon: "🧽", glyph: "eraser", tip: "Press this, then press the Sampler key you want to empty. Press it again to cancel.", fields: ["sampdevs"] },
+  { id: "sampstop", name: "Stop All Samples", icon: "⏹️", glyph: "circle-stop", tip: "Stops every sample that is playing, reverb and echo too.", fields: ["sampdevs"] },
+  { id: "vpower", name: "Voice On / Off", icon: "🎚️", glyph: "mic", tip: "Starts the live voice changer. Pick your mic and a spare Wave Link channel here first. While it's on, your plain mic is muted in every mix that gets the changed voice, and comes back when you turn it off.", fields: ["vox"] },
+  { id: "vpreset", name: "Voice Preset", icon: "🗣️", glyph: "sparkles", tip: "One of your 6 voices: reverb, echo, pitch, gender and effects together. Changes are saved to the preset.", fields: ["vox"] },
+  { id: "vmega", name: "Megaphone", icon: "📣", glyph: "megaphone", tip: "Makes your voice sound like a megaphone. Saved in the preset you're using.", fields: ["vox"] },
+  { id: "vrobot", name: "Robot", icon: "🤖", glyph: "bot", tip: "Turns your voice into one machine-like note. Saved in the preset you're using.", fields: ["vox"] },
+  { id: "vhard", name: "HardTune", icon: "🎵", glyph: "music", tip: "Snaps your voice to the nearest note, like Auto-Tune. Saved in the preset you're using.", fields: ["vox"] },
+  { id: "vfx", name: "Voice FX", icon: "✨", glyph: "wand-sparkles", tip: "Turns every voice effect on or off. Your preset stays picked.", fields: ["vox"] },
+  { id: "vbleep", name: "Bleep", icon: "🤬", glyph: "ban", tip: "Hold it to cover your mic with a censor beep.", fields: ["vox"] },
+  { id: "vcough", name: "Cough", icon: "🤧", glyph: "mic-off", tip: "Turns your mic off while you hold it, or press on and off.", fields: ["vox"] },
+  { id: "vmute", name: "Channel Mute", icon: "🔈", glyph: "volume-2", tip: "Tap to mute a Wave Link channel, for everyone or in one mix. Hold to mute it for everyone. Press again to bring it back.", fields: ["vox"] },
+  { id: "vhear", name: "Hear Me", icon: "👂", glyph: "headphones", tip: "Plays your changed voice in your own headphones. Your stream and Discord aren't affected.", fields: ["vox"] },
+  { id: "vbank", name: "Sample Bank", icon: "🅰️", glyph: "layers", tip: "Switches every Sampler key that has Banks on to bank A, B or C.", fields: ["vox"] },
+  { id: "vdials", name: "Faders / Knobs", icon: "🔃", glyph: "sliders-horizontal", tip: "Switches your Voice Dials between volume faders and effect knobs.", fields: ["vox"] },
   { id: "botstat", name: "Bot Status", icon: "💚", glyph: "heart-pulse", tip: "Is Spartacus online, and its ping.", fields: [] },
 ];
 
@@ -67,6 +82,7 @@ export const DIALS: ActionDef[] = [
   { id: "dpurge", name: "Clear Chat Dial", icon: "🧹", glyph: "eraser", tip: "Turn for how many. Press twice to clear.", fields: ["channel"], dial: { rotate: "How many", push: "Clear (press twice)" }, confirm: true },
   { id: "dmoney", name: "Money Dial", icon: "💰", glyph: "circle-dollar-sign", tip: "Turn to add or take away the amount per click. Press twice to reset to 0.", fields: ["amount"], dial: { rotate: "Add or take away", push: "Reset to 0 (press twice)" }, confirm: true },
   { id: "dkd", name: "Kill / Death Dial", icon: "🎯", glyph: "crosshair", tip: "Turn to add or take away kills. Press for +1 death.", fields: [], dial: { rotate: "Kills", push: "+1 death" } },
+  { id: "vdial", name: "Voice Dial", icon: "🎚️", glyph: "sliders-vertical", tip: "A volume fader for one channel, or a Reverb, Echo, Pitch or Gender knob. Tap the screen to switch all of them.", fields: ["vox"], dial: { rotate: "Volume or effect", push: "Mute, or effect back to normal", touch: "Faders or knobs" } },
   { id: "dmm", name: "Matchmaking Dial", icon: "🎮", glyph: "gamepad-2", tip: "Press to open or close matchmaking.", fields: [], dial: { rotate: "—", push: "Open or close" } },
 ];
 

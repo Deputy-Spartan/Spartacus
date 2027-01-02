@@ -14,9 +14,9 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
 var __commonJS = (cb, mod) => function __require2() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
 };
-var __export = (target, all) => {
+var __export = (target2, all) => {
   for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+    __defProp(target2, name, { get: all[name], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -26,12 +26,12 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
-var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
   // If the importer is in node compatibility mode or this is not an ESM
   // file that has been converted to a CommonJS file using a Babel-
   // compatible transform (i.e. "__esModule" has not been set), then set
   // "default" to the CommonJS "module.exports" for node compatibility.
-  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target2, "default", { value: mod, enumerable: true }) : target2,
   mod
 ));
 
@@ -68,17 +68,17 @@ var require_buffer_util = __commonJS({
     function concat(list, totalLength) {
       if (list.length === 0) return EMPTY_BUFFER;
       if (list.length === 1) return list[0];
-      const target = Buffer.allocUnsafe(totalLength);
+      const target2 = Buffer.allocUnsafe(totalLength);
       let offset = 0;
       for (let i = 0; i < list.length; i++) {
         const buf = list[i];
-        target.set(buf, offset);
+        target2.set(buf, offset);
         offset += buf.length;
       }
       if (offset < totalLength) {
-        return new FastBuffer(target.buffer, target.byteOffset, offset);
+        return new FastBuffer(target2.buffer, target2.byteOffset, offset);
       }
-      return target;
+      return target2;
     }
     function _mask(source, mask, output, offset, length) {
       for (let i = 0; i < length; i++) {
@@ -260,22 +260,22 @@ var require_permessage_deflate = __commonJS({
        * @public
        */
       offer() {
-        const params = {};
+        const params2 = {};
         if (this._options.serverNoContextTakeover) {
-          params.server_no_context_takeover = true;
+          params2.server_no_context_takeover = true;
         }
         if (this._options.clientNoContextTakeover) {
-          params.client_no_context_takeover = true;
+          params2.client_no_context_takeover = true;
         }
         if (this._options.serverMaxWindowBits) {
-          params.server_max_window_bits = this._options.serverMaxWindowBits;
+          params2.server_max_window_bits = this._options.serverMaxWindowBits;
         }
         if (this._options.clientMaxWindowBits) {
-          params.client_max_window_bits = this._options.clientMaxWindowBits;
+          params2.client_max_window_bits = this._options.clientMaxWindowBits;
         } else if (this._options.clientMaxWindowBits == null) {
-          params.client_max_window_bits = true;
+          params2.client_max_window_bits = true;
         }
-        return params;
+        return params2;
       }
       /**
        * Accept an extension negotiation offer/response.
@@ -321,8 +321,8 @@ var require_permessage_deflate = __commonJS({
        */
       acceptAsServer(offers) {
         const opts = this._options;
-        const accepted = offers.find((params) => {
-          if (opts.serverNoContextTakeover === false && params.server_no_context_takeover || params.server_max_window_bits && (opts.serverMaxWindowBits === false || typeof opts.serverMaxWindowBits === "number" && opts.serverMaxWindowBits > params.server_max_window_bits) || typeof opts.clientMaxWindowBits === "number" && (typeof params.client_max_window_bits === "number" ? opts.clientMaxWindowBits > params.client_max_window_bits : !params.client_max_window_bits)) {
+        const accepted = offers.find((params2) => {
+          if (opts.serverNoContextTakeover === false && params2.server_no_context_takeover || params2.server_max_window_bits && (opts.serverMaxWindowBits === false || typeof opts.serverMaxWindowBits === "number" && opts.serverMaxWindowBits > params2.server_max_window_bits) || typeof opts.clientMaxWindowBits === "number" && (typeof params2.client_max_window_bits === "number" ? opts.clientMaxWindowBits > params2.client_max_window_bits : !params2.client_max_window_bits)) {
             return false;
           }
           return true;
@@ -354,20 +354,20 @@ var require_permessage_deflate = __commonJS({
        * @private
        */
       acceptAsClient(response) {
-        const params = response[0];
-        if (this._options.clientNoContextTakeover === false && params.client_no_context_takeover) {
+        const params2 = response[0];
+        if (this._options.clientNoContextTakeover === false && params2.client_no_context_takeover) {
           throw new Error('Unexpected parameter "client_no_context_takeover"');
         }
-        if (!params.client_max_window_bits) {
+        if (!params2.client_max_window_bits) {
           if (typeof this._options.clientMaxWindowBits === "number") {
-            params.client_max_window_bits = this._options.clientMaxWindowBits;
+            params2.client_max_window_bits = this._options.clientMaxWindowBits;
           }
-        } else if (this._options.clientMaxWindowBits === false || typeof this._options.clientMaxWindowBits === "number" && params.client_max_window_bits > this._options.clientMaxWindowBits) {
+        } else if (this._options.clientMaxWindowBits === false || typeof this._options.clientMaxWindowBits === "number" && params2.client_max_window_bits > this._options.clientMaxWindowBits) {
           throw new Error(
             'Unexpected or invalid parameter "client_max_window_bits"'
           );
         }
-        return params;
+        return params2;
       }
       /**
        * Normalize parameters.
@@ -377,35 +377,35 @@ var require_permessage_deflate = __commonJS({
        * @private
        */
       normalizeParams(configurations) {
-        configurations.forEach((params) => {
-          Object.keys(params).forEach((key) => {
-            let value = params[key];
+        configurations.forEach((params2) => {
+          Object.keys(params2).forEach((key) => {
+            let value = params2[key];
             if (value.length > 1) {
               throw new Error(`Parameter "${key}" must have only a single value`);
             }
             value = value[0];
             if (key === "client_max_window_bits") {
               if (value !== true) {
-                const num = +value;
-                if (!Number.isInteger(num) || num < 8 || num > 15) {
+                const num2 = +value;
+                if (!Number.isInteger(num2) || num2 < 8 || num2 > 15) {
                   throw new TypeError(
                     `Invalid value for parameter "${key}": ${value}`
                   );
                 }
-                value = num;
+                value = num2;
               } else if (!this._isServer) {
                 throw new TypeError(
                   `Invalid value for parameter "${key}": ${value}`
                 );
               }
             } else if (key === "server_max_window_bits") {
-              const num = +value;
-              if (!Number.isInteger(num) || num < 8 || num > 15) {
+              const num2 = +value;
+              if (!Number.isInteger(num2) || num2 < 8 || num2 > 15) {
                 throw new TypeError(
                   `Invalid value for parameter "${key}": ${value}`
                 );
               }
-              value = num;
+              value = num2;
             } else if (key === "client_no_context_takeover" || key === "server_no_context_takeover") {
               if (value !== true) {
                 throw new TypeError(
@@ -415,7 +415,7 @@ var require_permessage_deflate = __commonJS({
             } else {
               throw new Error(`Unknown parameter "${key}"`);
             }
-            params[key] = value;
+            params2[key] = value;
           });
         });
         return configurations;
@@ -1119,8 +1119,8 @@ var require_receiver = __commonJS({
           return;
         }
         const buf = this.consume(8);
-        const num = buf.readUInt32BE(0);
-        if (num > Math.pow(2, 53 - 32) - 1) {
+        const num2 = buf.readUInt32BE(0);
+        if (num2 > Math.pow(2, 53 - 32) - 1) {
           const error40 = this.createError(
             RangeError,
             "Unsupported WebSocket frame: payload length > 2^53 - 1",
@@ -1131,7 +1131,7 @@ var require_receiver = __commonJS({
           cb(error40);
           return;
         }
-        this._payloadLength = num * Math.pow(2, 32) + buf.readUInt32BE(4);
+        this._payloadLength = num2 * Math.pow(2, 32) + buf.readUInt32BE(4);
         this.haveLength(cb);
       }
       /**
@@ -1468,7 +1468,7 @@ var require_sender = __commonJS({
        */
       static frame(data, options) {
         let mask;
-        let merge3 = false;
+        let merge4 = false;
         let offset = 2;
         let skipMasking = false;
         if (options.mask) {
@@ -1501,7 +1501,7 @@ var require_sender = __commonJS({
           }
         } else {
           dataLength = data.length;
-          merge3 = options.mask && options.readOnly && !skipMasking;
+          merge4 = options.mask && options.readOnly && !skipMasking;
         }
         let payloadLength = dataLength;
         if (dataLength >= 65536) {
@@ -1511,32 +1511,32 @@ var require_sender = __commonJS({
           offset += 2;
           payloadLength = 126;
         }
-        const target = Buffer.allocUnsafe(merge3 ? dataLength + offset : offset);
-        target[0] = options.fin ? options.opcode | 128 : options.opcode;
-        if (options.rsv1) target[0] |= 64;
-        target[1] = payloadLength;
+        const target2 = Buffer.allocUnsafe(merge4 ? dataLength + offset : offset);
+        target2[0] = options.fin ? options.opcode | 128 : options.opcode;
+        if (options.rsv1) target2[0] |= 64;
+        target2[1] = payloadLength;
         if (payloadLength === 126) {
-          target.writeUInt16BE(dataLength, 2);
+          target2.writeUInt16BE(dataLength, 2);
         } else if (payloadLength === 127) {
-          target[2] = target[3] = 0;
-          target.writeUIntBE(dataLength, 4, 6);
+          target2[2] = target2[3] = 0;
+          target2.writeUIntBE(dataLength, 4, 6);
         }
         if (!options.mask) {
-          return dataLength ? [target, data] : [target];
+          return dataLength ? [target2, data] : [target2];
         }
-        target[1] |= 128;
-        target[offset - 4] = mask[0];
-        target[offset - 3] = mask[1];
-        target[offset - 2] = mask[2];
-        target[offset - 1] = mask[3];
-        if (!dataLength) return [target];
-        if (skipMasking) return [target, data];
-        if (merge3) {
-          applyMask(data, mask, target, offset, dataLength);
-          return [target];
+        target2[1] |= 128;
+        target2[offset - 4] = mask[0];
+        target2[offset - 3] = mask[1];
+        target2[offset - 2] = mask[2];
+        target2[offset - 1] = mask[3];
+        if (!dataLength) return [target2];
+        if (skipMasking) return [target2, data];
+        if (merge4) {
+          applyMask(data, mask, target2, offset, dataLength);
+          return [target2];
         }
         applyMask(data, mask, data, 0, dataLength);
-        return [target, data];
+        return [target2, data];
       }
       /**
        * Sends a close message to the other peer.
@@ -1847,9 +1847,9 @@ var require_sender = __commonJS({
        */
       dequeue() {
         while (this._state === DEFAULT && this._queue.length) {
-          const params = this._queue.shift();
-          this._bufferedBytes -= params[3][kByteLength];
-          Reflect.apply(params[0], this, params.slice(1));
+          const params2 = this._queue.shift();
+          this._bufferedBytes -= params2[3][kByteLength];
+          Reflect.apply(params2[0], this, params2.slice(1));
         }
       }
       /**
@@ -1858,9 +1858,9 @@ var require_sender = __commonJS({
        * @param {Array} params Send operation parameters.
        * @private
        */
-      enqueue(params) {
-        this._bufferedBytes += params[3][kByteLength];
-        this._queue.push(params);
+      enqueue(params2) {
+        this._bufferedBytes += params2[3][kByteLength];
+        this._queue.push(params2);
       }
       /**
        * Sends a frame.
@@ -1884,8 +1884,8 @@ var require_sender = __commonJS({
     function callCallbacks(sender, err, cb) {
       if (typeof cb === "function") cb(err);
       for (let i = 0; i < sender._queue.length; i++) {
-        const params = sender._queue[i];
-        const callback = params[params.length - 1];
+        const params2 = sender._queue[i];
+        const callback = params2[params2.length - 1];
         if (typeof callback === "function") callback(err);
       }
     }
@@ -2136,7 +2136,7 @@ var require_extension = __commonJS({
     }
     function parse2(header) {
       const offers = /* @__PURE__ */ Object.create(null);
-      let params = /* @__PURE__ */ Object.create(null);
+      let params2 = /* @__PURE__ */ Object.create(null);
       let mustUnescape = false;
       let isEscaping = false;
       let inQuotes = false;
@@ -2160,8 +2160,8 @@ var require_extension = __commonJS({
             if (end === -1) end = i;
             const name = header.slice(start, end);
             if (code === 44) {
-              push(offers, name, params);
-              params = /* @__PURE__ */ Object.create(null);
+              push(offers, name, params2);
+              params2 = /* @__PURE__ */ Object.create(null);
             } else {
               extensionName = name;
             }
@@ -2179,10 +2179,10 @@ var require_extension = __commonJS({
               throw new SyntaxError(`Unexpected character at index ${i}`);
             }
             if (end === -1) end = i;
-            push(params, header.slice(start, end), true);
+            push(params2, header.slice(start, end), true);
             if (code === 44) {
-              push(offers, extensionName, params);
-              params = /* @__PURE__ */ Object.create(null);
+              push(offers, extensionName, params2);
+              params2 = /* @__PURE__ */ Object.create(null);
               extensionName = void 0;
             }
             start = end = -1;
@@ -2227,10 +2227,10 @@ var require_extension = __commonJS({
               value = value.replace(/\\/g, "");
               mustUnescape = false;
             }
-            push(params, paramName, value);
+            push(params2, paramName, value);
             if (code === 44) {
-              push(offers, extensionName, params);
-              params = /* @__PURE__ */ Object.create(null);
+              push(offers, extensionName, params2);
+              params2 = /* @__PURE__ */ Object.create(null);
               extensionName = void 0;
             }
             paramName = void 0;
@@ -2246,16 +2246,16 @@ var require_extension = __commonJS({
       if (end === -1) end = i;
       const token = header.slice(start, end);
       if (extensionName === void 0) {
-        push(offers, token, params);
+        push(offers, token, params2);
       } else {
         if (paramName === void 0) {
-          push(params, token, true);
+          push(params2, token, true);
         } else if (mustUnescape) {
-          push(params, paramName, token.replace(/\\/g, ""));
+          push(params2, paramName, token.replace(/\\/g, ""));
         } else {
-          push(params, paramName, token);
+          push(params2, paramName, token);
         }
-        push(offers, extensionName, params);
+        push(offers, extensionName, params2);
       }
       return offers;
     }
@@ -2263,10 +2263,10 @@ var require_extension = __commonJS({
       return Object.keys(extensions).map((extension2) => {
         let configurations = extensions[extension2];
         if (!Array.isArray(configurations)) configurations = [configurations];
-        return configurations.map((params) => {
+        return configurations.map((params2) => {
           return [extension2].concat(
-            Object.keys(params).map((k) => {
-              let values = params[k];
+            Object.keys(params2).map((k) => {
+              let values = params2[k];
               if (!Array.isArray(values)) values = [values];
               return values.map((v) => v === true ? k : `${k}=${v}`).join("; ");
             })
@@ -3665,9 +3665,9 @@ var require_websocket_server = __commonJS({
           }
         }
         if (extensions[PerMessageDeflate2.extensionName]) {
-          const params = extensions[PerMessageDeflate2.extensionName].params;
+          const params2 = extensions[PerMessageDeflate2.extensionName].params;
           const value = extension2.format({
-            [PerMessageDeflate2.extensionName]: [params]
+            [PerMessageDeflate2.extensionName]: [params2]
           });
           headers.push(`Sec-WebSocket-Extensions: ${value}`);
           ws._extensions = extensions;
@@ -4853,7 +4853,7 @@ var NEVER = Object.freeze({
   status: "aborted"
 });
 // @__NO_SIDE_EFFECTS__
-function $constructor(name, initializer2, params) {
+function $constructor(name, initializer2, params2) {
   function init(inst, def2) {
     var _a;
     Object.defineProperty(inst, "_zod", {
@@ -4870,13 +4870,13 @@ function $constructor(name, initializer2, params) {
     inst._zod.constr = _;
     inst._zod.def = def2;
   }
-  const Parent = params?.Parent ?? Object;
+  const Parent = params2?.Parent ?? Object;
   class Definition extends Parent {
   }
   Object.defineProperty(Definition, "name", { value: name });
   function _(def2) {
     var _a;
-    const inst = params?.Parent ? new Definition() : this;
+    const inst = params2?.Parent ? new Definition() : this;
     init(inst, def2);
     (_a = inst._zod).deferred ?? (_a.deferred = []);
     for (const fn of inst._zod.deferred) {
@@ -4887,7 +4887,7 @@ function $constructor(name, initializer2, params) {
   Object.defineProperty(_, "init", { value: init });
   Object.defineProperty(_, Symbol.hasInstance, {
     value: (inst) => {
-      if (params?.Parent && inst instanceof params.Parent)
+      if (params2?.Parent && inst instanceof params2.Parent)
         return true;
       return inst?._zod?.traits?.has(name);
     }
@@ -5036,8 +5036,8 @@ function defineLazy(object2, key, getter) {
     configurable: true
   });
 }
-function assignProp(target, prop, value) {
-  Object.defineProperty(target, prop, {
+function assignProp(target2, prop, value) {
+  Object.defineProperty(target2, prop, {
     value,
     writable: true,
     enumerable: true,
@@ -5050,12 +5050,12 @@ function getElementAtPath(obj, path5) {
   return path5.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
-  const keys = Object.keys(promisesObj);
-  const promises = keys.map((key) => promisesObj[key]);
+  const keys3 = Object.keys(promisesObj);
+  const promises = keys3.map((key) => promisesObj[key]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
-    for (let i = 0; i < keys.length; i++) {
-      resolvedObj[keys[i]] = results[i];
+    for (let i = 0; i < keys3.length; i++) {
+      resolvedObj[keys3[i]] = results[i];
     }
     return resolvedObj;
   });
@@ -5160,58 +5160,58 @@ var primitiveTypes = /* @__PURE__ */ new Set(["string", "number", "bigint", "boo
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-function clone(inst, def2, params) {
+function clone(inst, def2, params2) {
   const cl = new inst._zod.constr(def2 ?? inst._zod.def);
-  if (!def2 || params?.parent)
+  if (!def2 || params2?.parent)
     cl._zod.parent = inst;
   return cl;
 }
 function normalizeParams(_params) {
-  const params = _params;
-  if (!params)
+  const params2 = _params;
+  if (!params2)
     return {};
-  if (typeof params === "string")
-    return { error: () => params };
-  if (params?.message !== void 0) {
-    if (params?.error !== void 0)
+  if (typeof params2 === "string")
+    return { error: () => params2 };
+  if (params2?.message !== void 0) {
+    if (params2?.error !== void 0)
       throw new Error("Cannot specify both `message` and `error` params");
-    params.error = params.message;
+    params2.error = params2.message;
   }
-  delete params.message;
-  if (typeof params.error === "string")
-    return { ...params, error: () => params.error };
-  return params;
+  delete params2.message;
+  if (typeof params2.error === "string")
+    return { ...params2, error: () => params2.error };
+  return params2;
 }
 function createTransparentProxy(getter) {
-  let target;
+  let target2;
   return new Proxy({}, {
     get(_, prop, receiver) {
-      target ?? (target = getter());
-      return Reflect.get(target, prop, receiver);
+      target2 ?? (target2 = getter());
+      return Reflect.get(target2, prop, receiver);
     },
     set(_, prop, value, receiver) {
-      target ?? (target = getter());
-      return Reflect.set(target, prop, value, receiver);
+      target2 ?? (target2 = getter());
+      return Reflect.set(target2, prop, value, receiver);
     },
     has(_, prop) {
-      target ?? (target = getter());
-      return Reflect.has(target, prop);
+      target2 ?? (target2 = getter());
+      return Reflect.has(target2, prop);
     },
     deleteProperty(_, prop) {
-      target ?? (target = getter());
-      return Reflect.deleteProperty(target, prop);
+      target2 ?? (target2 = getter());
+      return Reflect.deleteProperty(target2, prop);
     },
     ownKeys(_) {
-      target ?? (target = getter());
-      return Reflect.ownKeys(target);
+      target2 ?? (target2 = getter());
+      return Reflect.ownKeys(target2);
     },
     getOwnPropertyDescriptor(_, prop) {
-      target ?? (target = getter());
-      return Reflect.getOwnPropertyDescriptor(target, prop);
+      target2 ?? (target2 = getter());
+      return Reflect.getOwnPropertyDescriptor(target2, prop);
     },
     defineProperty(_, prop, descriptor) {
-      target ?? (target = getter());
-      return Reflect.defineProperty(target, prop, descriptor);
+      target2 ?? (target2 = getter());
+      return Reflect.defineProperty(target2, prop, descriptor);
     }
   });
 }
@@ -5591,14 +5591,14 @@ var _parse = (_Err) => (schema, value, _ctx, _params) => {
   return result.value;
 };
 var parse = /* @__PURE__ */ _parse($ZodRealError);
-var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
+var _parseAsync = (_Err) => async (schema, value, _ctx, params2) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: true }) : { async: true };
   let result = schema._zod.run({ value, issues: [] }, ctx);
   if (result instanceof Promise)
     result = await result;
   if (result.issues.length) {
-    const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
-    captureStackTrace(e, params?.callee);
+    const e = new (params2?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+    captureStackTrace(e, params2?.callee);
     throw e;
   }
   return result.value;
@@ -5728,8 +5728,8 @@ function datetime(args) {
   const timeRegex = `${time3}(?:${opts.join("|")})`;
   return new RegExp(`^${dateSource}T(?:${timeRegex})$`);
 }
-var string = (params) => {
-  const regex = params ? `[\\s\\S]{${params?.minimum ?? 0},${params?.maximum ?? ""}}` : `[\\s\\S]*`;
+var string = (params2) => {
+  const regex = params2 ? `[\\s\\S]{${params2?.minimum ?? 0},${params2?.maximum ?? ""}}` : `[\\s\\S]*`;
   return new RegExp(`^${regex}$`);
 };
 var bigint = /^\d+n?$/;
@@ -6969,8 +6969,8 @@ function handleOptionalObjectResult(result, final, key, input) {
 var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def2) => {
   $ZodType.init(inst, def2);
   const _normalized = cached(() => {
-    const keys = Object.keys(def2.shape);
-    for (const k of keys) {
+    const keys3 = Object.keys(def2.shape);
+    for (const k of keys3) {
       if (!(def2.shape[k] instanceof $ZodType)) {
         throw new Error(`Invalid element at key "${k}": expected a Zod schema`);
       }
@@ -6978,9 +6978,9 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def2) => {
     const okeys = optionalKeys(def2.shape);
     return {
       shape: def2.shape,
-      keys,
-      keySet: new Set(keys),
-      numKeys: keys.length,
+      keys: keys3,
+      keySet: new Set(keys3),
+      numKeys: keys3.length,
       optionalKeys: new Set(okeys)
     };
   });
@@ -7855,21 +7855,21 @@ function handleReadonlyResult(payload) {
 var $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (inst, def2) => {
   $ZodType.init(inst, def2);
   const regexParts = [];
-  for (const part of def2.parts) {
-    if (part instanceof $ZodType) {
-      if (!part._zod.pattern) {
-        throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
+  for (const part2 of def2.parts) {
+    if (part2 instanceof $ZodType) {
+      if (!part2._zod.pattern) {
+        throw new Error(`Invalid template literal part, no pattern found: ${[...part2._zod.traits].shift()}`);
       }
-      const source = part._zod.pattern instanceof RegExp ? part._zod.pattern.source : part._zod.pattern;
+      const source = part2._zod.pattern instanceof RegExp ? part2._zod.pattern.source : part2._zod.pattern;
       if (!source)
-        throw new Error(`Invalid template literal part: ${part._zod.traits}`);
+        throw new Error(`Invalid template literal part: ${part2._zod.traits}`);
       const start = source.startsWith("^") ? 1 : 0;
       const end = source.endsWith("$") ? source.length - 1 : source.length;
       regexParts.push(source.slice(start, end));
-    } else if (part === null || primitiveTypes.has(typeof part)) {
-      regexParts.push(escapeRegex(`${part}`));
+    } else if (part2 === null || primitiveTypes.has(typeof part2)) {
+      regexParts.push(escapeRegex(`${part2}`));
     } else {
-      throw new Error(`Invalid template literal part: ${part}`);
+      throw new Error(`Invalid template literal part: ${part2}`);
     }
   }
   inst._zod.pattern = new RegExp(`^${regexParts.join("")}$`);
@@ -12765,218 +12765,218 @@ function registry() {
 var globalRegistry = /* @__PURE__ */ registry();
 
 // node_modules/zod/v4/core/api.js
-function _string(Class2, params) {
+function _string(Class2, params2) {
   return new Class2({
     type: "string",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _coercedString(Class2, params) {
+function _coercedString(Class2, params2) {
   return new Class2({
     type: "string",
     coerce: true,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _email(Class2, params) {
+function _email(Class2, params2) {
   return new Class2({
     type: "string",
     format: "email",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _guid(Class2, params) {
+function _guid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "guid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uuid(Class2, params) {
+function _uuid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "uuid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uuidv4(Class2, params) {
+function _uuidv4(Class2, params2) {
   return new Class2({
     type: "string",
     format: "uuid",
     check: "string_format",
     abort: false,
     version: "v4",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uuidv6(Class2, params) {
+function _uuidv6(Class2, params2) {
   return new Class2({
     type: "string",
     format: "uuid",
     check: "string_format",
     abort: false,
     version: "v6",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uuidv7(Class2, params) {
+function _uuidv7(Class2, params2) {
   return new Class2({
     type: "string",
     format: "uuid",
     check: "string_format",
     abort: false,
     version: "v7",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _url(Class2, params) {
+function _url(Class2, params2) {
   return new Class2({
     type: "string",
     format: "url",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _emoji2(Class2, params) {
+function _emoji2(Class2, params2) {
   return new Class2({
     type: "string",
     format: "emoji",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _nanoid(Class2, params) {
+function _nanoid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "nanoid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _cuid(Class2, params) {
+function _cuid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "cuid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _cuid2(Class2, params) {
+function _cuid2(Class2, params2) {
   return new Class2({
     type: "string",
     format: "cuid2",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _ulid(Class2, params) {
+function _ulid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "ulid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _xid(Class2, params) {
+function _xid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "xid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _ksuid(Class2, params) {
+function _ksuid(Class2, params2) {
   return new Class2({
     type: "string",
     format: "ksuid",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _ipv4(Class2, params) {
+function _ipv4(Class2, params2) {
   return new Class2({
     type: "string",
     format: "ipv4",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _ipv6(Class2, params) {
+function _ipv6(Class2, params2) {
   return new Class2({
     type: "string",
     format: "ipv6",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _cidrv4(Class2, params) {
+function _cidrv4(Class2, params2) {
   return new Class2({
     type: "string",
     format: "cidrv4",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _cidrv6(Class2, params) {
+function _cidrv6(Class2, params2) {
   return new Class2({
     type: "string",
     format: "cidrv6",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _base64(Class2, params) {
+function _base64(Class2, params2) {
   return new Class2({
     type: "string",
     format: "base64",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _base64url(Class2, params) {
+function _base64url(Class2, params2) {
   return new Class2({
     type: "string",
     format: "base64url",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _e164(Class2, params) {
+function _e164(Class2, params2) {
   return new Class2({
     type: "string",
     format: "e164",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _jwt(Class2, params) {
+function _jwt(Class2, params2) {
   return new Class2({
     type: "string",
     format: "jwt",
     check: "string_format",
     abort: false,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 var TimePrecision = {
@@ -12986,7 +12986,7 @@ var TimePrecision = {
   Millisecond: 3,
   Microsecond: 6
 };
-function _isoDateTime(Class2, params) {
+function _isoDateTime(Class2, params2) {
   return new Class2({
     type: "string",
     format: "datetime",
@@ -12994,154 +12994,154 @@ function _isoDateTime(Class2, params) {
     offset: false,
     local: false,
     precision: null,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _isoDate(Class2, params) {
+function _isoDate(Class2, params2) {
   return new Class2({
     type: "string",
     format: "date",
     check: "string_format",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _isoTime(Class2, params) {
+function _isoTime(Class2, params2) {
   return new Class2({
     type: "string",
     format: "time",
     check: "string_format",
     precision: null,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _isoDuration(Class2, params) {
+function _isoDuration(Class2, params2) {
   return new Class2({
     type: "string",
     format: "duration",
     check: "string_format",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _number(Class2, params) {
+function _number(Class2, params2) {
   return new Class2({
     type: "number",
     checks: [],
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _coercedNumber(Class2, params) {
+function _coercedNumber(Class2, params2) {
   return new Class2({
     type: "number",
     coerce: true,
     checks: [],
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _int(Class2, params) {
+function _int(Class2, params2) {
   return new Class2({
     type: "number",
     check: "number_format",
     abort: false,
     format: "safeint",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _float32(Class2, params) {
+function _float32(Class2, params2) {
   return new Class2({
     type: "number",
     check: "number_format",
     abort: false,
     format: "float32",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _float64(Class2, params) {
+function _float64(Class2, params2) {
   return new Class2({
     type: "number",
     check: "number_format",
     abort: false,
     format: "float64",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _int32(Class2, params) {
+function _int32(Class2, params2) {
   return new Class2({
     type: "number",
     check: "number_format",
     abort: false,
     format: "int32",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uint32(Class2, params) {
+function _uint32(Class2, params2) {
   return new Class2({
     type: "number",
     check: "number_format",
     abort: false,
     format: "uint32",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _boolean(Class2, params) {
+function _boolean(Class2, params2) {
   return new Class2({
     type: "boolean",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _coercedBoolean(Class2, params) {
+function _coercedBoolean(Class2, params2) {
   return new Class2({
     type: "boolean",
     coerce: true,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _bigint(Class2, params) {
+function _bigint(Class2, params2) {
   return new Class2({
     type: "bigint",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _coercedBigint(Class2, params) {
+function _coercedBigint(Class2, params2) {
   return new Class2({
     type: "bigint",
     coerce: true,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _int64(Class2, params) {
+function _int64(Class2, params2) {
   return new Class2({
     type: "bigint",
     check: "bigint_format",
     abort: false,
     format: "int64",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uint64(Class2, params) {
+function _uint64(Class2, params2) {
   return new Class2({
     type: "bigint",
     check: "bigint_format",
     abort: false,
     format: "uint64",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _symbol(Class2, params) {
+function _symbol(Class2, params2) {
   return new Class2({
     type: "symbol",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _undefined2(Class2, params) {
+function _undefined2(Class2, params2) {
   return new Class2({
     type: "undefined",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _null2(Class2, params) {
+function _null2(Class2, params2) {
   return new Class2({
     type: "null",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 function _any(Class2) {
@@ -13154,190 +13154,190 @@ function _unknown(Class2) {
     type: "unknown"
   });
 }
-function _never(Class2, params) {
+function _never(Class2, params2) {
   return new Class2({
     type: "never",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _void(Class2, params) {
+function _void(Class2, params2) {
   return new Class2({
     type: "void",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _date(Class2, params) {
+function _date(Class2, params2) {
   return new Class2({
     type: "date",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _coercedDate(Class2, params) {
+function _coercedDate(Class2, params2) {
   return new Class2({
     type: "date",
     coerce: true,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _nan(Class2, params) {
+function _nan(Class2, params2) {
   return new Class2({
     type: "nan",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _lt(value, params) {
+function _lt(value, params2) {
   return new $ZodCheckLessThan({
     check: "less_than",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     value,
     inclusive: false
   });
 }
-function _lte(value, params) {
+function _lte(value, params2) {
   return new $ZodCheckLessThan({
     check: "less_than",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     value,
     inclusive: true
   });
 }
-function _gt(value, params) {
+function _gt(value, params2) {
   return new $ZodCheckGreaterThan({
     check: "greater_than",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     value,
     inclusive: false
   });
 }
-function _gte(value, params) {
+function _gte(value, params2) {
   return new $ZodCheckGreaterThan({
     check: "greater_than",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     value,
     inclusive: true
   });
 }
-function _positive(params) {
-  return _gt(0, params);
+function _positive(params2) {
+  return _gt(0, params2);
 }
-function _negative(params) {
-  return _lt(0, params);
+function _negative(params2) {
+  return _lt(0, params2);
 }
-function _nonpositive(params) {
-  return _lte(0, params);
+function _nonpositive(params2) {
+  return _lte(0, params2);
 }
-function _nonnegative(params) {
-  return _gte(0, params);
+function _nonnegative(params2) {
+  return _gte(0, params2);
 }
-function _multipleOf(value, params) {
+function _multipleOf(value, params2) {
   return new $ZodCheckMultipleOf({
     check: "multiple_of",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     value
   });
 }
-function _maxSize(maximum, params) {
+function _maxSize(maximum, params2) {
   return new $ZodCheckMaxSize({
     check: "max_size",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     maximum
   });
 }
-function _minSize(minimum, params) {
+function _minSize(minimum, params2) {
   return new $ZodCheckMinSize({
     check: "min_size",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     minimum
   });
 }
-function _size(size, params) {
+function _size(size, params2) {
   return new $ZodCheckSizeEquals({
     check: "size_equals",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     size
   });
 }
-function _maxLength(maximum, params) {
+function _maxLength(maximum, params2) {
   const ch = new $ZodCheckMaxLength({
     check: "max_length",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     maximum
   });
   return ch;
 }
-function _minLength(minimum, params) {
+function _minLength(minimum, params2) {
   return new $ZodCheckMinLength({
     check: "min_length",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     minimum
   });
 }
-function _length(length, params) {
+function _length(length, params2) {
   return new $ZodCheckLengthEquals({
     check: "length_equals",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     length
   });
 }
-function _regex(pattern, params) {
+function _regex(pattern, params2) {
   return new $ZodCheckRegex({
     check: "string_format",
     format: "regex",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     pattern
   });
 }
-function _lowercase(params) {
+function _lowercase(params2) {
   return new $ZodCheckLowerCase({
     check: "string_format",
     format: "lowercase",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _uppercase(params) {
+function _uppercase(params2) {
   return new $ZodCheckUpperCase({
     check: "string_format",
     format: "uppercase",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _includes(includes, params) {
+function _includes(includes, params2) {
   return new $ZodCheckIncludes({
     check: "string_format",
     format: "includes",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     includes
   });
 }
-function _startsWith(prefix, params) {
+function _startsWith(prefix, params2) {
   return new $ZodCheckStartsWith({
     check: "string_format",
     format: "starts_with",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     prefix
   });
 }
-function _endsWith(suffix, params) {
+function _endsWith(suffix, params2) {
   return new $ZodCheckEndsWith({
     check: "string_format",
     format: "ends_with",
-    ...normalizeParams(params),
+    ...normalizeParams(params2),
     suffix
   });
 }
-function _property(property, schema, params) {
+function _property(property, schema, params2) {
   return new $ZodCheckProperty({
     check: "property",
     property,
     schema,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _mime(types, params) {
+function _mime(types, params2) {
   return new $ZodCheckMimeType({
     check: "mime_type",
     mime: types,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 function _overwrite(tx) {
@@ -13346,8 +13346,8 @@ function _overwrite(tx) {
     tx
   });
 }
-function _normalize(form) {
-  return _overwrite((input) => input.normalize(form));
+function _normalize(form2) {
+  return _overwrite((input) => input.normalize(form2));
 }
 function _trim() {
   return _overwrite((input) => input.trim());
@@ -13358,29 +13358,29 @@ function _toLowerCase() {
 function _toUpperCase() {
   return _overwrite((input) => input.toUpperCase());
 }
-function _array(Class2, element, params) {
+function _array(Class2, element, params2) {
   return new Class2({
     type: "array",
     element,
     // get element() {
     //   return element;
     // },
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _union(Class2, options, params) {
+function _union(Class2, options, params2) {
   return new Class2({
     type: "union",
     options,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _discriminatedUnion(Class2, discriminator, options, params) {
+function _discriminatedUnion(Class2, discriminator, options, params2) {
   return new Class2({
     type: "union",
     options,
     discriminator,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 function _intersection(Class2, left, right) {
@@ -13392,64 +13392,64 @@ function _intersection(Class2, left, right) {
 }
 function _tuple(Class2, items, _paramsOrRest, _params) {
   const hasRest = _paramsOrRest instanceof $ZodType;
-  const params = hasRest ? _params : _paramsOrRest;
+  const params2 = hasRest ? _params : _paramsOrRest;
   const rest = hasRest ? _paramsOrRest : null;
   return new Class2({
     type: "tuple",
     items,
     rest,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _record(Class2, keyType, valueType, params) {
+function _record(Class2, keyType, valueType, params2) {
   return new Class2({
     type: "record",
     keyType,
     valueType,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _map(Class2, keyType, valueType, params) {
+function _map(Class2, keyType, valueType, params2) {
   return new Class2({
     type: "map",
     keyType,
     valueType,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _set(Class2, valueType, params) {
+function _set(Class2, valueType, params2) {
   return new Class2({
     type: "set",
     valueType,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _enum(Class2, values, params) {
+function _enum(Class2, values, params2) {
   const entries = Array.isArray(values) ? Object.fromEntries(values.map((v) => [v, v])) : values;
   return new Class2({
     type: "enum",
     entries,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _nativeEnum(Class2, entries, params) {
+function _nativeEnum(Class2, entries, params2) {
   return new Class2({
     type: "enum",
     entries,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _literal(Class2, value, params) {
+function _literal(Class2, value, params2) {
   return new Class2({
     type: "literal",
     values: Array.isArray(value) ? value : [value],
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
-function _file(Class2, params) {
+function _file(Class2, params2) {
   return new Class2({
     type: "file",
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 function _transform(Class2, fn) {
@@ -13479,11 +13479,11 @@ function _default(Class2, innerType, defaultValue) {
     }
   });
 }
-function _nonoptional(Class2, innerType, params) {
+function _nonoptional(Class2, innerType, params2) {
   return new Class2({
     type: "nonoptional",
     innerType,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 function _success(Class2, innerType) {
@@ -13499,11 +13499,11 @@ function _catch(Class2, innerType, catchValue) {
     catchValue: typeof catchValue === "function" ? catchValue : () => catchValue
   });
 }
-function _pipe(Class2, in_, out) {
+function _pipe(Class2, in_, out2) {
   return new Class2({
     type: "pipe",
     in: in_,
-    out
+    out: out2
   });
 }
 function _readonly(Class2, innerType) {
@@ -13512,11 +13512,11 @@ function _readonly(Class2, innerType) {
     innerType
   });
 }
-function _templateLiteral(Class2, parts, params) {
+function _templateLiteral(Class2, parts, params2) {
   return new Class2({
     type: "template_literal",
     parts,
-    ...normalizeParams(params)
+    ...normalizeParams(params2)
   });
 }
 function _lazy(Class2, getter) {
@@ -13552,10 +13552,10 @@ function _refine(Class2, fn, _params) {
   return schema;
 }
 function _stringbool(Classes, _params) {
-  const params = normalizeParams(_params);
-  let truthyArray = params.truthy ?? ["true", "1", "yes", "on", "y", "enabled"];
-  let falsyArray = params.falsy ?? ["false", "0", "no", "off", "n", "disabled"];
-  if (params.case !== "sensitive") {
+  const params2 = normalizeParams(_params);
+  let truthyArray = params2.truthy ?? ["true", "1", "yes", "on", "y", "enabled"];
+  let falsyArray = params2.falsy ?? ["false", "0", "no", "off", "n", "disabled"];
+  if (params2.case !== "sensitive") {
     truthyArray = truthyArray.map((v) => typeof v === "string" ? v.toLowerCase() : v);
     falsyArray = falsyArray.map((v) => typeof v === "string" ? v.toLowerCase() : v);
   }
@@ -13569,7 +13569,7 @@ function _stringbool(Classes, _params) {
     type: "transform",
     transform: (input, payload) => {
       let data = input;
-      if (params.case !== "sensitive")
+      if (params2.case !== "sensitive")
         data = data.toLowerCase();
       if (truthySet.has(data)) {
         return true;
@@ -13586,34 +13586,34 @@ function _stringbool(Classes, _params) {
         return {};
       }
     },
-    error: params.error
+    error: params2.error
   });
   const innerPipe = new _Pipe({
     type: "pipe",
-    in: new _String({ type: "string", error: params.error }),
+    in: new _String({ type: "string", error: params2.error }),
     out: tx,
-    error: params.error
+    error: params2.error
   });
   const outerPipe = new _Pipe({
     type: "pipe",
     in: innerPipe,
     out: new _Boolean({
       type: "boolean",
-      error: params.error
+      error: params2.error
     }),
-    error: params.error
+    error: params2.error
   });
   return outerPipe;
 }
 function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
-  const params = normalizeParams(_params);
+  const params2 = normalizeParams(_params);
   const def2 = {
     ...normalizeParams(_params),
     check: "string_format",
     type: "string",
     format,
     fn: typeof fnOrRegex === "function" ? fnOrRegex : (val) => fnOrRegex.test(val),
-    ...params
+    ...params2
   };
   if (fnOrRegex instanceof RegExp) {
     def2.pattern = fnOrRegex;
@@ -13684,24 +13684,24 @@ var $ZodFunction = class {
     });
   }
 };
-function _function(params) {
+function _function(params2) {
   return new $ZodFunction({
     type: "function",
-    input: Array.isArray(params?.input) ? _tuple($ZodTuple, params?.input) : params?.input ?? _array($ZodArray, _unknown($ZodUnknown)),
-    output: params?.output ?? _unknown($ZodUnknown)
+    input: Array.isArray(params2?.input) ? _tuple($ZodTuple, params2?.input) : params2?.input ?? _array($ZodArray, _unknown($ZodUnknown)),
+    output: params2?.output ?? _unknown($ZodUnknown)
   });
 }
 
 // node_modules/zod/v4/core/to-json-schema.js
 var JSONSchemaGenerator = class {
-  constructor(params) {
+  constructor(params2) {
     this.counter = 0;
-    this.metadataRegistry = params?.metadata ?? globalRegistry;
-    this.target = params?.target ?? "draft-2020-12";
-    this.unrepresentable = params?.unrepresentable ?? "throw";
-    this.override = params?.override ?? (() => {
+    this.metadataRegistry = params2?.metadata ?? globalRegistry;
+    this.target = params2?.target ?? "draft-2020-12";
+    this.unrepresentable = params2?.unrepresentable ?? "throw";
+    this.override = params2?.override ?? (() => {
     });
-    this.io = params?.io ?? "output";
+    this.io = params2?.io ?? "output";
     this.seen = /* @__PURE__ */ new Map();
   }
   process(schema, _params = { path: [], schemaPath: [] }) {
@@ -13730,7 +13730,7 @@ var JSONSchemaGenerator = class {
     if (overrideSchema) {
       result.schema = overrideSchema;
     } else {
-      const params = {
+      const params2 = {
         ..._params,
         schemaPath: [..._params.schemaPath, schema],
         path: _params.path
@@ -13738,7 +13738,7 @@ var JSONSchemaGenerator = class {
       const parent = schema._zod.parent;
       if (parent) {
         result.ref = parent;
-        this.process(parent, params);
+        this.process(parent, params2);
         this.seen.get(parent).isParent = true;
       } else {
         const _json = result.schema;
@@ -13863,7 +13863,7 @@ var JSONSchemaGenerator = class {
             if (typeof maximum === "number")
               json2.maxItems = maximum;
             json2.type = "array";
-            json2.items = this.process(def2.element, { ...params, path: [...params.path, "items"] });
+            json2.items = this.process(def2.element, { ...params2, path: [...params2.path, "items"] });
             break;
           }
           case "object": {
@@ -13873,8 +13873,8 @@ var JSONSchemaGenerator = class {
             const shape = def2.shape;
             for (const key in shape) {
               json2.properties[key] = this.process(shape[key], {
-                ...params,
-                path: [...params.path, "properties", key]
+                ...params2,
+                path: [...params2.path, "properties", key]
               });
             }
             const allKeys = new Set(Object.keys(shape));
@@ -13896,8 +13896,8 @@ var JSONSchemaGenerator = class {
                 json2.additionalProperties = false;
             } else if (def2.catchall) {
               json2.additionalProperties = this.process(def2.catchall, {
-                ...params,
-                path: [...params.path, "additionalProperties"]
+                ...params2,
+                path: [...params2.path, "additionalProperties"]
               });
             }
             break;
@@ -13905,20 +13905,20 @@ var JSONSchemaGenerator = class {
           case "union": {
             const json2 = _json;
             json2.anyOf = def2.options.map((x, i) => this.process(x, {
-              ...params,
-              path: [...params.path, "anyOf", i]
+              ...params2,
+              path: [...params2.path, "anyOf", i]
             }));
             break;
           }
           case "intersection": {
             const json2 = _json;
             const a = this.process(def2.left, {
-              ...params,
-              path: [...params.path, "allOf", 0]
+              ...params2,
+              path: [...params2.path, "allOf", 0]
             });
             const b = this.process(def2.right, {
-              ...params,
-              path: [...params.path, "allOf", 1]
+              ...params2,
+              path: [...params2.path, "allOf", 1]
             });
             const isSimpleIntersection = (val) => "allOf" in val && Object.keys(val).length === 1;
             const allOf = [
@@ -13931,7 +13931,7 @@ var JSONSchemaGenerator = class {
           case "tuple": {
             const json2 = _json;
             json2.type = "array";
-            const prefixItems = def2.items.map((x, i) => this.process(x, { ...params, path: [...params.path, "prefixItems", i] }));
+            const prefixItems = def2.items.map((x, i) => this.process(x, { ...params2, path: [...params2.path, "prefixItems", i] }));
             if (this.target === "draft-2020-12") {
               json2.prefixItems = prefixItems;
             } else {
@@ -13939,8 +13939,8 @@ var JSONSchemaGenerator = class {
             }
             if (def2.rest) {
               const rest = this.process(def2.rest, {
-                ...params,
-                path: [...params.path, "items"]
+                ...params2,
+                path: [...params2.path, "items"]
               });
               if (this.target === "draft-2020-12") {
                 json2.items = rest;
@@ -13950,8 +13950,8 @@ var JSONSchemaGenerator = class {
             }
             if (def2.rest) {
               json2.items = this.process(def2.rest, {
-                ...params,
-                path: [...params.path, "items"]
+                ...params2,
+                path: [...params2.path, "items"]
               });
             }
             const { minimum, maximum } = schema._zod.bag;
@@ -13964,10 +13964,10 @@ var JSONSchemaGenerator = class {
           case "record": {
             const json2 = _json;
             json2.type = "object";
-            json2.propertyNames = this.process(def2.keyType, { ...params, path: [...params.path, "propertyNames"] });
+            json2.propertyNames = this.process(def2.keyType, { ...params2, path: [...params2.path, "propertyNames"] });
             json2.additionalProperties = this.process(def2.valueType, {
-              ...params,
-              path: [...params.path, "additionalProperties"]
+              ...params2,
+              path: [...params2.path, "additionalProperties"]
             });
             break;
           }
@@ -14064,12 +14064,12 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "nullable": {
-            const inner = this.process(def2.innerType, params);
+            const inner = this.process(def2.innerType, params2);
             _json.anyOf = [inner, { type: "null" }];
             break;
           }
           case "nonoptional": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             break;
           }
@@ -14079,20 +14079,20 @@ var JSONSchemaGenerator = class {
             break;
           }
           case "default": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             _json.default = JSON.parse(JSON.stringify(def2.defaultValue));
             break;
           }
           case "prefault": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             if (this.io === "input")
               _json._prefault = JSON.parse(JSON.stringify(def2.defaultValue));
             break;
           }
           case "catch": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             let catchValue;
             try {
@@ -14120,30 +14120,30 @@ var JSONSchemaGenerator = class {
           }
           case "pipe": {
             const innerType = this.io === "input" ? def2.in._zod.def.type === "transform" ? def2.out : def2.in : def2.out;
-            this.process(innerType, params);
+            this.process(innerType, params2);
             result.ref = innerType;
             break;
           }
           case "readonly": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             _json.readOnly = true;
             break;
           }
           // passthrough types
           case "promise": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             break;
           }
           case "optional": {
-            this.process(def2.innerType, params);
+            this.process(def2.innerType, params2);
             result.ref = def2.innerType;
             break;
           }
           case "lazy": {
             const innerType = schema._zod.innerType;
-            this.process(innerType, params);
+            this.process(innerType, params2);
             result.ref = innerType;
             break;
           }
@@ -14173,7 +14173,7 @@ var JSONSchemaGenerator = class {
     return _result.schema;
   }
   emit(schema, _params) {
-    const params = {
+    const params2 = {
       cycles: _params?.cycles ?? "ref",
       reused: _params?.reused ?? "inline",
       // unrepresentable: _params?.unrepresentable ?? "throw",
@@ -14185,9 +14185,9 @@ var JSONSchemaGenerator = class {
       throw new Error("Unprocessed schema. This is a bug in Zod.");
     const makeURI = (entry) => {
       const defsSegment = this.target === "draft-2020-12" ? "$defs" : "definitions";
-      if (params.external) {
-        const externalId = params.external.registry.get(entry[0])?.id;
-        const uriGenerator = params.external.uri ?? ((id2) => id2);
+      if (params2.external) {
+        const externalId = params2.external.registry.get(entry[0])?.id;
+        const uriGenerator = params2.external.uri ?? ((id2) => id2);
         if (externalId) {
           return { ref: uriGenerator(externalId) };
         }
@@ -14218,7 +14218,7 @@ var JSONSchemaGenerator = class {
       }
       schema2.$ref = ref;
     };
-    if (params.cycles === "throw") {
+    if (params2.cycles === "throw") {
       for (const entry of this.seen.entries()) {
         const seen = entry[1];
         if (seen.cycle) {
@@ -14234,8 +14234,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         extractToDef(entry);
         continue;
       }
-      if (params.external) {
-        const ext = params.external.registry.get(entry[0])?.id;
+      if (params2.external) {
+        const ext = params2.external.registry.get(entry[0])?.id;
         if (schema !== entry[0] && ext) {
           extractToDef(entry);
           continue;
@@ -14251,13 +14251,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         continue;
       }
       if (seen.count > 1) {
-        if (params.reused === "ref") {
+        if (params2.reused === "ref") {
           extractToDef(entry);
           continue;
         }
       }
     }
-    const flattenRef = (zodSchema, params2) => {
+    const flattenRef = (zodSchema, params3) => {
       const seen = this.seen.get(zodSchema);
       const schema2 = seen.def ?? seen.schema;
       const _cached = { ...schema2 };
@@ -14267,9 +14267,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       const ref = seen.ref;
       seen.ref = null;
       if (ref) {
-        flattenRef(ref, params2);
+        flattenRef(ref, params3);
         const refSchema = this.seen.get(ref).schema;
-        if (refSchema.$ref && params2.target === "draft-7") {
+        if (refSchema.$ref && params3.target === "draft-7") {
           schema2.allOf = schema2.allOf ?? [];
           schema2.allOf.push(refSchema);
         } else {
@@ -14295,21 +14295,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     } else {
       console.warn(`Invalid target: ${this.target}`);
     }
-    if (params.external?.uri) {
-      const id = params.external.registry.get(schema)?.id;
+    if (params2.external?.uri) {
+      const id = params2.external.registry.get(schema)?.id;
       if (!id)
         throw new Error("Schema is missing an `id` property");
-      result.$id = params.external.uri(id);
+      result.$id = params2.external.uri(id);
     }
     Object.assign(result, root.def);
-    const defs = params.external?.defs ?? {};
+    const defs = params2.external?.defs ?? {};
     for (const entry of this.seen.entries()) {
       const seen = entry[1];
       if (seen.def && seen.defId) {
         defs[seen.defId] = seen.def;
       }
     }
-    if (params.external) {
+    if (params2.external) {
     } else {
       if (Object.keys(defs).length > 0) {
         if (this.target === "draft-2020-12") {
@@ -14468,10 +14468,10 @@ var ZodMiniType = /* @__PURE__ */ $constructor("ZodMiniType", (inst, def2) => {
     throw new Error("Uninitialized schema in ZodMiniType.");
   $ZodType.init(inst, def2);
   inst.def = def2;
-  inst.parse = (data, params) => parse(inst, data, params, { callee: inst.parse });
-  inst.safeParse = (data, params) => safeParse(inst, data, params);
-  inst.parseAsync = async (data, params) => parseAsync(inst, data, params, { callee: inst.parseAsync });
-  inst.safeParseAsync = async (data, params) => safeParseAsync(inst, data, params);
+  inst.parse = (data, params2) => parse(inst, data, params2, { callee: inst.parse });
+  inst.safeParse = (data, params2) => safeParse(inst, data, params2);
+  inst.parseAsync = async (data, params2) => parseAsync(inst, data, params2, { callee: inst.parseAsync });
+  inst.safeParseAsync = async (data, params2) => safeParseAsync(inst, data, params2);
   inst.check = (...checks) => {
     return inst.clone(
       {
@@ -14484,7 +14484,7 @@ var ZodMiniType = /* @__PURE__ */ $constructor("ZodMiniType", (inst, def2) => {
       // { parent: true }
     );
   };
-  inst.clone = (_def, params) => clone(inst, _def, params);
+  inst.clone = (_def, params2) => clone(inst, _def, params2);
   inst.brand = () => inst;
   inst.register = (reg, meta) => {
     reg.add(inst, meta);
@@ -14495,8 +14495,8 @@ var ZodMiniString = /* @__PURE__ */ $constructor("ZodMiniString", (inst, def2) =
   $ZodString.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function string2(params) {
-  return _string(ZodMiniString, params);
+function string2(params2) {
+  return _string(ZodMiniString, params2);
 }
 var ZodMiniStringFormat = /* @__PURE__ */ $constructor("ZodMiniStringFormat", (inst, def2) => {
   $ZodStringFormat.init(inst, def2);
@@ -14506,143 +14506,143 @@ var ZodMiniEmail = /* @__PURE__ */ $constructor("ZodMiniEmail", (inst, def2) => 
   $ZodEmail.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function email2(params) {
-  return _email(ZodMiniEmail, params);
+function email2(params2) {
+  return _email(ZodMiniEmail, params2);
 }
 var ZodMiniGUID = /* @__PURE__ */ $constructor("ZodMiniGUID", (inst, def2) => {
   $ZodGUID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function guid2(params) {
-  return _guid(ZodMiniGUID, params);
+function guid2(params2) {
+  return _guid(ZodMiniGUID, params2);
 }
 var ZodMiniUUID = /* @__PURE__ */ $constructor("ZodMiniUUID", (inst, def2) => {
   $ZodUUID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function uuid2(params) {
-  return _uuid(ZodMiniUUID, params);
+function uuid2(params2) {
+  return _uuid(ZodMiniUUID, params2);
 }
-function uuidv4(params) {
-  return _uuidv4(ZodMiniUUID, params);
+function uuidv4(params2) {
+  return _uuidv4(ZodMiniUUID, params2);
 }
-function uuidv6(params) {
-  return _uuidv6(ZodMiniUUID, params);
+function uuidv6(params2) {
+  return _uuidv6(ZodMiniUUID, params2);
 }
-function uuidv7(params) {
-  return _uuidv7(ZodMiniUUID, params);
+function uuidv7(params2) {
+  return _uuidv7(ZodMiniUUID, params2);
 }
 var ZodMiniURL = /* @__PURE__ */ $constructor("ZodMiniURL", (inst, def2) => {
   $ZodURL.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function url(params) {
-  return _url(ZodMiniURL, params);
+function url(params2) {
+  return _url(ZodMiniURL, params2);
 }
 var ZodMiniEmoji = /* @__PURE__ */ $constructor("ZodMiniEmoji", (inst, def2) => {
   $ZodEmoji.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function emoji2(params) {
-  return _emoji2(ZodMiniEmoji, params);
+function emoji2(params2) {
+  return _emoji2(ZodMiniEmoji, params2);
 }
 var ZodMiniNanoID = /* @__PURE__ */ $constructor("ZodMiniNanoID", (inst, def2) => {
   $ZodNanoID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function nanoid2(params) {
-  return _nanoid(ZodMiniNanoID, params);
+function nanoid2(params2) {
+  return _nanoid(ZodMiniNanoID, params2);
 }
 var ZodMiniCUID = /* @__PURE__ */ $constructor("ZodMiniCUID", (inst, def2) => {
   $ZodCUID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function cuid3(params) {
-  return _cuid(ZodMiniCUID, params);
+function cuid3(params2) {
+  return _cuid(ZodMiniCUID, params2);
 }
 var ZodMiniCUID2 = /* @__PURE__ */ $constructor("ZodMiniCUID2", (inst, def2) => {
   $ZodCUID2.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function cuid22(params) {
-  return _cuid2(ZodMiniCUID2, params);
+function cuid22(params2) {
+  return _cuid2(ZodMiniCUID2, params2);
 }
 var ZodMiniULID = /* @__PURE__ */ $constructor("ZodMiniULID", (inst, def2) => {
   $ZodULID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function ulid2(params) {
-  return _ulid(ZodMiniULID, params);
+function ulid2(params2) {
+  return _ulid(ZodMiniULID, params2);
 }
 var ZodMiniXID = /* @__PURE__ */ $constructor("ZodMiniXID", (inst, def2) => {
   $ZodXID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function xid2(params) {
-  return _xid(ZodMiniXID, params);
+function xid2(params2) {
+  return _xid(ZodMiniXID, params2);
 }
 var ZodMiniKSUID = /* @__PURE__ */ $constructor("ZodMiniKSUID", (inst, def2) => {
   $ZodKSUID.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function ksuid2(params) {
-  return _ksuid(ZodMiniKSUID, params);
+function ksuid2(params2) {
+  return _ksuid(ZodMiniKSUID, params2);
 }
 var ZodMiniIPv4 = /* @__PURE__ */ $constructor("ZodMiniIPv4", (inst, def2) => {
   $ZodIPv4.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function ipv42(params) {
-  return _ipv4(ZodMiniIPv4, params);
+function ipv42(params2) {
+  return _ipv4(ZodMiniIPv4, params2);
 }
 var ZodMiniIPv6 = /* @__PURE__ */ $constructor("ZodMiniIPv6", (inst, def2) => {
   $ZodIPv6.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function ipv62(params) {
-  return _ipv6(ZodMiniIPv6, params);
+function ipv62(params2) {
+  return _ipv6(ZodMiniIPv6, params2);
 }
 var ZodMiniCIDRv4 = /* @__PURE__ */ $constructor("ZodMiniCIDRv4", (inst, def2) => {
   $ZodCIDRv4.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function cidrv42(params) {
-  return _cidrv4(ZodMiniCIDRv4, params);
+function cidrv42(params2) {
+  return _cidrv4(ZodMiniCIDRv4, params2);
 }
 var ZodMiniCIDRv6 = /* @__PURE__ */ $constructor("ZodMiniCIDRv6", (inst, def2) => {
   $ZodCIDRv6.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function cidrv62(params) {
-  return _cidrv6(ZodMiniCIDRv6, params);
+function cidrv62(params2) {
+  return _cidrv6(ZodMiniCIDRv6, params2);
 }
 var ZodMiniBase64 = /* @__PURE__ */ $constructor("ZodMiniBase64", (inst, def2) => {
   $ZodBase64.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function base642(params) {
-  return _base64(ZodMiniBase64, params);
+function base642(params2) {
+  return _base64(ZodMiniBase64, params2);
 }
 var ZodMiniBase64URL = /* @__PURE__ */ $constructor("ZodMiniBase64URL", (inst, def2) => {
   $ZodBase64URL.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function base64url2(params) {
-  return _base64url(ZodMiniBase64URL, params);
+function base64url2(params2) {
+  return _base64url(ZodMiniBase64URL, params2);
 }
 var ZodMiniE164 = /* @__PURE__ */ $constructor("ZodMiniE164", (inst, def2) => {
   $ZodE164.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function e1642(params) {
-  return _e164(ZodMiniE164, params);
+function e1642(params2) {
+  return _e164(ZodMiniE164, params2);
 }
 var ZodMiniJWT = /* @__PURE__ */ $constructor("ZodMiniJWT", (inst, def2) => {
   $ZodJWT.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function jwt(params) {
-  return _jwt(ZodMiniJWT, params);
+function jwt(params2) {
+  return _jwt(ZodMiniJWT, params2);
 }
 var ZodMiniCustomStringFormat = /* @__PURE__ */ $constructor("ZodMiniCustomStringFormat", (inst, def2) => {
   $ZodCustomStringFormat.init(inst, def2);
@@ -14655,72 +14655,72 @@ var ZodMiniNumber = /* @__PURE__ */ $constructor("ZodMiniNumber", (inst, def2) =
   $ZodNumber.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function number2(params) {
-  return _number(ZodMiniNumber, params);
+function number2(params2) {
+  return _number(ZodMiniNumber, params2);
 }
 var ZodMiniNumberFormat = /* @__PURE__ */ $constructor("ZodMiniNumberFormat", (inst, def2) => {
   $ZodNumberFormat.init(inst, def2);
   ZodMiniNumber.init(inst, def2);
 });
-function int(params) {
-  return _int(ZodMiniNumberFormat, params);
+function int(params2) {
+  return _int(ZodMiniNumberFormat, params2);
 }
-function float32(params) {
-  return _float32(ZodMiniNumberFormat, params);
+function float32(params2) {
+  return _float32(ZodMiniNumberFormat, params2);
 }
-function float64(params) {
-  return _float64(ZodMiniNumberFormat, params);
+function float64(params2) {
+  return _float64(ZodMiniNumberFormat, params2);
 }
-function int32(params) {
-  return _int32(ZodMiniNumberFormat, params);
+function int32(params2) {
+  return _int32(ZodMiniNumberFormat, params2);
 }
-function uint32(params) {
-  return _uint32(ZodMiniNumberFormat, params);
+function uint32(params2) {
+  return _uint32(ZodMiniNumberFormat, params2);
 }
 var ZodMiniBoolean = /* @__PURE__ */ $constructor("ZodMiniBoolean", (inst, def2) => {
   $ZodBoolean.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function boolean2(params) {
-  return _boolean(ZodMiniBoolean, params);
+function boolean2(params2) {
+  return _boolean(ZodMiniBoolean, params2);
 }
 var ZodMiniBigInt = /* @__PURE__ */ $constructor("ZodMiniBigInt", (inst, def2) => {
   $ZodBigInt.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function bigint2(params) {
-  return _bigint(ZodMiniBigInt, params);
+function bigint2(params2) {
+  return _bigint(ZodMiniBigInt, params2);
 }
 var ZodMiniBigIntFormat = /* @__PURE__ */ $constructor("ZodMiniBigIntFormat", (inst, def2) => {
   $ZodBigIntFormat.init(inst, def2);
   ZodMiniBigInt.init(inst, def2);
 });
-function int64(params) {
-  return _int64(ZodMiniBigIntFormat, params);
+function int64(params2) {
+  return _int64(ZodMiniBigIntFormat, params2);
 }
-function uint64(params) {
-  return _uint64(ZodMiniBigIntFormat, params);
+function uint64(params2) {
+  return _uint64(ZodMiniBigIntFormat, params2);
 }
 var ZodMiniSymbol = /* @__PURE__ */ $constructor("ZodMiniSymbol", (inst, def2) => {
   $ZodSymbol.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function symbol(params) {
-  return _symbol(ZodMiniSymbol, params);
+function symbol(params2) {
+  return _symbol(ZodMiniSymbol, params2);
 }
 var ZodMiniUndefined = /* @__PURE__ */ $constructor("ZodMiniUndefined", (inst, def2) => {
   $ZodUndefined.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function _undefined3(params) {
-  return _undefined2(ZodMiniUndefined, params);
+function _undefined3(params2) {
+  return _undefined2(ZodMiniUndefined, params2);
 }
 var ZodMiniNull = /* @__PURE__ */ $constructor("ZodMiniNull", (inst, def2) => {
   $ZodNull.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function _null3(params) {
-  return _null2(ZodMiniNull, params);
+function _null3(params2) {
+  return _null2(ZodMiniNull, params2);
 }
 var ZodMiniAny = /* @__PURE__ */ $constructor("ZodMiniAny", (inst, def2) => {
   $ZodAny.init(inst, def2);
@@ -14740,32 +14740,32 @@ var ZodMiniNever = /* @__PURE__ */ $constructor("ZodMiniNever", (inst, def2) => 
   $ZodNever.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function never(params) {
-  return _never(ZodMiniNever, params);
+function never(params2) {
+  return _never(ZodMiniNever, params2);
 }
 var ZodMiniVoid = /* @__PURE__ */ $constructor("ZodMiniVoid", (inst, def2) => {
   $ZodVoid.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function _void2(params) {
-  return _void(ZodMiniVoid, params);
+function _void2(params2) {
+  return _void(ZodMiniVoid, params2);
 }
 var ZodMiniDate = /* @__PURE__ */ $constructor("ZodMiniDate", (inst, def2) => {
   $ZodDate.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function date2(params) {
-  return _date(ZodMiniDate, params);
+function date2(params2) {
+  return _date(ZodMiniDate, params2);
 }
 var ZodMiniArray = /* @__PURE__ */ $constructor("ZodMiniArray", (inst, def2) => {
   $ZodArray.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function array(element, params) {
+function array(element, params2) {
   return new ZodMiniArray({
     type: "array",
     element,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 function keyof(schema) {
@@ -14777,18 +14777,18 @@ var ZodMiniObject = /* @__PURE__ */ $constructor("ZodMiniObject", (inst, def2) =
   ZodMiniType.init(inst, def2);
   util_exports.defineLazy(inst, "shape", () => def2.shape);
 });
-function object(shape, params) {
+function object(shape, params2) {
   const def2 = {
     type: "object",
     get shape() {
       util_exports.assignProp(this, "shape", { ...shape });
       return this.shape;
     },
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   };
   return new ZodMiniObject(def2);
 }
-function strictObject(shape, params) {
+function strictObject(shape, params2) {
   return new ZodMiniObject({
     type: "object",
     // shape: shape as core.$ZodLooseShape,
@@ -14797,10 +14797,10 @@ function strictObject(shape, params) {
       return this.shape;
     },
     catchall: never(),
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
-function looseObject(shape, params) {
+function looseObject(shape, params2) {
   return new ZodMiniObject({
     type: "object",
     // shape: shape as core.$ZodLooseShape,
@@ -14812,7 +14812,7 @@ function looseObject(shape, params) {
     //   return util.optionalKeys(shape);
     // },
     catchall: unknown(),
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 function extend2(schema, shape) {
@@ -14840,23 +14840,23 @@ var ZodMiniUnion = /* @__PURE__ */ $constructor("ZodMiniUnion", (inst, def2) => 
   $ZodUnion.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function union(options, params) {
+function union(options, params2) {
   return new ZodMiniUnion({
     type: "union",
     options,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniDiscriminatedUnion = /* @__PURE__ */ $constructor("ZodMiniDiscriminatedUnion", (inst, def2) => {
   $ZodDiscriminatedUnion.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function discriminatedUnion(discriminator, options, params) {
+function discriminatedUnion(discriminator, options, params2) {
   return new ZodMiniDiscriminatedUnion({
     type: "union",
     options,
     discriminator,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniIntersection = /* @__PURE__ */ $constructor("ZodMiniIntersection", (inst, def2) => {
@@ -14876,94 +14876,94 @@ var ZodMiniTuple = /* @__PURE__ */ $constructor("ZodMiniTuple", (inst, def2) => 
 });
 function tuple(items, _paramsOrRest, _params) {
   const hasRest = _paramsOrRest instanceof $ZodType;
-  const params = hasRest ? _params : _paramsOrRest;
+  const params2 = hasRest ? _params : _paramsOrRest;
   const rest = hasRest ? _paramsOrRest : null;
   return new ZodMiniTuple({
     type: "tuple",
     items,
     rest,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniRecord = /* @__PURE__ */ $constructor("ZodMiniRecord", (inst, def2) => {
   $ZodRecord.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function record(keyType, valueType, params) {
+function record(keyType, valueType, params2) {
   return new ZodMiniRecord({
     type: "record",
     keyType,
     valueType,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
-function partialRecord(keyType, valueType, params) {
+function partialRecord(keyType, valueType, params2) {
   return new ZodMiniRecord({
     type: "record",
     keyType: union([keyType, never()]),
     valueType,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniMap = /* @__PURE__ */ $constructor("ZodMiniMap", (inst, def2) => {
   $ZodMap.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function map(keyType, valueType, params) {
+function map(keyType, valueType, params2) {
   return new ZodMiniMap({
     type: "map",
     keyType,
     valueType,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniSet = /* @__PURE__ */ $constructor("ZodMiniSet", (inst, def2) => {
   $ZodSet.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function set(valueType, params) {
+function set(valueType, params2) {
   return new ZodMiniSet({
     type: "set",
     valueType,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniEnum = /* @__PURE__ */ $constructor("ZodMiniEnum", (inst, def2) => {
   $ZodEnum.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function _enum2(values, params) {
+function _enum2(values, params2) {
   const entries = Array.isArray(values) ? Object.fromEntries(values.map((v) => [v, v])) : values;
   return new ZodMiniEnum({
     type: "enum",
     entries,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
-function nativeEnum(entries, params) {
+function nativeEnum(entries, params2) {
   return new ZodMiniEnum({
     type: "enum",
     entries,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniLiteral = /* @__PURE__ */ $constructor("ZodMiniLiteral", (inst, def2) => {
   $ZodLiteral.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function literal(value, params) {
+function literal(value, params2) {
   return new ZodMiniLiteral({
     type: "literal",
     values: Array.isArray(value) ? value : [value],
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniFile = /* @__PURE__ */ $constructor("ZodMiniFile", (inst, def2) => {
   $ZodFile.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function file(params) {
-  return _file(ZodMiniFile, params);
+function file(params2) {
+  return _file(ZodMiniFile, params2);
 }
 var ZodMiniTransform = /* @__PURE__ */ $constructor("ZodMiniTransform", (inst, def2) => {
   $ZodTransform.init(inst, def2);
@@ -15028,11 +15028,11 @@ var ZodMiniNonOptional = /* @__PURE__ */ $constructor("ZodMiniNonOptional", (ins
   $ZodNonOptional.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function nonoptional(innerType, params) {
+function nonoptional(innerType, params2) {
   return new ZodMiniNonOptional({
     type: "nonoptional",
     innerType,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniSuccess = /* @__PURE__ */ $constructor("ZodMiniSuccess", (inst, def2) => {
@@ -15060,18 +15060,18 @@ var ZodMiniNaN = /* @__PURE__ */ $constructor("ZodMiniNaN", (inst, def2) => {
   $ZodNaN.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function nan(params) {
-  return _nan(ZodMiniNaN, params);
+function nan(params2) {
+  return _nan(ZodMiniNaN, params2);
 }
 var ZodMiniPipe = /* @__PURE__ */ $constructor("ZodMiniPipe", (inst, def2) => {
   $ZodPipe.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function pipe(in_, out) {
+function pipe(in_, out2) {
   return new ZodMiniPipe({
     type: "pipe",
     in: in_,
-    out
+    out: out2
   });
 }
 var ZodMiniReadonly = /* @__PURE__ */ $constructor("ZodMiniReadonly", (inst, def2) => {
@@ -15088,11 +15088,11 @@ var ZodMiniTemplateLiteral = /* @__PURE__ */ $constructor("ZodMiniTemplateLitera
   $ZodTemplateLiteral.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function templateLiteral(parts, params) {
+function templateLiteral(parts, params2) {
   return new ZodMiniTemplateLiteral({
     type: "template_literal",
     parts,
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
 }
 var ZodMiniLazy = /* @__PURE__ */ $constructor("ZodMiniLazy", (inst, def2) => {
@@ -15119,10 +15119,10 @@ var ZodMiniCustom = /* @__PURE__ */ $constructor("ZodMiniCustom", (inst, def2) =
   $ZodCustom.init(inst, def2);
   ZodMiniType.init(inst, def2);
 });
-function check(fn, params) {
+function check(fn, params2) {
   const ch = new $ZodCheck({
     check: "custom",
-    ...util_exports.normalizeParams(params)
+    ...util_exports.normalizeParams(params2)
   });
   ch._zod.check = fn;
   return ch;
@@ -15133,10 +15133,10 @@ function custom(fn, _params) {
 function refine(fn, _params = {}) {
   return _refine(ZodMiniCustom, fn, _params);
 }
-function _instanceof(cls, params = {
+function _instanceof(cls, params2 = {
   error: `Input not instance of ${cls.name}`
 }) {
-  const inst = custom((data) => data instanceof cls, params);
+  const inst = custom((data) => data instanceof cls, params2);
   inst._zod.bag.Class = cls;
   return inst;
 }
@@ -15169,29 +15169,29 @@ var ZodMiniISODateTime = /* @__PURE__ */ $constructor("$ZodISODateTime", (inst, 
   $ZodISODateTime.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function datetime2(params) {
-  return _isoDateTime(ZodMiniISODateTime, params);
+function datetime2(params2) {
+  return _isoDateTime(ZodMiniISODateTime, params2);
 }
 var ZodMiniISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def2) => {
   $ZodISODate.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function date3(params) {
-  return _isoDate(ZodMiniISODate, params);
+function date3(params2) {
+  return _isoDate(ZodMiniISODate, params2);
 }
 var ZodMiniISOTime = /* @__PURE__ */ $constructor("$ZodISOTime", (inst, def2) => {
   $ZodISOTime.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function time2(params) {
-  return _isoTime(ZodMiniISOTime, params);
+function time2(params2) {
+  return _isoTime(ZodMiniISOTime, params2);
 }
 var ZodMiniISODuration = /* @__PURE__ */ $constructor("$ZodISODuration", (inst, def2) => {
   $ZodISODuration.init(inst, def2);
   ZodMiniStringFormat.init(inst, def2);
 });
-function duration2(params) {
-  return _isoDuration(ZodMiniISODuration, params);
+function duration2(params2) {
+  return _isoDuration(ZodMiniISODuration, params2);
 }
 
 // node_modules/zod/v4/mini/coerce.js
@@ -15203,20 +15203,20 @@ __export(coerce_exports, {
   number: () => number3,
   string: () => string3
 });
-function string3(params) {
-  return _coercedString(ZodMiniString, params);
+function string3(params2) {
+  return _coercedString(ZodMiniString, params2);
 }
-function number3(params) {
-  return _coercedNumber(ZodMiniNumber, params);
+function number3(params2) {
+  return _coercedNumber(ZodMiniNumber, params2);
 }
-function boolean3(params) {
-  return _coercedBoolean(ZodMiniBoolean, params);
+function boolean3(params2) {
+  return _coercedBoolean(ZodMiniBoolean, params2);
 }
-function bigint3(params) {
-  return _coercedBigint(ZodMiniBigInt, params);
+function bigint3(params2) {
+  return _coercedBigint(ZodMiniBigInt, params2);
 }
-function date4(params) {
-  return _coercedDate(ZodMiniDate, params);
+function date4(params2) {
+  return _coercedDate(ZodMiniDate, params2);
 }
 
 // node_modules/@elgato/utils/dist/lists/option.js
@@ -15325,7 +15325,7 @@ var Version = class {
    * @returns `-1` when this instance is less than the {@link other}, `1` when this instance is greater than {@link other}, otherwise `0`.
    */
   compareTo(other) {
-    const segments = ({ major, minor, build, patch }) => [major, minor, build, patch];
+    const segments = ({ major, minor, build, patch: patch2 }) => [major, minor, build, patch2];
     const thisSegments = segments(this);
     const otherSegments = segments(other);
     for (let i = 0; i < 4; i++) {
@@ -15373,8 +15373,8 @@ function stringFormatter(opts) {
     return ({ data }) => `${reduce(data)}`;
   } else {
     return (entry) => {
-      const { data, level, scope } = entry;
-      let prefix = `${(/* @__PURE__ */ new Date()).toISOString()} ${level.toUpperCase().padEnd(5)} `;
+      const { data, level: level2, scope } = entry;
+      let prefix = `${(/* @__PURE__ */ new Date()).toISOString()} ${level2.toUpperCase().padEnd(5)} `;
       if (scope) {
         prefix += `${scope}: `;
       }
@@ -15402,8 +15402,8 @@ function reduce(data) {
 }
 
 // node_modules/@elgato/utils/dist/logging/level.js
-function defcon(level) {
-  switch (level) {
+function defcon(level2) {
+  switch (level2) {
     case "error":
       return 0;
     case "warn":
@@ -15498,11 +15498,11 @@ var Logger = class _Logger {
    * @param level The log-level that determines which logs should be written; when `undefined`, the level will be inherited from the parent logger, or default to the environment level.
    * @returns This instance for chaining.
    */
-  setLevel(level) {
-    if (level !== void 0 && defcon(level) > defcon(this.#options.minimumLevel)) {
+  setLevel(level2) {
+    if (level2 !== void 0 && defcon(level2) > defcon(this.#options.minimumLevel)) {
       this.#level = "info";
     } else {
-      this.#level = level;
+      this.#level = level2;
     }
     return this;
   }
@@ -15741,7 +15741,7 @@ var Connection = class extends EventEmitter {
    * @returns Parsed registration parameters.
    */
   getRegistrationParameters() {
-    const params = {
+    const params2 = {
       port: void 0,
       info: void 0,
       pluginUUID: void 0,
@@ -15754,19 +15754,19 @@ var Connection = class extends EventEmitter {
       switch (param) {
         case RegistrationParameter.Port:
           scopedLogger.debug(`port=${value}`);
-          params.port = value;
+          params2.port = value;
           break;
         case RegistrationParameter.PluginUUID:
           scopedLogger.debug(`pluginUUID=${value}`);
-          params.pluginUUID = value;
+          params2.pluginUUID = value;
           break;
         case RegistrationParameter.RegisterEvent:
           scopedLogger.debug(`registerEvent=${value}`);
-          params.registerEvent = value;
+          params2.registerEvent = value;
           break;
         case RegistrationParameter.Info:
           scopedLogger.debug(`info=${value}`);
-          params.info = JSON.parse(value);
+          params2.info = JSON.parse(value);
           break;
         default:
           i--;
@@ -15779,14 +15779,14 @@ var Connection = class extends EventEmitter {
         invalidArgs.push(name);
       }
     };
-    validate(RegistrationParameter.Port, params.port);
-    validate(RegistrationParameter.PluginUUID, params.pluginUUID);
-    validate(RegistrationParameter.RegisterEvent, params.registerEvent);
-    validate(RegistrationParameter.Info, params.info);
+    validate(RegistrationParameter.Port, params2.port);
+    validate(RegistrationParameter.PluginUUID, params2.pluginUUID);
+    validate(RegistrationParameter.RegisterEvent, params2.registerEvent);
+    validate(RegistrationParameter.Info, params2.info);
     if (invalidArgs.length > 0) {
       throw new Error(`Unable to establish a connection with Stream Deck, missing command line arguments: ${invalidArgs.join(", ")}`);
     }
-    return params;
+    return params2;
   }
   /**
    * Attempts to emit the {@link ev} that was received from the {@link Connection.connection}.
@@ -17060,7 +17060,7 @@ var ActionService = class extends ReadOnlyActionStore {
       throw new Error(`The action's manifestId was not found within the manifest: ${action2.manifestId}`);
     }
     const { manifestId } = action2;
-    const route = (fn, listener) => {
+    const route2 = (fn, listener) => {
       const boundedListener = listener?.bind(action2);
       if (boundedListener === void 0) {
         return;
@@ -17071,20 +17071,20 @@ var ActionService = class extends ReadOnlyActionStore {
         }
       });
     };
-    route(this.onDialDown, action2.onDialDown);
-    route(this.onDialUp, action2.onDialUp);
-    route(this.onDialRotate, action2.onDialRotate);
-    route(ui.onSendToPlugin, action2.onSendToPlugin);
-    route(this.onDidReceiveResources, action2.onDidReceiveResources);
-    route(settings.onDidReceiveSettings, action2.onDidReceiveSettings);
-    route(this.onKeyDown, action2.onKeyDown);
-    route(this.onKeyUp, action2.onKeyUp);
-    route(ui.onDidAppear, action2.onPropertyInspectorDidAppear);
-    route(ui.onDidDisappear, action2.onPropertyInspectorDidDisappear);
-    route(this.onTitleParametersDidChange, action2.onTitleParametersDidChange);
-    route(this.onTouchTap, action2.onTouchTap);
-    route(this.onWillAppear, action2.onWillAppear);
-    route(this.onWillDisappear, action2.onWillDisappear);
+    route2(this.onDialDown, action2.onDialDown);
+    route2(this.onDialUp, action2.onDialUp);
+    route2(this.onDialRotate, action2.onDialRotate);
+    route2(ui.onSendToPlugin, action2.onSendToPlugin);
+    route2(this.onDidReceiveResources, action2.onDidReceiveResources);
+    route2(settings.onDidReceiveSettings, action2.onDidReceiveSettings);
+    route2(this.onKeyDown, action2.onKeyDown);
+    route2(this.onKeyUp, action2.onKeyUp);
+    route2(ui.onDidAppear, action2.onPropertyInspectorDidAppear);
+    route2(ui.onDidDisappear, action2.onPropertyInspectorDidDisappear);
+    route2(this.onTitleParametersDidChange, action2.onTitleParametersDidChange);
+    route2(this.onTouchTap, action2.onTouchTap);
+    route2(this.onWillAppear, action2.onWillAppear);
+    route2(this.onWillDisappear, action2.onWillDisappear);
   }
   /**
    * Creates an instance of an action from its associated controller.
@@ -17425,6 +17425,21 @@ var KEYS = [
   { id: "ovshow", name: "Show / Hide Overlay", icon: "\u{1F441}", glyph: "eye", tip: "Shows or hides one of your overlays on stream. The key shows if it is on stream right now.", fields: ["overlayId"] },
   { id: "clipit", name: "Clip It", icon: "\u{1F4CC}", glyph: "clapperboard", tip: "Saves this moment so you can find it later (and shows CLIPPED! if your Clip marker overlay is on).", fields: [] },
   { id: "tool", name: "Overlay Tool", icon: "\u{1F9F0}", glyph: "wand-sparkles", tip: "Runs one of your stream tools: clip it, spin the wheel, roll dice, flip a coin, polls, predictions and more.", fields: ["toolCmd"] },
+  { id: "sampler", name: "Sampler", icon: "\u{1F399}\uFE0F", glyph: "audio-lines", tip: "Press an empty key and talk, then press again to stop. After that it plays what you said. Works on this PC only, without a connection key.", fields: ["sampler", "sampdevs"] },
+  { id: "sampclear", name: "Clear Sample", icon: "\u{1F9FD}", glyph: "eraser", tip: "Press this, then press the Sampler key you want to empty. Press it again to cancel.", fields: ["sampdevs"] },
+  { id: "sampstop", name: "Stop All Samples", icon: "\u23F9\uFE0F", glyph: "circle-stop", tip: "Stops every sample that is playing, reverb and echo too.", fields: ["sampdevs"] },
+  { id: "vpower", name: "Voice On / Off", icon: "\u{1F39A}\uFE0F", glyph: "mic", tip: "Starts the live voice changer. Pick your mic and a spare Wave Link channel here first. While it's on, your plain mic is muted in every mix that gets the changed voice, and comes back when you turn it off.", fields: ["vox"] },
+  { id: "vpreset", name: "Voice Preset", icon: "\u{1F5E3}\uFE0F", glyph: "sparkles", tip: "One of your 6 voices: reverb, echo, pitch, gender and effects together. Changes are saved to the preset.", fields: ["vox"] },
+  { id: "vmega", name: "Megaphone", icon: "\u{1F4E3}", glyph: "megaphone", tip: "Makes your voice sound like a megaphone. Saved in the preset you're using.", fields: ["vox"] },
+  { id: "vrobot", name: "Robot", icon: "\u{1F916}", glyph: "bot", tip: "Turns your voice into one machine-like note. Saved in the preset you're using.", fields: ["vox"] },
+  { id: "vhard", name: "HardTune", icon: "\u{1F3B5}", glyph: "music", tip: "Snaps your voice to the nearest note, like Auto-Tune. Saved in the preset you're using.", fields: ["vox"] },
+  { id: "vfx", name: "Voice FX", icon: "\u2728", glyph: "wand-sparkles", tip: "Turns every voice effect on or off. Your preset stays picked.", fields: ["vox"] },
+  { id: "vbleep", name: "Bleep", icon: "\u{1F92C}", glyph: "ban", tip: "Hold it to cover your mic with a censor beep.", fields: ["vox"] },
+  { id: "vcough", name: "Cough", icon: "\u{1F927}", glyph: "mic-off", tip: "Turns your mic off while you hold it, or press on and off.", fields: ["vox"] },
+  { id: "vmute", name: "Channel Mute", icon: "\u{1F508}", glyph: "volume-2", tip: "Tap to mute a Wave Link channel, for everyone or in one mix. Hold to mute it for everyone. Press again to bring it back.", fields: ["vox"] },
+  { id: "vhear", name: "Hear Me", icon: "\u{1F442}", glyph: "headphones", tip: "Plays your changed voice in your own headphones. Your stream and Discord aren't affected.", fields: ["vox"] },
+  { id: "vbank", name: "Sample Bank", icon: "\u{1F170}\uFE0F", glyph: "layers", tip: "Switches every Sampler key that has Banks on to bank A, B or C.", fields: ["vox"] },
+  { id: "vdials", name: "Faders / Knobs", icon: "\u{1F503}", glyph: "sliders-horizontal", tip: "Switches your Voice Dials between volume faders and effect knobs.", fields: ["vox"] },
   { id: "botstat", name: "Bot Status", icon: "\u{1F49A}", glyph: "heart-pulse", tip: "Is Spartacus online, and its ping.", fields: [] }
 ];
 var DIALS = [
@@ -17437,6 +17452,7 @@ var DIALS = [
   { id: "dpurge", name: "Clear Chat Dial", icon: "\u{1F9F9}", glyph: "eraser", tip: "Turn for how many. Press twice to clear.", fields: ["channel"], dial: { rotate: "How many", push: "Clear (press twice)" }, confirm: true },
   { id: "dmoney", name: "Money Dial", icon: "\u{1F4B0}", glyph: "circle-dollar-sign", tip: "Turn to add or take away the amount per click. Press twice to reset to 0.", fields: ["amount"], dial: { rotate: "Add or take away", push: "Reset to 0 (press twice)" }, confirm: true },
   { id: "dkd", name: "Kill / Death Dial", icon: "\u{1F3AF}", glyph: "crosshair", tip: "Turn to add or take away kills. Press for +1 death.", fields: [], dial: { rotate: "Kills", push: "+1 death" } },
+  { id: "vdial", name: "Voice Dial", icon: "\u{1F39A}\uFE0F", glyph: "sliders-vertical", tip: "A volume fader for one channel, or a Reverb, Echo, Pitch or Gender knob. Tap the screen to switch all of them.", fields: ["vox"], dial: { rotate: "Volume or effect", push: "Mute, or effect back to normal", touch: "Faders or knobs" } },
   { id: "dmm", name: "Matchmaking Dial", icon: "\u{1F3AE}", glyph: "gamepad-2", tip: "Press to open or close matchmaking.", fields: [], dial: { rotate: "\u2014", push: "Open or close" } }
 ];
 var PLUGIN_UUID = "com.spartacus.streamdeck";
@@ -17484,11 +17500,23 @@ var GLYPHS = {
   "eye": '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" />',
   "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" /> <path d="m6.2 5.3 3.1 3.9" /> <path d="m12.4 3.4 3.1 4" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />',
   "wand-sparkles": '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" /> <path d="m14 7 3 3" /> <path d="M5 6v4" /> <path d="M19 14v4" /> <path d="M10 2v2" /> <path d="M7 8H3" /> <path d="M21 16h-4" /> <path d="M11 3H9" />',
+  "audio-lines": '<path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" />',
+  "circle-stop": '<circle cx="12" cy="12" r="10" /> <rect x="9" y="9" width="6" height="6" rx="1" />',
+  "mic": '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <line x1="12" x2="12" y1="19" y2="22" />',
+  "bot": '<path d="M12 8V4H8" /> <rect width="16" height="12" x="4" y="8" rx="2" /> <path d="M2 14h2" /> <path d="M20 14h2" /> <path d="M15 13v2" /> <path d="M9 13v2" />',
+  "music": '<path d="M9 18V5l12-2v13" /> <circle cx="6" cy="18" r="3" /> <circle cx="18" cy="16" r="3" />',
+  "ban": '<circle cx="12" cy="12" r="10" /> <path d="m4.9 4.9 14.2 14.2" />',
+  "volume-2": '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />',
+  "headphones": '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />',
+  "layers": '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /> <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /> <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />',
+  "sliders-horizontal": '<line x1="21" x2="14" y1="4" y2="4" /> <line x1="10" x2="3" y1="4" y2="4" /> <line x1="21" x2="12" y1="12" y2="12" /> <line x1="8" x2="3" y1="12" y2="12" /> <line x1="21" x2="16" y1="20" y2="20" /> <line x1="12" x2="3" y1="20" y2="20" /> <line x1="14" x2="14" y1="2" y2="6" /> <line x1="8" x2="8" y1="10" y2="14" /> <line x1="16" x2="16" y1="18" y2="22" />',
   "heart-pulse": '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /> <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />',
   "shuffle": '<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22" /> <path d="m18 2 4 4-4 4" /> <path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2" /> <path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" /> <path d="m18 14 4 4-4 4" />',
   "chart-column": '<path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" />',
   "alarm-clock": '<circle cx="12" cy="13" r="8" /> <path d="M12 9v4l2 2" /> <path d="M5 3 2 6" /> <path d="m22 6-3-3" /> <path d="M6.38 18.7 4 21" /> <path d="M17.64 18.67 20 21" />',
-  "star": '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" />'
+  "star": '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" />',
+  "sliders-vertical": '<line x1="4" x2="4" y1="21" y2="14" /> <line x1="4" x2="4" y1="10" y2="3" /> <line x1="12" x2="12" y1="21" y2="12" /> <line x1="12" x2="12" y1="8" y2="3" /> <line x1="20" x2="20" y1="21" y2="16" /> <line x1="20" x2="20" y1="12" y2="3" /> <line x1="2" x2="6" y1="14" y2="14" /> <line x1="10" x2="14" y1="8" y2="8" /> <line x1="18" x2="22" y1="16" y2="16" />',
+  "volume-x": '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <line x1="22" x2="16" y1="9" y2="15" /> <line x1="16" x2="22" y1="9" y2="15" />'
 };
 
 // src/draw.ts
@@ -17499,12 +17527,12 @@ var plain = (t) => t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{20
 var clip = (t, n) => t.length > n ? `${t.slice(0, n - 1).trimEnd()}\u2026` : t;
 var dataUrl = (svg) => `data:image/svg+xml;charset=utf8,${encodeURIComponent(svg)}`;
 var glyph = (name, color, x, y, size) => `<g transform="translate(${x} ${y}) scale(${size / 24})" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name ?? ""] ?? ""}</g>`;
-function keyImage(face, glyphName, pressAgain) {
-  const tone = pressAgain ? "warn" : face.tone;
+function keyImage(face2, glyphName, pressAgain) {
+  const tone = pressAgain ? "warn" : face2.tone;
   const accent = ACCENT[tone] ?? ACCENT[""];
-  const title = clip(plain(face.title), 16);
+  const title = clip(plain(face2.title), 16);
   const titleSize = title.length > 13 ? 14 : title.length > 10 ? 16 : 18;
-  const status = clip(plain(pressAgain ? "Press again" : face.line).toUpperCase(), 14);
+  const status = clip(plain(pressAgain ? "Press again" : face2.line).toUpperCase(), 14);
   const pillW = Math.min(128, Math.max(48, Math.round(status.length * 8.4 + 22)));
   const pill = status ? `<rect x="${72 - pillW / 2}" y="104" width="${pillW}" height="26" rx="13" fill="${accent}" fill-opacity="0.16" stroke="${accent}" stroke-opacity="0.55"/><text x="72" y="121.5" text-anchor="middle" font-family="${FONT}" font-size="13" font-weight="700" letter-spacing="0.6" fill="${accent}">${esc2(status)}</text>` : "";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
@@ -17518,6 +17546,1342 @@ ${pill}</svg>`;
   return dataUrl(svg);
 }
 var iconImage = (glyphName, tone) => dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">${glyph(glyphName, ACCENT[tone] ?? ACCENT[""], 6, 6, 36)}</svg>`);
+function sampleImage(o) {
+  const bg = o.state === "rec" ? "#c81e24" : o.state === "play" ? "#0d2c40" : "#121419";
+  const title = clip(plain(o.title), 16);
+  const size = title.length > 13 ? 15 : title.length > 10 ? 17 : 20;
+  const art = o.state === "rec" ? `<rect x="52" y="48" width="40" height="40" rx="8" fill="#ffffff"/>` : o.bars.length ? o.bars.map((v, i) => {
+    const h = Math.max(5, v * 52);
+    return `<rect x="${14 + i * 9.9}" y="${(69 - h / 2).toFixed(1)}" width="6.5" height="${h.toFixed(1)}" rx="3.2" fill="${o.state === "play" && i < o.done * o.bars.length ? "#58bdff" : "#9aa0aa"}"/>`;
+  }).join("") : `<circle cx="72" cy="68" r="21" fill="none" stroke="#9aa0aa" stroke-width="4"/>`;
+  return dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" rx="22" fill="${bg}"/>
+<text x="72" y="29" text-anchor="middle" font-family="${FONT}" font-size="${size}" font-weight="600" fill="#f3f4f6">${esc2(title)}</text>${art}
+<text x="72" y="127" text-anchor="middle" font-family="${FONT}" font-size="20" font-weight="600" fill="${o.state === "rec" ? "#ffffff" : "#c5c9d1"}">${esc2(o.line)}</text></svg>`);
+}
+function litImage(o) {
+  const title = clip(plain(o.title), 14), line = clip(plain(o.line), 15), c = o.color;
+  const art = o.big ? `<text x="72" y="${o.big.length > 2 ? 83 : 92}" text-anchor="middle" font-family="${FONT}" font-size="${o.big.length > 2 ? 32 : 56}" font-weight="700" fill="${c}">${esc2(o.big)}</text>` : glyph(o.glyph, c, 45, line ? 40 : 45, 54);
+  return dataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" rx="22" fill="#121419"/>${o.on ? `<rect width="144" height="144" rx="22" fill="${c}" fill-opacity="0.32"/>` : ""}
+<text x="72" y="28" text-anchor="middle" font-family="${FONT}" font-size="${title.length > 11 ? 16 : title.length > 9 ? 18 : 20}" font-weight="600" fill="#f3f4f6">${esc2(title)}</text>${art}
+${line ? `<text x="72" y="118" text-anchor="middle" font-family="${FONT}" font-size="${line.length > 10 ? 15 : 18}" font-weight="600" fill="#d5d8de">${esc2(line)}</text>` : ""}
+<rect x="40" y="128" width="64" height="6" rx="3" fill="${c}" fill-opacity="${o.on ? 1 : 0.25}"/></svg>`);
+}
+
+// src/sampler.ts
+import { fork } from "node:child_process";
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { existsSync as existsSync2, mkdirSync as mkdirSync2, readdirSync, readFileSync as readFileSync3, renameSync as renameSync2, rmSync, statSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join as join2 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// src/sampler/wav.mjs
+import { mkdirSync, readFileSync as readFileSync2, renameSync, writeFileSync } from "node:fs";
+function readWav(file2) {
+  const b = readFileSync2(file2);
+  const rate = b.readUInt32LE(24), n = Math.max(1, b.length - 44 >> 1), data = new Float32Array(n);
+  for (let i = 0; i < n && 45 + i * 2 < b.length; i++) data[i] = b.readInt16LE(44 + i * 2) / 32768;
+  return { data, rate };
+}
+function peaksOf(data, n = 12) {
+  const size = Math.max(1, Math.floor(data.length / n)), out2 = [];
+  for (let j = 0; j < n; j++) {
+    let p = 0;
+    for (let x = j * size; x < (j + 1) * size && x < data.length; x++) p = Math.max(p, Math.abs(data[x]));
+    out2.push(p);
+  }
+  const top = Math.max(1e-3, ...out2);
+  return out2.map((p) => Math.round(p / top * 100) / 100);
+}
+
+// src/sampler.ts
+var HERE = join2(dirname(fileURLToPath(import.meta.url)), "sampler");
+var SAMPLER_DIR = process.env.SPARTACUS_SAMPLER_DIR || join2(process.platform === "win32" ? process.env.APPDATA || homedir() : join2(homedir(), "Library", "Application Support"), "Spartacus Sampler");
+var DIR = SAMPLER_DIR;
+var wav = (id) => join2(DIR, `${id}.wav`);
+var binned = (id) => join2(DIR, "cleared", `${id}.wav`);
+var keys = /* @__PURE__ */ new Map();
+var mic = "";
+var out = "";
+var armedUntil = 0;
+var SAMPLER_IDS = ["sampler", "sampclear", "sampstop"];
+var FX_DEFAULT = { sRev: 0, sEcho: 0, sPitch: 0, sDist: 0, sRobot: false, sRadio: false, sBack: false };
+var PRESETS = {
+  Clean: {},
+  Hall: { sRev: 60 },
+  Stadium: { sRev: 45, sEcho: 55 },
+  Chipmunk: { sPitch: 7 },
+  Monster: { sPitch: -6, sDist: 20, sRev: 25 },
+  Robot: { sRobot: true, sEcho: 15 },
+  Radio: { sRadio: true, sDist: 30 }
+};
+var num = (v, d, lo, hi) => v === void 0 || v === "" || !Number.isFinite(Number(v)) ? d : Math.max(lo, Math.min(hi, Number(v)));
+var fxOf = (s) => ({
+  rev: num(s.sRev, 0, 0, 100),
+  echo: num(s.sEcho, 0, 0, 100),
+  pitch: num(s.sPitch, 0, -12, 12),
+  dist: num(s.sDist, 0, 0, 100),
+  robot: !!s.sRobot,
+  radio: !!s.sRadio,
+  back: !!s.sBack,
+  ring: s.sRing !== false,
+  vol: num(s.sVol, 100, 0, 150)
+});
+var MODES = ["hold", "holdfade", "tap", "toggle", "fade", "next"];
+var modeOf = (k) => MODES.includes(String(k.s.sMode)) ? String(k.s.sMode) : "hold";
+var more = (s) => String(s.sMore || "").split(",").filter((x) => /^[\w-]+$/.test(x));
+var files = (k) => k.file ? [String(k.s.sampleId || k.file), ...more(k.s)] : [];
+var player = null;
+var recorder = null;
+var recKey = null;
+var fails = 0;
+var quitting = false;
+var devWait = [];
+var tell = (m) => void (player?.connected && player.send(m));
+function startPlayer() {
+  if (player || quitting) return;
+  const p = player = fork(join2(HERE, "player.mjs"), [], { execArgv: [], stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true });
+  const since = Date.now();
+  p.on("message", (m) => {
+    const k = m.k ? keys.get(m.k) : void 0;
+    if (m.t === "ready") {
+      tell({ t: "out", label: out });
+      for (const x of keys.values()) for (const f of files(x)) tell({ t: "load", file: wav(f) });
+    }
+    if (m.t === "end" && k && k.n === m.n) {
+      k.playing = false;
+      paint(k);
+    }
+    if (m.t === "out") plugin_default.logger.info(`sampler plays to: ${m.label}`);
+    if (m.t === "devs") {
+      for (const f of devWait) f({ mics: m.mics ?? [], outs: m.outs ?? [] });
+      devWait = [];
+    }
+    if (m.t === "imported" && k) void imported(k, !!m.ok, m.why);
+    if (m.t === "error") {
+      plugin_default.logger.warn(`sampler player: ${m.why}`);
+      if (k) {
+        k.playing = false;
+        note(k, "Can't play");
+      }
+    }
+  });
+  p.on("error", (e) => plugin_default.logger.error(`sampler player: ${e.message}`));
+  p.on("exit", (code) => {
+    player = null;
+    if (quitting) return;
+    for (const k of keys.values()) if (k.playing) {
+      k.playing = false;
+      paint(k);
+    }
+    fails = Date.now() - since > 6e4 ? 0 : fails + 1;
+    plugin_default.logger.warn(`sampler player closed (${code}), starting it again`);
+    setTimeout(() => keys.size && startPlayer(), Math.min(3e4, 500 * 2 ** fails));
+  });
+}
+var recFails = 0;
+function startRecorder() {
+  if (recorder || quitting) return;
+  const r = recorder = fork(join2(HERE, "recorder.mjs"), [], { execArgv: [], stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true });
+  const since = Date.now();
+  let answered = false;
+  r.on("message", (m) => {
+    if (m.t === "ready") return void (recFails = 0);
+    if (r !== recorder || viaVoice) return;
+    if (m.t !== "live") answered = true;
+    recorderSays(m);
+  });
+  r.on("error", (e) => plugin_default.logger.error(`sampler recorder: ${e.message}`));
+  r.on("exit", () => {
+    if (recorder !== r) return;
+    recorder = null;
+    if (recKey && !answered && !viaVoice) {
+      const k = recKey;
+      recKey = null;
+      k.phase = "empty";
+      note(k, "Mic problem");
+    }
+    if (quitting) return;
+    if (Date.now() - since < 2e3 && !answered) recFails++;
+    setTimeout(() => keys.size && startRecorder(), Math.min(3e4, recFails ? 500 * 2 ** recFails : 0));
+  });
+}
+process.on("exit", () => {
+  quitting = true;
+  player?.kill();
+  recorder?.kill();
+});
+var voiceRecorder = () => false;
+var viaVoice = false;
+var setVoiceRecorder = (f) => void (voiceRecorder = f);
+function recorderSays(m, onlyVoice = false) {
+  const k = recKey;
+  if (!k || onlyVoice && !viaVoice) return;
+  if (m.t === "live") {
+    k.phase = "rec";
+    k.at = Date.now();
+    paint(k);
+    if (stopAsked) stopRecording();
+  }
+  if (m.t === "saved") {
+    recKey = null;
+    void saved(k);
+  }
+  if (m.t === "failed") {
+    recKey = null;
+    k.phase = "empty";
+    plugin_default.logger.warn(`sampler recorder: ${m.why}`);
+    note(k, m.why === "quiet" ? "No sound" : m.why === "too short" ? "Too short" : m.why === "mic missing" ? "No mic" : "Mic problem");
+  }
+}
+var stopAsked = false;
+var pendingFile = "";
+function record2(k) {
+  if (recKey) return;
+  recKey = k;
+  stopAsked = false;
+  k.phase = "opening";
+  k.note = "";
+  pendingFile = randomUUID3();
+  const how = { mic, trim: k.s.sTrim !== false, even: k.s.sEven !== false, file: wav(pendingFile) };
+  viaVoice = voiceRecorder({ t: "rec", ...how });
+  if (!viaVoice) {
+    if (!recorder?.connected) {
+      recKey = null;
+      k.phase = "empty";
+      startRecorder();
+      return note(k, "Try again");
+    }
+    recorder.send({ t: "start", ...how });
+  }
+  paint(k);
+}
+function stopRecording() {
+  const k = recKey;
+  if (!k || k.phase === "saving") return;
+  if (k.phase === "opening") return void (stopAsked = true);
+  k.phase = "saving";
+  if (viaVoice) voiceRecorder({ t: "stop" });
+  else recorder?.send({ t: "stop" });
+  paint(k);
+}
+function cancelRecording() {
+  const k = recKey;
+  if (!k) return;
+  recKey = null;
+  k.phase = "empty";
+  if (viaVoice) voiceRecorder({ t: "cancel" });
+  else recorder?.send({ t: "cancel" });
+  paint(k);
+}
+async function patch(k, p) {
+  k.s = { ...k.s, ...p };
+  await k.action.setSettings(k.s);
+}
+async function saved(k) {
+  use(k, pendingFile);
+  tell({ t: "load", file: wav(pendingFile) });
+  paint(k);
+  await patch(k, { sampleId: pendingFile, sMore: "" });
+}
+async function imported(k, ok, why) {
+  if (!ok) {
+    plugin_default.logger.warn(`sampler import: ${why}`);
+    return note(k, why === "Longer than 60s" ? "Over 60s" : "Can't open");
+  }
+  const { id, add } = importing.get(k.action.id) ?? {};
+  if (!id) return;
+  if (add && k.file) {
+    tell({ t: "load", file: wav(id) });
+    note(k, `${files(k).length + 1} sounds`);
+    return patch(k, { sMore: [...more(k.s), id].join(",") });
+  }
+  if (k.file) bin(k);
+  use(k, id);
+  paint(k);
+  await patch(k, { sampleId: id, sMore: "" });
+}
+var importing = /* @__PURE__ */ new Map();
+function use(k, id) {
+  k.turn = -1;
+  for (const x of more(k.s)) if (!existsSync2(wav(x)) && existsSync2(binned(x))) renameSync2(binned(x), wav(x));
+  show(k, id);
+}
+function show(k, id) {
+  k.file = "";
+  k.phase = "empty";
+  if (!id || !/^[\w-]+$/.test(id)) return;
+  try {
+    if (!existsSync2(wav(id)) && existsSync2(binned(id))) renameSync2(binned(id), wav(id));
+    const { data, rate } = readWav(wav(id));
+    k.file = id;
+    k.secs = data.length / rate;
+    k.peaks = peaksOf(data);
+    k.phase = "ready";
+  } catch {
+  }
+}
+function bin(k) {
+  const ids = files(k);
+  halt(k, true);
+  k.file = "";
+  k.phase = "empty";
+  for (const id of ids) {
+    if ([...keys.values()].some((x) => x !== k && files(x).includes(id))) continue;
+    try {
+      mkdirSync2(join2(DIR, "cleared"), { recursive: true });
+      renameSync2(wav(id), binned(id));
+    } catch (e) {
+      plugin_default.logger.warn(`sampler clear: ${e.message}`);
+    }
+    tell({ t: "forget", file: wav(id) });
+  }
+}
+function tidyBin() {
+  try {
+    for (const f of readdirSync(join2(DIR, "cleared"))) {
+      const p = join2(DIR, "cleared", f);
+      if (Date.now() - statSync(p).ctimeMs > 30 * 864e5) rmSync(p);
+    }
+  } catch {
+  }
+}
+async function clear(k) {
+  if (recKey === k) return cancelRecording();
+  if (!k.file) return note(k, "Empty");
+  const ids = files(k);
+  bin(k);
+  note(k, "Cleared");
+  await patch(k, { sampleId: "", sMore: "", sLast: ids.join(",") });
+}
+function play(k) {
+  if (!player?.connected) {
+    startPlayer();
+    return note(k, "Try again");
+  }
+  const list = files(k);
+  if (list.length > 1) {
+    k.turn = k.s.sRand ? Math.floor(Math.random() * list.length) : (k.turn + 1) % list.length;
+    if (list[k.turn] !== k.file) show(k, list[k.turn]);
+    if (!k.file) return use(k, list[0]);
+  }
+  k.n++;
+  k.at = Date.now();
+  k.playing = true;
+  k.note = "";
+  tell({ t: "play", k: k.action.id, n: k.n, file: wav(k.file), fx: fxOf(k.s), loop: !!k.s.sLoop, ...part(k) });
+  paint(k);
+}
+var part = (k) => {
+  const a = num(k.s.sA, 0, 0, 95);
+  return { a, z: Math.max(a + 1, num(k.s.sZ, 100, 5, 100)) };
+};
+function halt(k, hard = false, fade = false) {
+  const was = k.playing;
+  k.playing = false;
+  k.held = false;
+  if (was || hard) tell({ t: "stop", k: k.action.id, fade, hard: hard || k.s.sRing === false && !fade });
+  if (was) paint(k);
+}
+function note(k, text) {
+  k.note = text;
+  k.noteUntil = Date.now() + 2e3;
+  paint(k);
+  setTimeout(() => paint(k), 2050);
+}
+var secsText = (s) => s < 10 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function picture(k) {
+  if (k.kind !== "sampler") {
+    const armed2 = k.kind === "sampclear" && Date.now() < armedUntil;
+    const face2 = k.kind === "sampstop" ? { title: "Stop all", line: "", tone: "" } : { title: "Clear", line: armed2 ? "Pick a key" : "", tone: armed2 ? "warn" : "" };
+    return keyImage(face2, k.kind === "sampstop" ? "circle-stop" : "eraser", false);
+  }
+  const rate = 2 ** (num(k.s.sPitch, 0, -12, 12) / 12), cut = part(k), len = k.secs * (cut.z - cut.a) / 100 / rate, t = (Date.now() - k.at) / 1e3;
+  const into = k.playing ? k.s.sLoop ? t % len : Math.min(t, len) : 0;
+  const line = Date.now() < k.noteUntil && k.note ? k.note : k.phase === "rec" ? secsText(t) : k.phase === "opening" ? "Mic\u2026" : k.phase === "saving" ? "Saving" : k.phase === "ready" ? secsText(len - into) + (k.s.sLoop && !k.playing ? " loop" : "") : "Record";
+  return sampleImage({
+    title: padName(k),
+    line,
+    state: k.phase === "rec" ? "rec" : k.playing ? "play" : k.phase === "ready" ? "ready" : "empty",
+    bars: k.phase === "ready" ? k.s.sBack ? [...k.peaks].reverse() : k.peaks : [],
+    done: k.playing ? into / len : 0
+  });
+}
+var GAP = 110;
+function paint(k) {
+  if (!k.shown || k.drawT) return;
+  const wait = k.lastDraw + GAP - Date.now();
+  if (wait > 0) {
+    k.drawT = setTimeout(() => {
+      k.drawT = null;
+      paint(k);
+    }, wait);
+    return;
+  }
+  const img = picture(k);
+  if (img === k.lastImg) return;
+  k.lastImg = img;
+  k.lastDraw = Date.now();
+  if (k.action.isKey()) void k.action.setImage(img).catch(() => {
+  });
+}
+setInterval(() => {
+  for (const k of keys.values()) if (k.playing || k.phase === "rec") paint(k);
+}, 200);
+var BANKED = ["sName", "sMode", "sVol", "sLoop", "sRev", "sEcho", "sPitch", "sDist", "sRobot", "sRadio", "sBack", "sampleId", "sMore", "sLast", "sFile", "sFileDone", "sFile2", "sFile2Done", "sRand", "sA", "sZ"];
+var BANK_FILE = join2(DIR, "bank.json");
+var bank = 0;
+try {
+  bank = Math.max(0, Math.min(2, Number(JSON.parse(readFileSync3(BANK_FILE, "utf8"))) || 0));
+} catch {
+}
+var getBank = () => bank;
+function setBank(b) {
+  if (recKey) return false;
+  if (b === bank) return true;
+  bank = b;
+  try {
+    mkdirSync2(DIR, { recursive: true });
+    writeFileSync2(BANK_FILE, String(bank));
+  } catch {
+  }
+  for (const k of keys.values()) if (k.shown) toBank(k);
+  return true;
+}
+function toBank(k) {
+  const at = Number(k.s.sBankAt || 0);
+  if (k.kind !== "sampler" || !k.s.sBanks || at === bank) return;
+  halt(k, true);
+  const store = { ...k.s.sStore ?? {} }, next = { ...k.s };
+  store[at] = {};
+  for (const f of BANKED) {
+    if (next[f] !== void 0) store[at][f] = next[f];
+    delete next[f];
+  }
+  Object.assign(next, store[bank] ?? { sMode: k.s.sMode ?? "hold" });
+  delete store[bank];
+  k.s = { ...next, sBankAt: bank, sStore: store };
+  use(k, String(k.s.sampleId || ""));
+  for (const f of files(k)) tell({ t: "load", file: wav(f) });
+  k.note = "";
+  void k.action.setSettings(k.s);
+  paint(k);
+}
+var padName = (k) => String(k.s.sName || "").trim() || (k.s.sBanks ? `${"ABC"[bank]}${k.s.sPad || ""}` : "Sampler");
+var beep = (v) => {
+  startPlayer();
+  tell({ t: "beep", v });
+};
+async function listDevices() {
+  startPlayer();
+  return new Promise((done) => {
+    devWait.push(done);
+    const ask = () => tell({ t: "devs" });
+    ask();
+    setTimeout(ask, 700);
+    setTimeout(() => done({ mics: [], outs: [] }), 3e3);
+  });
+}
+function sampAppear(action2, kind, s) {
+  let k = keys.get(action2.id);
+  if (!k) {
+    k = { action: action2, kind, s, shown: true, phase: "empty", file: "", turn: -1, secs: 0, peaks: [], playing: false, held: false, n: 0, at: 0, note: "", noteUntil: 0, lastDraw: 0, lastImg: "", drawT: null };
+    keys.set(action2.id, k);
+    if (kind === "sampler") use(k, String(s.sampleId || ""));
+  }
+  k.action = action2;
+  k.s = { ...s };
+  k.shown = true;
+  k.lastImg = "";
+  toBank(k);
+  for (const f of files(k)) tell({ t: "load", file: wav(f) });
+  startPlayer();
+  startRecorder();
+  if (action2.isKey()) void action2.setTitle("").catch(() => {
+  });
+  paint(k);
+}
+function sampGone(id) {
+  const k = keys.get(id);
+  if (!k) return;
+  k.shown = false;
+  if (k.held) halt(k);
+  if (recKey === k) stopRecording();
+}
+function sampSettings(id, s) {
+  const k = keys.get(id);
+  if (!k) return;
+  const before = k.s;
+  k.s = { ...s };
+  if (k.kind !== "sampler") return;
+  for (const [f, done] of [["sFile", "sFileDone"], ["sFile2", "sFile2Done"]]) {
+    const from = String(s[f] || "");
+    if (!from || from === String(s[done] || "") || from === before[f]) continue;
+    const fileId = randomUUID3();
+    importing.set(id, { id: fileId, add: f === "sFile2" });
+    let path5 = from.replace(/^C:\\fakepath\\/i, "");
+    try {
+      path5 = decodeURIComponent(path5);
+    } catch {
+    }
+    void patch(k, { [done]: from });
+    tell({ t: "import", k: id, from: path5, file: wav(fileId), even: s.sEven !== false });
+  }
+  toBank(k);
+  if (k.playing && !!before.sBack !== !!s.sBack) halt(k);
+  tell({ t: "tune", k: id, fx: fxOf(k.s), loop: !!k.s.sLoop });
+  paint(k);
+}
+function sampGlobals(g) {
+  mic = String(g.sampMic || "");
+  const o = String(g.sampOut || "");
+  if (o !== out) {
+    out = o;
+    tell({ t: "out", label: out });
+  }
+}
+function sampDown(id, inMulti) {
+  const k = keys.get(id);
+  if (!k) return;
+  const samplers = [...keys.values()].filter((x) => x.kind === "sampler");
+  const arm = (ms) => {
+    armedUntil = ms ? Date.now() + ms : 0;
+    for (const x of keys.values()) if (x.kind === "sampclear") paint(x);
+  };
+  if (k.kind === "sampstop") {
+    arm(0);
+    for (const x of samplers) {
+      x.playing = false;
+      x.held = false;
+      paint(x);
+    }
+    return tell({ t: "stopall" });
+  }
+  if (k.kind === "sampclear") {
+    if (Date.now() < armedUntil) return arm(0);
+    arm(8e3);
+    setTimeout(() => paint(k), 8050);
+    return;
+  }
+  if (Date.now() < armedUntil) {
+    arm(0);
+    return void clear(k);
+  }
+  if (recKey) {
+    const same = recKey === k;
+    stopRecording();
+    if (same) return;
+  }
+  if (k.phase === "saving" || k.phase === "opening") return;
+  if (k.phase !== "ready") {
+    record2(k);
+    k.held = k.s.sRecHold === true && !inMulti;
+    return;
+  }
+  const mode = modeOf(k);
+  if ((mode === "toggle" || mode === "fade") && k.playing) return halt(k, false, mode === "fade");
+  play(k);
+  k.held = mode.startsWith("hold") && !inMulti;
+}
+function sampUp(id) {
+  const k = keys.get(id);
+  if (!k?.held) return;
+  k.held = false;
+  if (recKey === k) return stopRecording();
+  halt(k, false, modeOf(k) === "holdfade");
+}
+async function sampPanel(id, p) {
+  const k = keys.get(id);
+  const push = (m) => plugin_default.ui.sendToPropertyInspector(m);
+  if (p.event === "sampmics" || p.event === "sampouts") {
+    const d = await listDevices();
+    const list = p.event === "sampmics" ? d.mics : d.outs;
+    await push({ event: p.event, items: [{ value: "", label: p.event === "sampmics" ? "Automatic" : "Automatic (SFX in Wave Link)" }, ...list.map((l) => ({ value: l, label: l }))] });
+    return true;
+  }
+  if (!p.event?.startsWith("samp")) return false;
+  if (!k) return true;
+  if (p.event === "samppreset" && PRESETS[p.preset ?? ""]) await patch(k, { ...FX_DEFAULT, ...PRESETS[p.preset ?? ""] });
+  if (p.event === "sampset" && p.set) await patch(k, p.set);
+  if (p.event === "sampclear") await clear(k);
+  if (p.event === "sampundo" && k.s.sLast && !k.file) {
+    const [first, ...rest] = String(k.s.sLast).split(",");
+    k.s = { ...k.s, sampleId: first, sMore: rest.join(",") };
+    use(k, first);
+    if (k.file) {
+      for (const f of files(k)) tell({ t: "load", file: wav(f) });
+      k.note = "";
+      await patch(k, { sLast: "" });
+    } else note(k, "It's gone");
+  }
+  if (k.playing && p.event !== "sampclear") tell({ t: "tune", k: id, fx: fxOf(k.s), loop: !!k.s.sLoop });
+  paint(k);
+  await push({ event: "sampstate", settings: k.s });
+  return true;
+}
+tidyBin();
+
+// src/voice.ts
+import { fork as fork2 } from "node:child_process";
+import { mkdirSync as mkdirSync3, readFileSync as readFileSync5, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname2, join as join4 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+// src/wavelink.ts
+import { readFileSync as readFileSync4 } from "node:fs";
+import { join as join3 } from "node:path";
+var wl = {
+  ready: false,
+  port: 0,
+  channels: [],
+  mixes: [],
+  inputs: [],
+  personal: "",
+  // the mix you hear in your headphones
+  onChange: () => {
+  },
+  channel: (name) => wl.channels.find((c) => c.name === name),
+  setChannel(c, p) {
+    merge3(c, p);
+    void call("setChannel", { id: c.id, ...p });
+  },
+  setMix(m, p) {
+    Object.assign(m, p);
+    void call("setMix", { id: m.id, ...p });
+  },
+  muteInput(d, isMuted) {
+    for (const i of d.inputs) i.isMuted = isMuted;
+    void call("setInputDevice", { id: d.id, inputs: d.inputs.map((i) => ({ id: i.id, isMuted })) });
+  },
+  start() {
+    wanted = true;
+    if (!sock) connect();
+  }
+};
+var sock = null;
+var wanted = false;
+var nextId = 0;
+var scan = 0;
+var waiting = /* @__PURE__ */ new Map();
+function call(method, params2) {
+  return new Promise((done) => {
+    if (!sock || sock.readyState !== wrapper_default.OPEN) return done(null);
+    const id = ++nextId;
+    waiting.set(id, done);
+    setTimeout(() => waiting.delete(id) && done(null), 3e3);
+    sock.send(JSON.stringify({ jsonrpc: "2.0", method, ...params2 ? { params: params2 } : {}, id }));
+  });
+}
+function merge3(c, p) {
+  const { mixes, ...rest } = p;
+  Object.assign(c, rest);
+  for (const m of mixes ?? []) {
+    const old = c.mixes.find((x) => x.id === m.id);
+    if (old) Object.assign(old, m);
+    else c.mixes.push({ level: 1, isMuted: false, ...m });
+  }
+}
+function findPort() {
+  try {
+    const p = JSON.parse(readFileSync4(join3(process.env.LOCALAPPDATA ?? "", "Packages/Elgato.WaveLink_g54w8ztgkx496/LocalState/ws-info.json"), "utf8")).port;
+    if (typeof p === "number" && p > 0) return p;
+  } catch {
+  }
+  return 1884 + scan++ % 10;
+}
+function connect() {
+  const port = findPort();
+  const ws = new wrapper_default(`ws://127.0.0.1:${port}`, { origin: "streamdeck://", handshakeTimeout: 2e3 });
+  sock = ws;
+  ws.on("open", () => void load(ws, port));
+  ws.on("message", (raw) => {
+    let m;
+    try {
+      m = JSON.parse(String(raw));
+    } catch {
+      return;
+    }
+    if (m.id !== void 0 && waiting.has(m.id)) {
+      const done = waiting.get(m.id);
+      waiting.delete(m.id);
+      return done?.(m.result ?? null);
+    }
+    const p = m.params;
+    if (m.method === "channelChanged") {
+      const c = wl.channels.find((x) => x.id === p.id);
+      if (c) merge3(c, p);
+      wl.onChange();
+    } else if (m.method === "mixChanged") {
+      const x = wl.mixes.find((y) => y.id === p.id);
+      if (x) Object.assign(x, p);
+      wl.onChange();
+    } else if (m.method === "inputDeviceChanged") {
+      const d = wl.inputs.find((x) => x.id === p.id);
+      for (const i of p.inputs ?? []) {
+        const old = d?.inputs.find((x) => x.id === i.id);
+        if (old) Object.assign(old, i);
+      }
+      wl.onChange();
+    } else if (/^(channels|mixes|inputDevices|outputDevices|outputDevice)Changed$/.test(m.method ?? "")) void load(ws, port);
+  });
+  ws.on("error", () => {
+  });
+  ws.on("close", () => {
+    sock = null;
+    const was = wl.ready;
+    wl.ready = false;
+    if (was) wl.onChange();
+    if (wanted) setTimeout(() => !sock && connect(), 4e3);
+  });
+}
+async function load(ws, port) {
+  const info = await call("getApplicationInfo");
+  if (info?.appID !== "EWL") return ws.close();
+  const [c, m, i, o] = await Promise.all([call("getChannels"), call("getMixes"), call("getInputDevices"), call("getOutputDevices")]);
+  if (!c || !m) return ws.close();
+  wl.port = port;
+  wl.channels = c.channels.map(({ id, name, type, level: level2, isMuted, mixes }) => ({ id, name, type, level: level2, isMuted, mixes: mixes ?? [] }));
+  wl.mixes = m.mixes.map(({ id, name, level: level2, isMuted }) => ({ id, name, level: level2, isMuted }));
+  wl.inputs = (i?.inputDevices ?? []).map((d) => ({ id: d.id, name: d.name, inputs: (d.inputs ?? []).map((x) => ({ id: x.id, isMuted: x.isMuted })) }));
+  const main = o?.mainOutput?.outputDeviceId;
+  const outs = o?.outputDevices ?? [];
+  wl.personal = outs.find((d) => d.id === main)?.outputs[0]?.mixId || (wl.mixes.find((x) => /personal|monitor/i.test(x.name))?.id ?? "");
+  wl.ready = true;
+  wl.onChange();
+}
+
+// src/voice.ts
+var VOICE_IDS = ["vpower", "vpreset", "vmega", "vrobot", "vhard", "vfx", "vbleep", "vcough", "vmute", "vhear", "vbank", "vdials", "vdial"];
+var REV = ["Library", "Dark Bloom", "Music Club", "Real Plate", "Chapel", "Hockey Arena"];
+var ECHO = ["Quarter", "Eighth", "Triplet", "Ping Pong", "Classic Slap", "Multi Tap"];
+var MEGA = ["Megaphone", "Radio", "On the Phone", "Overdrive", "Buzz Cutt", "Tweed"];
+var ROBOT = ["Robot 1", "Robot 2", "Robot 3"];
+var HARD = ["Natural", "Medium", "Hard"];
+var EQ = ["31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+var KNOBS = [["rev", "Reverb"], ["echo", "Echo"], ["pitch", "Pitch"], ["gender", "Gender"]];
+var COLOR = { vpower: "#9ce07a", vpreset: "#ffb84d", vmega: "#ff8a5c", vrobot: "#ff8a5c", vhard: "#ff8a5c", vfx: "#ffe066", vbleep: "#ff5c5c", vcough: "#ff5c5c", vmute: "#58bdff", vhear: "#9ce07a", vbank: "#ff7ac0", vdials: "#9ce07a" };
+var MIC = "@mic";
+var preset = (name, o = {}) => ({ name, rs: 0, rev: 0, es: 0, echo: 0, pitch: 0, gender: 0, mega: false, ms: 0, robot: false, bs: 0, hard: false, hs: 2, ...o });
+var FILE = join4(SAMPLER_DIR, "voice.json");
+var V = {
+  power: false,
+  fx: true,
+  pre: 0,
+  hear: false,
+  knobs: false,
+  out: "",
+  presets: [preset("Arena", { rs: 5, rev: 55, echo: 25 }), preset("Deep", { pitch: -5, gender: -3 }), preset("Chipmunk", { pitch: 8, gender: 5 }), preset("Radio", { mega: true, ms: 1 }), preset("Robot", { robot: true, rev: 15 }), preset("Auto-Tune", { hard: true, rs: 3, rev: 30, es: 1, echo: 15 })],
+  gate: 25,
+  comp: 35,
+  ess: 0,
+  boost: 0,
+  bleepVol: 50,
+  eq: Array(10).fill(0),
+  cough: "hold",
+  coughTo: "all",
+  over: []
+  // "channel|mix" mutes made here, to undo later
+};
+try {
+  const o = JSON.parse(readFileSync5(FILE, "utf8"));
+  Object.assign(V, o, { presets: V.presets.map((p, i) => ({ ...p, ...o.presets?.[i] })) });
+} catch {
+}
+var saveT = null;
+function saveNow() {
+  saveT = null;
+  try {
+    mkdirSync3(SAMPLER_DIR, { recursive: true });
+    writeFileSync3(`${FILE}.tmp`, JSON.stringify(V, null, 1));
+    renameSync3(`${FILE}.tmp`, FILE);
+  } catch (e) {
+    plugin_default.logger.warn(`voice settings: ${e.message}`);
+  }
+}
+var save = () => void (saveT ??= setTimeout(saveNow, 400));
+process.on("exit", () => saveT && saveNow());
+var keys2 = /* @__PURE__ */ new Map();
+var sampMic = "";
+var coughing = false;
+var bleeping = false;
+var coughWas = false;
+var bleepWas = false;
+var mutedBefore = false;
+var micMix = /* @__PURE__ */ new Set();
+var cur = () => V.presets[V.pre];
+var child = null;
+var live = false;
+var fails2 = 0;
+var quietFor = 0;
+var quitting2 = false;
+process.on("exit", () => {
+  quitting2 = true;
+});
+var params = () => {
+  const p = V.fx ? cur() : preset("");
+  return { ...p, gate: V.gate, comp: V.comp, ess: V.ess, eq: V.eq, boost: V.boost, bleepVol: V.bleepVol, bleep: bleeping, cut: coughing && V.coughTo === "all" };
+};
+function tell2(m) {
+  if (child?.connected) child.send(m);
+}
+var tune = () => tell2({ t: "set", p: params() });
+function startVoice() {
+  if (child || quitting2 || !V.power) return;
+  const since = Date.now();
+  let why = "";
+  const c = child = fork2(join4(dirname2(fileURLToPath2(import.meta.url)), "sampler", "voice.mjs"), [], { detached: true, execArgv: [], stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true });
+  c.on("message", (m) => {
+    if (m.t === "ready") {
+      tune();
+      tell2({ t: "start", mic: sampMic, out: V.out });
+    }
+    if (m.t === "on") {
+      live = true;
+      quietFor = 0;
+      recheck = true;
+      plugin_default.logger.info(`voice: ${m.mic} to ${V.out}`);
+      route();
+      paintAll();
+    }
+    if (m.t === "level") {
+      const was = quietFor >= 8;
+      quietFor = (m.peak ?? 0) > 0 ? 0 : quietFor + 1;
+      if (was !== quietFor >= 8) paintAll();
+    }
+    if (m.t === "dead") why = m.why ?? "";
+    if (m.t === "live" || m.t === "saved" || m.t === "failed") recorderSays(m);
+  });
+  c.on("error", (e) => plugin_default.logger.error(`voice: ${e.message}`));
+  c.on("exit", () => {
+    if (child !== c) return;
+    child = null;
+    live = false;
+    recorderSays({ t: "failed", why: "voice stopped" }, true);
+    if (quitting2) return;
+    route();
+    if (!V.power) return paintAll();
+    plugin_default.logger.warn(`voice stopped: ${why}`);
+    const gone = why === "output missing" ? "No output" : why === "mic missing" ? "No mic" : "";
+    fails2 = Date.now() - since > 6e4 ? 0 : fails2 + 1;
+    if (gone || fails2 > 5) {
+      V.power = false;
+      fails2 = 0;
+      save();
+      for (const k of keys2.values()) if (k.kind === "vpower") note2(k, gone || "Problem");
+      return paintAll();
+    }
+    setTimeout(startVoice, 500 * 2 ** fails2);
+  });
+}
+function setPower(on) {
+  if (on && !V.out) {
+    for (const k of keys2.values()) if (k.kind === "vpower" || k.held) note2(k, "Pick output");
+    return false;
+  }
+  V.power = on;
+  save();
+  if (on) startVoice();
+  else {
+    const c = child;
+    child = null;
+    live = false;
+    recorderSays({ t: "failed", why: "voice stopped" }, true);
+    route();
+    if (c?.connected) {
+      c.send({ t: "undo", undo: null });
+      c.send({ t: "bye" });
+    }
+  }
+  paintAll();
+  return true;
+}
+setVoiceRecorder((m) => {
+  if (!live) return false;
+  tell2(m);
+  return true;
+});
+var bare = (t) => t.replace(/^\d+- /, "");
+var voiceCh = () => V.out ? wl.channels.find((c) => V.out.startsWith(`${c.name} (`)) : void 0;
+var micInput = () => sampMic ? wl.inputs.find((d) => d.name === sampMic) ?? wl.inputs.filter((d) => sampMic.includes(`(${bare(d.name)})`))[0] : wl.inputs.find((d) => /elgato (xlr|wave)|^wave[: ]/i.test(d.name));
+var micCh = () => {
+  const d = micInput();
+  return d && wl.channels.find((c) => c.type === "Hardware" && (c.id === d.id || bare(c.name) === bare(d.name)));
+};
+var recheck = true;
+var stillMuted = (k) => {
+  const at = k.lastIndexOf("|");
+  return wl.channels.find((c) => c.id === k.slice(0, at))?.mixes.find((m) => m.id === k.slice(at + 1))?.isMuted;
+};
+function route() {
+  if (!wl.ready) return;
+  if (recheck) {
+    V.over = V.over.filter(stillMuted);
+    recheck = false;
+  }
+  const want = /* @__PURE__ */ new Set(), mic2 = micCh(), vc = voiceCh(), over = new Set(V.over);
+  const inMix = (c, id) => c?.mixes.find((m) => m.id === id);
+  for (const { id } of wl.mixes) {
+    const cut = micMix.has(id) || coughing && V.coughTo === id, v = inMix(vc, id);
+    const voiceHeard = live && v && !vc?.isMuted && (!v.isMuted || over.has(`${vc?.id}|${id}`)) && (id !== wl.personal || V.hear);
+    if (inMix(mic2, id) && (cut || voiceHeard)) want.add(`${mic2?.id}|${id}`);
+    if (live && v && (cut || id === wl.personal && !V.hear)) want.add(`${vc?.id}|${id}`);
+  }
+  const set3 = (k, isMuted) => {
+    const at = k.lastIndexOf("|"), c = wl.channels.find((x) => x.id === k.slice(0, at)), id = k.slice(at + 1), m = inMix(c, id);
+    if (!c || !m) return false;
+    if (m.isMuted === isMuted) return !isMuted;
+    wl.setChannel(c, { mixes: [{ id, isMuted }] });
+    return true;
+  };
+  for (const k of want) if (!over.has(k) && set3(k, true)) over.add(k);
+  for (const k of [...over]) if (!want.has(k)) {
+    set3(k, false);
+    over.delete(k);
+  }
+  const next = [...over];
+  if (next.join() !== V.over.join()) {
+    V.over = next;
+    saveNow();
+  }
+  tell2({ t: "undo", undo: { port: wl.port, calls: next.map((k) => ({ id: k.slice(0, k.lastIndexOf("|")), mixes: [{ id: k.slice(k.lastIndexOf("|") + 1), isMuted: false }] })) } });
+}
+wl.onChange = () => {
+  route();
+  paintAll();
+};
+var target = (k) => String(k.s.vChan || MIC);
+var chanOf = (name) => name === MIC ? (live ? voiceCh() : void 0) ?? micCh() : wl.channel(name);
+var mixOf = (name) => name.startsWith("mix:") ? wl.mixes.find((m) => m.name === name.slice(4)) : void 0;
+var label = (name) => name === MIC ? "Mic" : name.replace(/^mix:/, "");
+var toMix = (k) => wl.mixes.find((m) => m.name === k.s.vTo);
+function muteState(k) {
+  const t = target(k), x = mixOf(t), m = toMix(k);
+  if (x) return x.isMuted ? "all" : "";
+  if (t === MIC) return micInput()?.inputs.some((i) => i.isMuted) ? "all" : m && micMix.has(m.id) ? "some" : "";
+  const c = chanOf(t);
+  return c?.isMuted ? "all" : m && c?.mixes.find((y) => y.id === m.id)?.isMuted ? "some" : "";
+}
+function setMute(k, to) {
+  const t = target(k), x = mixOf(t), m = toMix(k), c = chanOf(t);
+  if (x) return wl.setMix(x, { isMuted: to !== "" });
+  if (t === MIC) {
+    const d = micInput();
+    if (d) wl.muteInput(d, to === "all");
+    if (m) {
+      if (to === "some") micMix.add(m.id);
+      else micMix.delete(m.id);
+    }
+    return route();
+  }
+  if (!c) return;
+  if (to === "all") return wl.setChannel(c, { isMuted: true });
+  const inIt = m && c.mixes.some((y) => y.id === m.id);
+  if (to === "some" && m) return inIt ? wl.setChannel(c, { mixes: [{ id: m.id, isMuted: true }] }) : note2(k, "Not in mix");
+  wl.setChannel(c, { isMuted: false, ...m && inIt ? { mixes: [{ id: m.id, isMuted: false }] } : {} });
+}
+var level = (name) => Math.round(((mixOf(name) ?? chanOf(name))?.level ?? 0) * 100);
+function setLevel(name, pct) {
+  const v = Math.max(0, Math.min(100, pct)) / 100, x = mixOf(name), c = chanOf(name);
+  if (x) wl.setMix(x, { level: v });
+  else if (c) wl.setChannel(c, { level: v });
+}
+var slot = (k) => Math.max(0, Math.min(5, Number(k.s.vSlot ?? 1) - 1));
+var bankOf = (k) => Math.max(0, "ABC".indexOf(String(k.s.vBank || "A")));
+var styleLine = (on, name) => on && V.fx ? name : "Off";
+function face(k) {
+  const p = cur(), run2 = V.power;
+  switch (k.kind) {
+    case "vpower":
+      return { title: "Voice", on: live, line: !run2 ? "Off" : !live ? "Starting" : quietFor >= 8 ? "No sound" : "On" };
+    case "vpreset": {
+      const i = slot(k);
+      return { title: V.presets[i].name, big: String(i + 1), on: run2 && V.fx && V.pre === i, line: "" };
+    }
+    case "vmega":
+      return { title: "Megaphone", on: run2 && V.fx && p.mega, line: styleLine(p.mega, MEGA[p.ms]) };
+    case "vrobot":
+      return { title: "Robot", on: run2 && V.fx && p.robot, line: styleLine(p.robot, ROBOT[p.bs]) };
+    case "vhard":
+      return { title: "HardTune", on: run2 && V.fx && p.hard, line: styleLine(p.hard, HARD[p.hs]) };
+    case "vfx":
+      return { title: "Voice FX", big: "FX", on: run2 && V.fx, line: V.fx ? "On" : "Off" };
+    case "vbleep":
+      return { title: "Bleep", big: "!@#$*", on: bleeping, line: "" };
+    case "vcough":
+      return { title: "Cough", on: coughing, line: coughing ? "Mic off" : "" };
+    case "vhear":
+      return { title: "Hear Me", on: V.hear && live, line: V.hear ? "On" : "Off" };
+    case "vbank": {
+      const b = bankOf(k);
+      return { title: "Bank", big: "ABC"[b], on: getBank() === b, line: "" };
+    }
+    case "vdials":
+      return { title: "Dials", on: V.knobs, line: V.knobs ? "FX Knobs" : "Faders" };
+    default: {
+      const t = target(k), m = muteState(k);
+      return { title: label(t), on: !!m, line: !wl.ready ? "No Wave Link" : !(mixOf(t) ?? chanOf(t)) ? "Not found" : m === "all" ? "Muted" : m ? `Off ${String(k.s.vTo).replace(/ mix$/i, "")}` : "" };
+    }
+  }
+}
+function paint2(k) {
+  if (!k.shown || k.drawT) return;
+  const wait = k.lastDraw + 90 - Date.now();
+  if (wait > 0) {
+    k.drawT = setTimeout(() => {
+      k.drawT = null;
+      paint2(k);
+    }, wait);
+    return;
+  }
+  k.lastDraw = Date.now();
+  if (k.action.isDial()) {
+    const f2 = dialFace(k), sig = JSON.stringify(f2);
+    if (sig === k.last) return;
+    k.last = sig;
+    return void k.action.setFeedback({ icon: iconImage(f2.glyph, f2.off ? "off" : ""), title: f2.title, value: f2.value, indicator: { value: f2.pct } }).catch(() => {
+    });
+  }
+  const f = face(k), glyph2 = k.kind === "vmute" && f.on ? "volume-x" : ALL.find((a) => a.id === k.kind)?.glyph;
+  const img = litImage({ ...f, glyph: glyph2, color: /^#[0-9a-f]{6}$/i.test(String(k.s.vCol)) ? String(k.s.vCol) : COLOR[k.kind] ?? "#8fb3dc", line: Date.now() < k.noteUntil ? k.note : f.line });
+  if (img === k.last) return;
+  k.last = img;
+  if (k.action.isKey()) void k.action.setImage(img).catch(() => {
+  });
+}
+function paintAll() {
+  for (const k of keys2.values()) paint2(k);
+}
+function note2(k, text) {
+  k.note = text;
+  k.noteUntil = Date.now() + 2500;
+  paint2(k);
+  setTimeout(() => paint2(k), 2600);
+}
+var knobOf = (k) => KNOBS[Math.max(0, Math.min(3, Number(k.s.vKnob ?? 0)))];
+function dialFace(k) {
+  if (V.knobs) {
+    const [f, name] = knobOf(k), p = cur(), v2 = p[f], off = !V.power || !V.fx;
+    return f === "rev" || f === "echo" ? { glyph: "audio-lines", title: `${name}: ${f === "rev" ? REV[p.rs] : ECHO[p.es]}`, value: `${v2}%`, pct: v2, off } : { glyph: "audio-lines", title: name, value: v2 ? `${v2 > 0 ? "+" : ""}${v2}` : "Normal", pct: Math.round((v2 + 12) / 24 * 100), off };
+  }
+  const t = target(k), m = muteState(k), found = !!(mixOf(t) ?? chanOf(t)), v = found ? level(t) : 0;
+  return { glyph: m ? "volume-x" : "volume-2", title: label(t), value: !wl.ready ? "No Wave Link" : !found ? "Not found" : m === "all" ? "Muted" : m ? `${v}% \xB7  off ${k.s.vTo}` : `${v}%`, pct: v, off: !!m };
+}
+function fxChanged() {
+  tune();
+  save();
+  paintAll();
+  pushForms();
+}
+var wake = () => V.power || setPower(true);
+function setCough(on) {
+  if (coughing === on) return;
+  coughing = on;
+  const d = micInput();
+  if (V.coughTo === "all" && d) {
+    if (on) coughWas = d.inputs.some((i) => i.isMuted);
+    if (!coughWas) wl.muteInput(d, on);
+  }
+  tune();
+  route();
+  paintAll();
+}
+function setBleep(on) {
+  if (bleeping === on) return;
+  bleeping = on;
+  tune();
+  if (!live || bleepWas) {
+    const d = micInput();
+    if (on) {
+      bleepWas = true;
+      mutedBefore = !!d?.inputs.some((i) => i.isMuted);
+    }
+    if (d && !mutedBefore) wl.muteInput(d, on);
+    beep(on ? V.bleepVol / 300 : 0);
+    if (!on) bleepWas = false;
+  }
+  paintAll();
+}
+function voiceDown(id, inMulti = false) {
+  const k = keys2.get(id);
+  if (!k || k.action.isDial()) return;
+  k.held = true;
+  const p = cur();
+  const flip = (f) => {
+    if (!wake()) return;
+    p[f] = V.fx && live ? !p[f] : true;
+    V.fx = true;
+    fxChanged();
+  };
+  switch (k.kind) {
+    case "vpower":
+      return void setPower(!V.power);
+    case "vpreset":
+      if (wake()) {
+        V.pre = slot(k);
+        V.fx = true;
+        fxChanged();
+      }
+      return;
+    case "vmega":
+      return flip("mega");
+    case "vrobot":
+      return flip("robot");
+    case "vhard":
+      return flip("hard");
+    case "vfx":
+      if (!V.power) {
+        if (wake()) {
+          V.fx = true;
+          fxChanged();
+        }
+      } else {
+        V.fx = !V.fx;
+        fxChanged();
+      }
+      return;
+    case "vbleep":
+      setBleep(true);
+      if (inMulti) setTimeout(() => setBleep(false), 700);
+      return;
+    case "vcough":
+      if (!live && !micInput()) return note2(k, "No Wave Link");
+      return setCough(V.cough === "hold" && !inMulti ? true : !coughing);
+    case "vhear":
+      V.hear = !V.hear;
+      save();
+      route();
+      return paintAll();
+    case "vbank":
+      if (!setBank(bankOf(k))) note2(k, "Recording");
+      return paintAll();
+    case "vdials":
+      V.knobs = !V.knobs;
+      save();
+      return paintAll();
+    case "vmute":
+      if (!wl.ready) return;
+      if (inMulti) return setMute(k, muteState(k) ? "" : toMix(k) ? "some" : "all");
+      k.timer = setTimeout(() => {
+        k.timer = null;
+        setMute(k, "all");
+        paintAll();
+      }, 500);
+  }
+}
+function voiceUp(id) {
+  const k = keys2.get(id);
+  if (!k?.held) return;
+  k.held = false;
+  if (k.kind === "vbleep") setBleep(false);
+  if (k.kind === "vcough" && V.cough === "hold") setCough(false);
+  if (k.kind === "vmute" && k.timer) {
+    clearTimeout(k.timer);
+    k.timer = null;
+    setMute(k, muteState(k) ? "" : toMix(k) ? "some" : "all");
+    paintAll();
+  }
+}
+function voiceTurn(id, ticks) {
+  const k = keys2.get(id);
+  if (!k) return false;
+  if (V.knobs) {
+    const [f] = knobOf(k), wide = f === "rev" || f === "echo", p = cur();
+    if (!wake()) return true;
+    p[f] = Math.max(wide ? 0 : -12, Math.min(wide ? 100 : 12, p[f] + ticks * (wide ? 5 : 1)));
+    V.fx = true;
+    fxChanged();
+  } else if (wl.ready) {
+    setLevel(target(k), level(target(k)) + ticks * 2);
+    paintAll();
+  }
+  return true;
+}
+function voicePush(id) {
+  const k = keys2.get(id);
+  if (!k) return false;
+  if (V.knobs) {
+    cur()[knobOf(k)[0]] = 0;
+    fxChanged();
+  } else if (wl.ready) {
+    setMute(k, muteState(k) ? "" : toMix(k) ? "some" : "all");
+    paintAll();
+  }
+  return true;
+}
+function voiceTap(id) {
+  if (!keys2.has(id)) return false;
+  V.knobs = !V.knobs;
+  save();
+  paintAll();
+  return true;
+}
+function voiceAppear(action2, kind, s) {
+  const old = keys2.get(action2.id);
+  const k = old ?? { action: action2, kind, s, shown: true, held: false, timer: null, note: "", noteUntil: 0, last: "", drawT: null, lastDraw: 0 };
+  Object.assign(k, { action: action2, s: { ...s }, shown: true, last: "" });
+  keys2.set(action2.id, k);
+  wl.start();
+  if (action2.isKey()) void action2.setTitle("").catch(() => {
+  });
+  paint2(k);
+}
+function voiceGone(id) {
+  const k = keys2.get(id);
+  if (!k) return;
+  if (k.timer) {
+    clearTimeout(k.timer);
+    k.timer = null;
+    k.held = false;
+  }
+  voiceUp(id);
+  k.shown = false;
+}
+function voiceSettings(id, s) {
+  const k = keys2.get(id);
+  if (k) {
+    k.s = { ...s };
+    paint2(k);
+  }
+}
+function voiceGlobals(g) {
+  const m = String(g.sampMic || "");
+  if (m === sampMic) return;
+  sampMic = m;
+  if (V.power && child) {
+    child.send({ t: "bye" });
+  }
+}
+function voiceBoot() {
+  if (V.power || V.over.length) wl.start();
+  startVoice();
+}
+var idx = (a) => a.map((x, i) => [String(i), x]);
+var range = (k, label2, val, min, max) => ({ k, label: label2, type: "range", val, min, max });
+var pick3 = (k, label2, val, opts) => ({ k, label: label2, type: "select", val: String(val), opts });
+var people = () => [["all", "Everyone"], ...wl.mixes.map((m) => [m.id, `Only ${m.name}`])];
+var withSaved = (o, v) => !v || o.some(([a]) => a === v) ? o : [...o, [v, label(v)]];
+var channels = (v) => withSaved([[MIC, "Mic (your voice)"], ...wl.channels.filter((c) => c.type !== "Hardware").map((c) => [c.name, c.name]), ...wl.mixes.map((m) => [`mix:${m.name}`, `${m.name} (all of it)`])], v);
+var tapTo = (k) => pick3("s.vTo", "A tap mutes", String(k.s.vTo ?? ""), withSaved([["", "For everyone"], ...wl.mixes.map((m) => [m.name, `Only in ${m.name}`])], String(k.s.vTo ?? "")));
+async function form(k) {
+  const p = k.kind === "vpreset" ? V.presets[slot(k)] : cur(), rows = [];
+  const color = { k: "s.vCol", label: "Light color", type: "color", val: String(k.s.vCol || COLOR[k.kind] || "#8fb3dc") };
+  switch (k.kind) {
+    case "vpower": {
+      const d = await listDevices();
+      rows.push(
+        pick3("g.mic", "Your mic", sampMic, withSaved([["", "Automatic"], ...d.mics.map((x) => [x, x])], sampMic)),
+        pick3("g.out", "Send voice to", V.out, withSaved([["", "Pick one"], ...d.outs.map((x) => [x, x])], V.out)),
+        { k: "n1", label: "Pick a Wave Link channel nothing else uses. In Wave Link, add that channel to the mixes that should hear you.", type: "note" },
+        range("g.boost", "Mic boost", V.boost, 0, 30),
+        range("g.gate", "Noise gate", V.gate, 0, 100),
+        range("g.comp", "Compressor", V.comp, 0, 100),
+        range("g.ess", "De-esser", V.ess, 0, 100),
+        { k: "n2", label: "EQ, from deep to sharp:", type: "note" },
+        ...EQ.map((f, i) => range(`e.${i}`, `${f} Hz`, V.eq[i], -9, 9))
+      );
+      break;
+    }
+    case "vpreset":
+      rows.push(
+        pick3("s.vSlot", "Preset", slot(k) + 1, V.presets.map((x, i) => [String(i + 1), `${i + 1}. ${x.name}`])),
+        { k: "p.name", label: "Name", type: "text", val: p.name },
+        range("p.rev", "Reverb", p.rev, 0, 100),
+        pick3("p.rs", "Reverb style", p.rs, idx(REV)),
+        range("p.echo", "Echo", p.echo, 0, 100),
+        pick3("p.es", "Echo style", p.es, idx(ECHO)),
+        range("p.pitch", "Pitch", p.pitch, -12, 12),
+        range("p.gender", "Gender", p.gender, -12, 12),
+        pick3("p.mega", "Megaphone", p.mega ? p.ms : "off", [["off", "Off"], ...idx(MEGA)]),
+        pick3("p.robot", "Robot", p.robot ? p.bs : "off", [["off", "Off"], ...idx(ROBOT)]),
+        pick3("p.hard", "HardTune", p.hard ? p.hs : "off", [["off", "Off"], ...idx(HARD)])
+      );
+      break;
+    case "vmega":
+      rows.push(pick3("p.ms", "Style", p.ms, idx(MEGA)));
+      break;
+    case "vrobot":
+      rows.push(pick3("p.bs", "Style", p.bs, idx(ROBOT)));
+      break;
+    case "vhard":
+      rows.push(pick3("p.hs", "Style", p.hs, idx(HARD)));
+      break;
+    case "vbleep":
+      rows.push(range("g.bleepVol", "Beep volume", V.bleepVol, 5, 100));
+      break;
+    case "vcough":
+      rows.push(pick3("g.cough", "How it works", V.cough, [["hold", "Mic is off while you hold it"], ["toggle", "Press for off, press again for on"]]), pick3("g.coughTo", "Mutes you for", V.coughTo, people()));
+      break;
+    case "vmute":
+      rows.push(pick3("s.vChan", "Channel", target(k), channels(target(k))), tapTo(k));
+      break;
+    case "vbank":
+      rows.push(pick3("s.vBank", "Bank", "ABC"[bankOf(k)], [["A", "A"], ["B", "B"], ["C", "C"]]));
+      break;
+    case "vdial":
+      rows.push(pick3("s.vChan", "As a fader", target(k), channels(target(k))), pick3("s.vKnob", "As a knob", Number(k.s.vKnob ?? 0), KNOBS.map(([, n], i) => [String(i), n])), tapTo(k));
+      break;
+  }
+  return k.kind === "vdial" ? rows : [...rows, color];
+}
+var openPanel = null;
+async function pushForm(k) {
+  await plugin_default.ui.sendToPropertyInspector({ event: "vform", id: k.action.id, rows: await form(k) }).catch(() => {
+  });
+}
+var formT = null;
+function pushForms() {
+  if (openPanel) formT ??= setTimeout(() => {
+    formT = null;
+    if (openPanel) void pushForm(openPanel);
+  }, 250);
+}
+function voicePanelClosed() {
+  openPanel = null;
+}
+async function voicePanel(id, m, setMic) {
+  if (m.event !== "vopen" && m.event !== "vset") return false;
+  const k = keys2.get(id);
+  if (!k) return true;
+  openPanel = k;
+  if (m.event === "vset" && m.k) {
+    const [where, f] = m.k.split("."), v = String(m.v ?? ""), n = Number(v) || 0;
+    if (where === "s") {
+      k.s = { ...k.s, [f]: v };
+      await k.action.setSettings(k.s);
+      paint2(k);
+    }
+    if (where === "e") V.eq[Number(f)] = Math.max(-9, Math.min(9, n));
+    if (where === "p") {
+      const p = k.kind === "vpreset" ? V.presets[slot(k)] : cur();
+      const styleOf = { mega: "ms", robot: "bs", hard: "hs" };
+      if (f === "name") p.name = v.trim().slice(0, 14) || `Preset ${slot(k) + 1}`;
+      else if (styleOf[f]) {
+        p[f] = v !== "off";
+        if (v !== "off") p[styleOf[f]] = n;
+      } else p[f] = n;
+    }
+    if (where === "g") {
+      if (f === "mic") await setMic(v);
+      else if (f === "out") {
+        V.out = v;
+        if (V.power) {
+          setPower(false);
+          if (v) setTimeout(() => setPower(true), 600);
+        }
+      } else if (f === "cough" || f === "coughTo") {
+        setCough(false);
+        V[f] = v;
+      } else if (f === "boost" || f === "gate" || f === "comp" || f === "ess" || f === "bleepVol") V[f] = n;
+    }
+    tune();
+    save();
+    paintAll();
+    if (["s.vSlot", "p.mega", "p.robot", "p.hard", "g.out"].includes(m.k)) await pushForm(k);
+    return true;
+  }
+  await pushForm(k);
+  return true;
+}
 
 // src/plugin.ts
 var DEFAULT_API = "https://api.spartc.us";
@@ -17538,15 +18902,15 @@ async function api(path5, body) {
   if (!res.ok) throw new Error(json2.error || json2.message || `Spartacus said ${res.status}`);
   return json2;
 }
-async function draw(v, face) {
-  faces.set(v.action.id, face);
+async function draw(v, face2) {
+  faces.set(v.action.id, face2);
   const d = def(v.id);
   if (v.action.isKey()) {
     const pressAgain = armed.has(v.action.id) && Date.now() < (armed.get(v.action.id) ?? 0);
-    await v.action.setImage(keyImage(face, d?.glyph, pressAgain));
+    await v.action.setImage(keyImage(face2, d?.glyph, pressAgain));
     await v.action.setTitle("");
   } else if (v.action.isDial()) {
-    await v.action.setFeedback({ icon: iconImage(d?.glyph, face.tone), title: plain(face.title), value: plain(face.line), indicator: { value: Math.round(Math.max(0, Math.min(1, face.pct ?? 0)) * 100) } });
+    await v.action.setFeedback({ icon: iconImage(d?.glyph, face2.tone), title: plain(face2.title), value: plain(face2.line), indicator: { value: Math.round(Math.max(0, Math.min(1, face2.pct ?? 0)) * 100) } });
   }
 }
 async function problem(v, text) {
@@ -17579,9 +18943,9 @@ setInterval(() => void refreshAll(), 5e3);
 var servers = () => Array.isArray(globals.servers) ? globals.servers : [];
 var currentServer = () => servers().find((s) => s.key === globals.apiKey);
 function serverFace() {
-  const list = servers(), cur = currentServer();
-  if (!cur) return { title: "Server", line: globals.apiKey ? "Checking\u2026" : "Set up", tone: "off" };
-  return { title: list.length > 1 ? `Server ${list.indexOf(cur) + 1}/${list.length}` : "Server", line: clip(cur.name, 14), tone: "green" };
+  const list = servers(), cur2 = currentServer();
+  if (!cur2) return { title: "Server", line: globals.apiKey ? "Checking\u2026" : "Set up", tone: "off" };
+  return { title: list.length > 1 ? `Server ${list.indexOf(cur2) + 1}/${list.length}` : "Server", line: clip(cur2.name, 14), tone: "green" };
 }
 async function saveGlobals(next) {
   globals = next;
@@ -17641,14 +19005,26 @@ async function needsSecondPress(v) {
   return true;
 }
 plugin_default.actions.onWillAppear(async (ev) => {
-  const v = { action: ev.action, id: idFromUuid(ev.action.manifestId), settings: ev.payload.settings };
+  const id = idFromUuid(ev.action.manifestId);
+  if (SAMPLER_IDS.includes(id)) return sampAppear(ev.action, id, ev.payload.settings);
+  if (VOICE_IDS.includes(id)) return voiceAppear(ev.action, id, ev.payload.settings);
+  const v = { action: ev.action, id, settings: ev.payload.settings };
   visible.set(ev.action.id, v);
   await refreshAll();
 });
 plugin_default.actions.onWillDisappear((ev) => {
   visible.delete(ev.action.id);
+  sampGone(ev.action.id);
+  voiceGone(ev.action.id);
 });
+plugin_default.actions.onKeyUp((ev) => {
+  sampUp(ev.action.id);
+  voiceUp(ev.action.id);
+});
+plugin_default.ui.onDidDisappear(() => voicePanelClosed());
 plugin_default.settings.onDidReceiveSettings(async (ev) => {
+  sampSettings(ev.action.id, ev.payload.settings);
+  voiceSettings(ev.action.id, ev.payload.settings);
   const v = visible.get(ev.action.id);
   if (v) {
     v.settings = ev.payload.settings;
@@ -17657,10 +19033,14 @@ plugin_default.settings.onDidReceiveSettings(async (ev) => {
 });
 plugin_default.settings.onDidReceiveGlobalSettings(async (ev) => {
   globals = ev.settings;
+  sampGlobals(globals);
+  voiceGlobals(globals);
   optionsCache = null;
   await refreshAll();
 });
 plugin_default.actions.onKeyDown(async (ev) => {
+  sampDown(ev.action.id, ev.payload.isInMultiAction);
+  voiceDown(ev.action.id, ev.payload.isInMultiAction);
   const v = visible.get(ev.action.id);
   if (!v) return;
   if (v.id === "server") return void await (await nextServer() ? ev.action.showOk() : ev.action.showAlert());
@@ -17672,6 +19052,7 @@ var DIAL_SLOW = [0, 5, 10, 15, 30, 60, 120, 300, 600];
 var moneyTicks = /* @__PURE__ */ new Map();
 var clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 plugin_default.actions.onDialRotate(async (ev) => {
+  if (voiceTurn(ev.action.id, ev.payload.ticks)) return;
   const v = visible.get(ev.action.id);
   if (!v) return;
   const t = ev.payload.ticks;
@@ -17679,15 +19060,15 @@ plugin_default.actions.onDialRotate(async (ev) => {
   const f = faces.get(v.action.id) ?? { title: def(v.id)?.name ?? "", line: "", tone: "" };
   let send = null;
   if (v.id === "dslow") {
-    const cur = DIAL_SLOW.indexOf(Number(String(f.line).replace(/[^0-9]/g, "")) * (String(f.line).endsWith("m") ? 60 : 1));
-    const i = clamp((typeof s.slowIndex === "number" ? s.slowIndex : cur < 0 ? 0 : cur) + t, 0, DIAL_SLOW.length - 1);
+    const cur2 = DIAL_SLOW.indexOf(Number(String(f.line).replace(/[^0-9]/g, "")) * (String(f.line).endsWith("m") ? 60 : 1));
+    const i = clamp((typeof s.slowIndex === "number" ? s.slowIndex : cur2 < 0 ? 0 : cur2) + t, 0, DIAL_SLOW.length - 1);
     s.slowIndex = i;
     const n = DIAL_SLOW[i];
     await draw(v, { ...f, line: n ? n >= 60 ? `${n / 60}m` : `${n}s` : "Off", tone: n ? "warn" : "", pct: i / (DIAL_SLOW.length - 1) });
     send = i;
   } else if (v.id === "dlimit") {
-    const cur = Number(String(f.line).replace(/[^0-9]/g, "")) || 0;
-    const n = clamp((typeof s.limit === "number" ? s.limit : cur) + t, 0, 99);
+    const cur2 = Number(String(f.line).replace(/[^0-9]/g, "")) || 0;
+    const n = clamp((typeof s.limit === "number" ? s.limit : cur2) + t, 0, 99);
     s.limit = n;
     await draw(v, { ...f, line: n ? `Limit ${n}` : "No limit", pct: n / 99 });
     send = n;
@@ -17732,12 +19113,14 @@ plugin_default.actions.onDialRotate(async (ev) => {
   );
 });
 plugin_default.actions.onDialDown(async (ev) => {
+  if (voicePush(ev.action.id)) return;
   const v = visible.get(ev.action.id);
   if (!v || !globals.apiKey) return;
   if (await needsSecondPress(v)) return;
   await run(v, "press");
 });
 plugin_default.actions.onTouchTap(async (ev) => {
+  if (voiceTap(ev.action.id)) return;
   const v = visible.get(ev.action.id);
   if (!v) return;
   if (v.id === "dtimer") v.settings.mode = v.settings.mode === "poll" ? "giveaway" : "poll";
@@ -17749,6 +19132,13 @@ var optionsCache = null;
 plugin_default.ui.onSendToPlugin(async (ev) => {
   const event = ev.payload?.event;
   if (!event) return;
+  if (await sampPanel(ev.action.id, ev.payload)) return;
+  const setMic = async (m) => {
+    await saveGlobals({ ...globals, sampMic: m });
+    sampGlobals(globals);
+    voiceGlobals(globals);
+  };
+  if (await voicePanel(ev.action.id, ev.payload, setMic)) return;
   if (!globals.apiKey) globals = await plugin_default.settings.getGlobalSettings();
   try {
     if (event === "test") {
@@ -17774,6 +19164,9 @@ plugin_default.ui.onSendToPlugin(async (ev) => {
 void (async () => {
   await plugin_default.connect();
   globals = await plugin_default.settings.getGlobalSettings();
+  sampGlobals(globals);
+  voiceGlobals(globals);
+  voiceBoot();
   if (globals.apiKey && !currentServer()) {
     const me = await api("/sd/v1/me").catch(() => null);
     if (me) await rememberServer(me.guild.name);

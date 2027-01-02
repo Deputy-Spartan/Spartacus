@@ -2,6 +2,8 @@ import streamDeck, { type Action } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import { ALL, idFromUuid } from "./actions";
 import { clip, iconImage, keyImage, plain, type Face } from "./draw";
+import { SAMPLER_IDS, sampAppear, sampDown, sampGlobals, sampGone, sampPanel, sampSettings, sampUp } from "./sampler";
+import { VOICE_IDS, voiceAppear, voiceBoot, voiceDown, voiceGlobals, voiceGone, voicePanel, voicePanelClosed, voicePush, voiceSettings, voiceTap, voiceTurn, voiceUp } from "./voice";
 
 // The Spartacus Stream Deck plugin. Keys and dials show live info from
 // Spartacus and run their action on press. The connection key from the
@@ -14,6 +16,8 @@ type Server = { key: string; name: string };
 type Globals = JsonObject & {
   apiKey?: string;
   apiUrl?: string;
+  sampMic?: string; // the Sampler's mic and output, by name
+  sampOut?: string;
   servers?: Server[];
 };
 type Settings = JsonObject & Record<string, string | number | boolean | undefined>;
@@ -169,14 +173,27 @@ async function needsSecondPress(v: Visible) {
 
 // ---- Stream Deck events ----
 streamDeck.actions.onWillAppear<Settings>(async (ev) => {
-  const v: Visible = { action: ev.action as Action<Settings>, id: idFromUuid(ev.action.manifestId), settings: ev.payload.settings };
+  const id = idFromUuid(ev.action.manifestId);
+  // The sampler runs on this PC by itself, so it never goes through Spartacus.
+  if (SAMPLER_IDS.includes(id)) return sampAppear(ev.action as Action<Settings>, id, ev.payload.settings);
+  if (VOICE_IDS.includes(id)) return voiceAppear(ev.action as Action<Settings>, id, ev.payload.settings);
+  const v: Visible = { action: ev.action as Action<Settings>, id, settings: ev.payload.settings };
   visible.set(ev.action.id, v);
   await refreshAll();
 });
 streamDeck.actions.onWillDisappear((ev) => {
   visible.delete(ev.action.id);
+  sampGone(ev.action.id);
+  voiceGone(ev.action.id);
 });
+streamDeck.actions.onKeyUp((ev) => {
+  sampUp(ev.action.id);
+  voiceUp(ev.action.id);
+});
+streamDeck.ui.onDidDisappear(() => voicePanelClosed());
 streamDeck.settings.onDidReceiveSettings<Settings>(async (ev) => {
+  sampSettings(ev.action.id, ev.payload.settings);
+  voiceSettings(ev.action.id, ev.payload.settings);
   const v = visible.get(ev.action.id);
   if (v) {
     v.settings = ev.payload.settings;
@@ -185,11 +202,15 @@ streamDeck.settings.onDidReceiveSettings<Settings>(async (ev) => {
 });
 streamDeck.settings.onDidReceiveGlobalSettings<Globals>(async (ev) => {
   globals = ev.settings;
+  sampGlobals(globals);
+  voiceGlobals(globals);
   optionsCache = null;
   await refreshAll();
 });
 
 streamDeck.actions.onKeyDown<Settings>(async (ev) => {
+  sampDown(ev.action.id, ev.payload.isInMultiAction); // first, so they react right away
+  voiceDown(ev.action.id, ev.payload.isInMultiAction);
   const v = visible.get(ev.action.id);
   if (!v) return;
   if (v.id === "server") return void (await ((await nextServer()) ? ev.action.showOk() : ev.action.showAlert()));
@@ -204,6 +225,7 @@ const DIAL_SLOW = [0, 5, 10, 15, 30, 60, 120, 300, 600];
 const moneyTicks = new Map<string, number>(); // Money Dial clicks not sent yet
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 streamDeck.actions.onDialRotate<Settings>(async (ev) => {
+  if (voiceTurn(ev.action.id, ev.payload.ticks)) return;
   const v = visible.get(ev.action.id);
   if (!v) return;
   const t = ev.payload.ticks;
@@ -266,12 +288,14 @@ streamDeck.actions.onDialRotate<Settings>(async (ev) => {
   );
 });
 streamDeck.actions.onDialDown<Settings>(async (ev) => {
+  if (voicePush(ev.action.id)) return;
   const v = visible.get(ev.action.id);
   if (!v || !globals.apiKey) return;
   if (await needsSecondPress(v)) return;
   await run(v, "press");
 });
 streamDeck.actions.onTouchTap<Settings>(async (ev) => {
+  if (voiceTap(ev.action.id)) return;
   const v = visible.get(ev.action.id);
   if (!v) return;
   if (v.id === "dtimer") v.settings.mode = v.settings.mode === "poll" ? "giveaway" : "poll";
@@ -285,6 +309,13 @@ let optionsCache: { at: number; data: Record<string, Array<{ value: string; labe
 streamDeck.ui.onSendToPlugin<{ event?: string }>(async (ev) => {
   const event = ev.payload?.event;
   if (!event) return;
+  if (await sampPanel(ev.action.id, ev.payload)) return;
+  const setMic = async (m: string) => {
+    await saveGlobals({ ...globals, sampMic: m });
+    sampGlobals(globals);
+    voiceGlobals(globals);
+  };
+  if (await voicePanel(ev.action.id, ev.payload, setMic)) return;
   if (!globals.apiKey) globals = await streamDeck.settings.getGlobalSettings<Globals>();
   try {
     if (event === "test") {
@@ -313,6 +344,9 @@ streamDeck.ui.onSendToPlugin<{ event?: string }>(async (ev) => {
 void (async () => {
   await streamDeck.connect();
   globals = await streamDeck.settings.getGlobalSettings<Globals>();
+  sampGlobals(globals);
+  voiceGlobals(globals);
+  voiceBoot();
   // A key saved before servers were remembered: add it to the list.
   if (globals.apiKey && !currentServer()) {
     const me = await api<{ guild: { name: string } }>("/sd/v1/me").catch(() => null);

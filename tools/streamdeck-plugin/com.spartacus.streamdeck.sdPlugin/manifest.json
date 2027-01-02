@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.spartacus.streamdeck",
   "Name": "Spartacus",
-  "Version": "1.10.0.0",
+  "Version": "1.12.0.0",
   "Author": "Spartacus",
   "Description": "Control your Spartacus Discord bot: lockdowns, going live, squads, timers and live counts.",
   "Category": "Spartacus",
@@ -25,7 +25,7 @@
     }
   ],
   "Nodejs": {
-    "Version": "20",
+    "Version": "24",
     "Debug": "enabled"
   },
   "Actions": [
@@ -771,6 +771,291 @@
       "UserTitleEnabled": false
     },
     {
+      "UUID": "com.spartacus.streamdeck.sampler",
+      "Name": "Sampler",
+      "Icon": "imgs/actions/sampler",
+      "Tooltip": "Press an empty key and talk, then press again to stop. After that it plays what you said. Works on this PC only, without a connection key.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/sampler",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.sampclear",
+      "Name": "Clear Sample",
+      "Icon": "imgs/actions/sampclear",
+      "Tooltip": "Press this, then press the Sampler key you want to empty. Press it again to cancel.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/sampclear",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.sampstop",
+      "Name": "Stop All Samples",
+      "Icon": "imgs/actions/sampstop",
+      "Tooltip": "Stops every sample that is playing, reverb and echo too.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/sampstop",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vpower",
+      "Name": "Voice On / Off",
+      "Icon": "imgs/actions/vpower",
+      "Tooltip": "Starts the live voice changer. Pick your mic and a spare Wave Link channel here first. While it's on, your plain mic is muted in every mix that gets the changed voice, and comes back when you turn it off.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vpower",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vpreset",
+      "Name": "Voice Preset",
+      "Icon": "imgs/actions/vpreset",
+      "Tooltip": "One of your 6 voices: reverb, echo, pitch, gender and effects together. Changes are saved to the preset.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vpreset",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vmega",
+      "Name": "Megaphone",
+      "Icon": "imgs/actions/vmega",
+      "Tooltip": "Makes your voice sound like a megaphone. Saved in the preset you're using.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vmega",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vrobot",
+      "Name": "Robot",
+      "Icon": "imgs/actions/vrobot",
+      "Tooltip": "Turns your voice into one machine-like note. Saved in the preset you're using.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vrobot",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vhard",
+      "Name": "HardTune",
+      "Icon": "imgs/actions/vhard",
+      "Tooltip": "Snaps your voice to the nearest note, like Auto-Tune. Saved in the preset you're using.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vhard",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vfx",
+      "Name": "Voice FX",
+      "Icon": "imgs/actions/vfx",
+      "Tooltip": "Turns every voice effect on or off. Your preset stays picked.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vfx",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vbleep",
+      "Name": "Bleep",
+      "Icon": "imgs/actions/vbleep",
+      "Tooltip": "Hold it to cover your mic with a censor beep.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vbleep",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vcough",
+      "Name": "Cough",
+      "Icon": "imgs/actions/vcough",
+      "Tooltip": "Turns your mic off while you hold it, or press on and off.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vcough",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vmute",
+      "Name": "Channel Mute",
+      "Icon": "imgs/actions/vmute",
+      "Tooltip": "Tap to mute a Wave Link channel, for everyone or in one mix. Hold to mute it for everyone. Press again to bring it back.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vmute",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vhear",
+      "Name": "Hear Me",
+      "Icon": "imgs/actions/vhear",
+      "Tooltip": "Plays your changed voice in your own headphones. Your stream and Discord aren't affected.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vhear",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vbank",
+      "Name": "Sample Bank",
+      "Icon": "imgs/actions/vbank",
+      "Tooltip": "Switches every Sampler key that has Banks on to bank A, B or C.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vbank",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vdials",
+      "Name": "Faders / Knobs",
+      "Icon": "imgs/actions/vdials",
+      "Tooltip": "Switches your Voice Dials between volume faders and effect knobs.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vdials",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "UserTitleEnabled": false
+    },
+    {
       "UUID": "com.spartacus.streamdeck.botstat",
       "Name": "Bot Status",
       "Icon": "imgs/actions/botstat",
@@ -1030,6 +1315,34 @@
         "TriggerDescription": {
           "Rotate": "Kills",
           "Push": "+1 death"
+        }
+      },
+      "UserTitleEnabled": false
+    },
+    {
+      "UUID": "com.spartacus.streamdeck.vdial",
+      "Name": "Voice Dial",
+      "Icon": "imgs/actions/vdial",
+      "Tooltip": "A volume fader for one channel, or a Reverb, Echo, Pitch or Gender knob. Tap the screen to switch all of them.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/vdial",
+          "TitleAlignment": "middle",
+          "FontSize": 11,
+          "ShowTitle": true
+        }
+      ],
+      "Encoder": {
+        "layout": "$B1",
+        "Icon": "imgs/actions/vdial",
+        "TriggerDescription": {
+          "Rotate": "Volume or effect",
+          "Push": "Mute, or effect back to normal",
+          "Touch": "Faders or knobs"
         }
       },
       "UserTitleEnabled": false
